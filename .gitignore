@@ -13,3 +13,6 @@ supabase/.temp
 *.log
 .opennext
 .wrangler
+
+# Temporary migration/setup scripts (contain secrets — do not commit)
+scripts/
