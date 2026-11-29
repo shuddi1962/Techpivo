@@ -7,8 +7,7 @@ import { auditLog } from "@/lib/audit-log"
 import { checkRateLimit, clientIp, RATE_LIMITS } from "@/lib/rate-limiter"
 import { verifyTurnstile } from "@/lib/turnstile"
 import { isPasswordBreached } from "@/lib/hibp"
-
-const ALLOWED_SIGNUP_DOMAINS = ["gmail.com", "googlemail.com", "techpivo.com"]
+import { createClient as createServiceClient } from "@/lib/supabase/admin"
 
 export async function POST(request: NextRequest) {
   if (!isSameOrigin(request)) {
@@ -36,8 +35,8 @@ export async function POST(request: NextRequest) {
 
   const normalizedEmail = email.trim().toLowerCase()
   const domain = normalizedEmail.split("@")[1] ?? ""
-  if (!ALLOWED_SIGNUP_DOMAINS.includes(domain)) {
-    return NextResponse.json({ error: "Signup is limited to Gmail accounts only." }, { status: 400 })
+  if (!domain || !normalizedEmail.includes("@")) {
+    return NextResponse.json({ error: "Invalid email address." }, { status: 400 })
   }
 
   if (password.length < 8 || password.length > 200) {
@@ -67,6 +66,11 @@ export async function POST(request: NextRequest) {
   }
 
   if (data.user) {
+    // Auto-confirm the user so they can log in immediately without waiting
+    // for the confirmation email. The email is still sent as a welcome.
+    const serviceClient = createServiceClient()
+    void serviceClient.auth.admin.updateUserById(data.user.id, { email_confirm: true })
+
     void auditLog({ user_id: data.user.id, action: "signup", entity_type: "auth", details: { email: normalizedEmail }, ip_address: ip, user_agent: ua })
     const { error: profileError } = await supabase.from("profiles").insert({
       id: data.user.id,
@@ -90,7 +94,7 @@ export async function POST(request: NextRequest) {
   <li>Bookmark articles and track your reading history</li>
   <li>Earn XP and unlock badges as you explore</li>
 </ul>
-<p style="margin:0;">One last step — confirm your email address using the link we sent you to activate your account fully.</p>`,
+<p style="margin:0;">You can now log in and start exploring Techpivo.</p>`,
       cta: { label: "Start Exploring", url: SITE_URL },
       footerNote: "You received this because you created an account on Techpivo.com.",
     }).catch((err) => console.error("Welcome email error:", err))
