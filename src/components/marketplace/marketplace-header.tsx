@@ -4,14 +4,15 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import {
-  Search, Heart, User, ShoppingBasket, Menu, X,   ChevronDown, ChevronRight, ChevronUp,
+  Search, Heart, User, ShoppingBasket, Menu, X,   ChevronDown, ChevronUp,
   Flame, MapPin, Phone, Mail, Truck, RefreshCcw, Headset, ShieldCheck,
-  ArrowLeftRight, LayoutGrid, Cpu, Smartphone, Laptop, Car, Wrench, Monitor,
+  ArrowLeftRight, Cpu, Smartphone, Laptop, Car, Wrench, Monitor,
   Package, Globe, CreditCard, ShoppingCart, Home, Trophy, Shirt, Baby, Hammer,
   Book, ShoppingBag, Clock, Sparkles, Star, Gift,
 } from "lucide-react"
 import { MarketCategorySync, useMarketplaceTree } from "./market-category-store"
 import { MarketBottomNav } from "./market-bottom-nav"
+import { MarketplaceMegaMenu } from "./marketplace-mega-menu"
 import { MobilePromoNotice } from "./mobile-promo-notice"
 import { MobileAnnouncement } from "./mobile-announcement"
 import { MobileCategoryNav } from "./mobile-category-nav"
@@ -38,88 +39,6 @@ const NAV: Array<{ label: string; href: string; external?: boolean }> = [
 ]
 
 const WISH_KEY = "tp_market_wish_v1"
-
-// Live tree icons are stored as lucide name strings; map them to components.
-// One representative icon per department so every major category is visually
-// identified. Colours follow the TechPivo Market palette: blue = main,
-// red / orange = accent (sale, flash, limited deal).
-const DEPT_ICONS: Record<string, any> = {
-  Cpu, Smartphone, Laptop, Car, Wrench, Home, Heart, Trophy, Shirt, Baby,
-  Hammer, Book, ShoppingBag, Clock, Sparkles, Monitor, Package, Globe,
-  CreditCard, ShoppingCart, Flame, MapPin, Phone, Mail,
-}
-
-// Name/slug-based icon fallback for departments whose `icon` field isn't set
-// in the live database tree. Keys are matched case-insensitively against
-// department name then slug. Covers every department in the storefront tree.
-const DEPT_ICON_BY_NAME: Record<string, string> = {
-  "consumer electronics": "Cpu",
-  "electronics": "Cpu",
-  "phones": "Smartphone",
-  "phone": "Smartphone",
-  "mobile": "Smartphone",
-  "computer": "Laptop",
-  "laptop": "Laptop",
-  "automobiles": "Car",
-  "motorcycles": "Car",
-  "auto": "Car",
-  "home improvement": "Wrench",
-  "tools": "Wrench",
-  "women's clothing": "Shirt",
-  "womens clothing": "Shirt",
-  "women": "Shirt",
-  "men's clothing": "Shirt",
-  "mens clothing": "Shirt",
-  "men": "Shirt",
-  "fashion": "Shirt",
-  "clothing": "Shirt",
-  "beauty": "Sparkles",
-  "health": "Heart",
-  "health beauty": "Sparkles",
-  "skincare": "Sparkles",
-  "makeup": "Sparkles",
-  "hair care": "Sparkles",
-  "jewelry": "Clock",
-  "watches": "Clock",
-  "watch": "Clock",
-  "sports": "Trophy",
-  "outdoors": "Trophy",
-  "sports & outdoors": "Trophy",
-  "home & garden": "Home",
-  "home garden": "Home",
-  "home": "Home",
-  "garden": "Home",
-  "furniture": "Home",
-  "pet supplies": "Package",
-  "pet": "Package",
-  "baby": "Baby",
-  "kids": "Baby",
-  "toys": "Baby",
-  "toys kids": "Baby",
-  "bags": "ShoppingBag",
-  "luggage": "ShoppingBag",
-  "handbags": "ShoppingBag",
-  "shoes": "ShoppingBag",
-  "footwear": "ShoppingBag",
-  "books": "Book",
-  "media": "Book",
-}
-
-// Resolve an icon component for a department: tries `d.icon` field first,
-// then name-based fallback (substring match against department name/slug),
-// then undefined (no icon).
-function resolveDeptIcon(d: { icon?: string | null; name: string; slug: string }) {
-  if (d.icon && DEPT_ICONS[d.icon]) return DEPT_ICONS[d.icon]
-  const nameKey = d.name.toLowerCase()
-  const slugKey = d.slug.toLowerCase()
-  for (const key of Object.keys(DEPT_ICON_BY_NAME)) {
-    if (nameKey.includes(key) || slugKey.includes(key)) {
-      const iconName = DEPT_ICON_BY_NAME[key]
-      if (iconName && DEPT_ICONS[iconName]) return DEPT_ICONS[iconName]
-    }
-  }
-  return undefined
-}
 
 function readWishCount(): number {
   if (typeof window === "undefined") return 0
@@ -184,9 +103,7 @@ export function MarketplaceHeader({
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
   const [dept, setDept] = useState("")
-  const [deptOpen, setDeptOpen] = useState(false)
-  const [openDept, setOpenDept] = useState<string | null>(null)
-const [mobileExpanded, setMobileExpanded] = useState("")
+  const [mobileExpanded, setMobileExpanded] = useState("")
 const [seeMore, setSeeMore] = useState(false)
 const [currency, setCurrency] = useState<MarketCurrency>(readMarketCurrency())
 
@@ -194,7 +111,6 @@ const [currencyOpen, setCurrencyOpen] = useState(false)
 const [showBackToTop, setShowBackToTop] = useState(false)
   // Live, admin-editable category tree (falls back to the bundled tree).
   const departments = useMarketplaceTree()
-  const deptWrapRef = useRef<HTMLDivElement>(null)
   const currencyWrapRef = useRef<HTMLDivElement>(null)
   // Live AJAX suggestions under both search boxes — product names pop up
   // as you type; Escape / outside click / submit dismisses the panel.
@@ -341,27 +257,20 @@ const [showBackToTop, setShowBackToTop] = useState(false)
   }, [])
   const shownWishCount = wishCount ?? liveWish
 
-  // Close the departments mega-menu + currency menu on outside click / Escape.
+  // Close the currency menu on outside click / Escape.
+  // The mega menu handles its own closing internally.
   useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setCurrencyOpen(false)
+    }
     const onDown = (e: MouseEvent) => {
-      if (deptWrapRef.current && !deptWrapRef.current.contains(e.target as Node)) {
-        setDeptOpen(false)
-        setOpenDept(null)
-      }
       if (currencyWrapRef.current && !currencyWrapRef.current.contains(e.target as Node)) setCurrencyOpen(false)
     }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setDeptOpen(false)
-        setOpenDept(null)
-        setCurrencyOpen(false)
-      }
-    }
-    document.addEventListener("mousedown", onDown)
     document.addEventListener("keydown", onKey)
+    document.addEventListener("mousedown", onDown)
     return () => {
-      document.removeEventListener("mousedown", onDown)
       document.removeEventListener("keydown", onKey)
+      document.removeEventListener("mousedown", onDown)
     }
   }, [])
 
@@ -440,11 +349,6 @@ const [showBackToTop, setShowBackToTop] = useState(false)
   const VISIBLE_DEPT_COUNT = 6
   const visibleDepartments = departments.slice(0, seeMore ? departments.length : VISIBLE_DEPT_COUNT)
   const toggleSeeMore = () => setSeeMore((v) => !v)
-
-  // Default to Women's Clothing when the mega-panel opens so shoppers see
-  // a populated sub-category panel immediately instead of an empty state.
-  const womenDept = departments.find((d) => d.slug === "womens-clothing" || d.name.toLowerCase().includes("women"))
-  const firstDeptSlug = womenDept ? womenDept.slug : (departments.length > 0 ? departments[0].slug : "")
 
   return (
     <>
@@ -670,197 +574,15 @@ const [showBackToTop, setShowBackToTop] = useState(false)
       <div className="relative hidden w-full border-b border-[#E2E8F0] shadow-sm md:block bg-white">
         <div className="mx-auto w-full max-w-[1440px] px-3 sm:px-6 lg:px-10 hidden md:flex items-center justify-between h-14 gap-3">
           <div className="flex items-center gap-3 min-w-0 flex-1">
-            <div
-              ref={deptWrapRef}
-              onMouseEnter={() => setDeptOpen(true)}
-              onMouseLeave={() => setDeptOpen(false)}
-              className="relative shrink-0"
-            >
-              <button
-                onClick={() => {
-                  setDeptOpen(!deptOpen);
-                }}
-                onMouseEnter={() => setDeptOpen(true)}
-                className="mega-btn text-white h-10 px-4 flex items-center gap-2 font-semibold text-sm cursor-pointer bg-[#FF6B00] rounded-xl hover:bg-[#e86000] transition-colors"
-              >
-                <LayoutGrid className="h-4 w-4 text-white" />
-                <span>All Departments</span>
-                <ChevronDown className={`h-4 w-4 transition-transform ${deptOpen ? "rotate-180" : ""} text-white`} />
-              </button>
-        {deptOpen && (
-          <div
-            className="marketplace-mega-dropdown absolute top-full left-1/2 -translate-x-1/2 border-t-2 rounded-b-2xl shadow-2xl z-50 flex animate-slide-down min-w-[700px] max-w-[1280px] w-full"
-            onMouseEnter={() => {
-              setDeptOpen(true)
-              if (!openDept && firstDeptSlug) setOpenDept(firstDeptSlug)
-            }}
-            style={{ borderTopColor: menuBg }}
-          >
-            <div className="w-full px-4 sm:px-6 lg:px-8">
-              <div className="border border-t-0 border-[#E2E8F0] bg-white p-6 lg:p-8 max-h-[86vh] overflow-y-auto">
-                <div className="flex flex-col lg:flex-row h-full gap-0">
-                  {/* Left: departments */}
-                  <div className="min-w-[200px] max-w-[280px] border-r border-[#E2E8F0] flex flex-col shrink-0">
-                    <div className="flex items-center justify-between px-4 py-3 border-b border-[#E2E8F0]">
-                      <div className="flex items-center gap-2">
-                        <LayoutGrid
-                          className={
-                            "h-4 w-4" +
-                            (menuBg === "#1453D6" ? " text-[#FF6B00]" : " text-[" + menuText + "]")
-                          }
-                        />
-                        <span className="text-xs font-bold uppercase tracking-wider text-slate-500">All Departments</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={toggleSeeMore}
-                        className={
-                          "text-xs font-medium underline-offset-4 hover:underline" +
-                          (menuBg === "#1453D6" ? " text-[#FF6B00]" : " text-[" + menuText + "]")
-                        }
-                      >
-                        {seeMore ? "See Less" : "See More"}
-                      </button>
-                    </div>
-                    <div className="flex-1 overflow-y-auto py-1 space-y-0.5">
-                      {visibleDepartments.map((d) => {
-                          const isActive = openDept === d.slug
-                          const Icon = resolveDeptIcon(d)
-                          return (
-                            <div
-                              key={d.slug}
-                              onMouseEnter={() => { setDeptOpen(true); setOpenDept(d.slug) }}
-                            className={
-                              "flex items-center gap-3 px-4 py-2.5 min-w-0 cursor-pointer transition-all duration-150" +
-                              (isActive
-                                ? " text-[" + menuText + "] bg-[" + menuBg + "] border border-[" + menuBg + "]/50 rounded-xl"
-                                : " text-slate-700 border border-transparent rounded-xl")
-                            }
-                          >
-                              {Icon ? (
-                                <span className="flex items-center gap-2 px-1" style={{ color: isActive ? menuBg : "#94a3b8" }}>
-                                  <Icon
-                                    size={13}
-                                    className={
-                                      isActive ? "text-[" + menuBg + "]" : "text-slate-400"
-                                    }
-                                  />
-                                </span>
-                              ) : null}
-                              <span className="text-sm font-semibold truncate leading-none">{d.name}</span>
-                              <ChevronRight
-                                size={10}
-                                className={isActive ? "text-[" + menuBg + "]" : "text-slate-400"}
-                              />
-                            </div>
-                          )
-                      })}
-                      {!seeMore && departments.length > VISIBLE_DEPT_COUNT && (
-                        <div className="px-4 py-3 border-t border-[#E2E8F0]">
-                          <button
-                            type="button"
-                            onClick={toggleSeeMore}
-                          className="w-full flex items-center justify-between text-xs font-medium text-[#1668DC] underline-offset-4 hover:underline"
-                        >
-                          <span>See more departments</span>
-                            <ChevronDown className="h-4 w-4 text-[#1668DC]" />
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  {/* Right: all sub-categories + items of the hovered department — single level, no drill-down */}
-                  <div className="flex-1 flex flex-col">
-                    {openDept ? (
-                      (() => {
-                        const dNode = departments.find((d) => d.slug === openDept)
-                        const subs = dNode?.subs ?? []
-                        const totalItems = subs.reduce((n, s) => n + s.items.length, 0)
-                        const Icon = dNode ? DEPT_ICONS[dNode.icon] : undefined
-                        return (
-                          <div className="flex-1 overflow-y-auto p-4">
-                            <div className="flex items-center gap-3 mb-4">
-                              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF1F2] text-[#FF3B30] shadow-sm border border-[#FF3B30]/20">
-                                {Icon ? <Icon size={22} /> : <ChevronRight size={16} className="text-slate-400" />}
-                              </div>
-                              <div>
-                                <h3 className="text-sm font-bold text-[#111827] leading-none">{dNode?.name}</h3>
-                                <p className="text-[11px] text-slate-400 leading-none">
-                                  {subs.length} category{subs.length !== 1 ? "s" : ""} · {totalItems} item{totalItems !== 1 ? "s" : ""}
-                                </p>
-                              </div>
-                            </div>
-                              <div className="grid gap-3 lg:grid-cols-3">
-                               {subs.map((s) => (
-                                <div key={s.slug} className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]/25 p-3 hover:bg-[#FFF1F2] hover:border-[#FF3B30]/60 transition-all duration-150 group">
-                                  <Link
-                                    href={`/marketplace/category/${s.slug}`}
-                                    className="block mb-1.5 text-sm font-bold text-[#111827] hover:text-[#FF3B30] leading-none transition-colors"
-                                  >
-                                    {s.name}
-                                   </Link>
-                                   <div className="flex flex-wrap gap-1">
-                                     {s.items.map((it) => (
-                                       <Link
-                                         key={it.slug}
-                                         href={`/marketplace/category/${openDept}/${s.slug}#leaf-${it.slug}`}
-                                         className="inline-block rounded border border-transparent px-2 py-1 text-[11px] text-[#111827] font-medium whitespace-nowrap hover:bg-[#FF3B30]/12 hover:text-[#FF3B30] hover:border-[#FF3B30]/40 transition-all duration-150"
-                                       >
-                                        {it.name}
-                                      </Link>
-                                     ))}
-                                     {s.items.length === 0 && (
-                                       <p className="text-[10px] text-slate-400 italic">No items yet</p>
-                                     )}
-                                   </div>
-                                </div>
-                              ))}
-                              {subs.length === 0 && (
-                                <div className="col-span-3 py-8 text-center">
-                                  <p className="text-sm text-slate-400">No sub-categories yet.</p>
-                                </div>
-                              )}
-                            </div>
-                             <div className="mt-6 relative rounded-xl overflow-hidden h-44 flex items-center justify-center group border border-[#E2E8F0] bg-[#F8FAFC]">
-                               {promoBanners?.flash_image && promoOn ? (
-                                 <Link
-                                   href={promoBanners?.specials_link || "/marketplace#flash-deals"}
-                                   className="absolute inset-0 w-full h-full"
-                                   onClick={() => { setDeptOpen(false); setOpenDept(null) }}
-                                 >
-                                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                                   <img src={promoBanners.flash_image} alt="Flash deals" className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
-                                   <div className="absolute inset-0 bg-gradient-to-t from-[#FF3B30]/85 via-[#E53935]/45 to-transparent flex items-center justify-center">
-                                     <div className="flex items-center gap-2">
-                                       <Flame className="h-5 w-5 text-white" />
-                                       <span className="text-white font-bold text-lg">{promoBanners?.flash_title || "Flash Sale Specials"}</span>
-                                     </div>
-                                   </div>
-                                 </Link>
-                               ) : (
-                                 <div className="absolute inset-0 flex items-center justify-center">
-                                   <span className="text-sm text-slate-400">Special offers coming soon</span>
-                                 </div>
-                               )}
-                             </div>
-                          </div>
-                        )
-                      })()
-                    ) : (
-                      <div className="flex-1 overflow-y-auto p-4 flex flex-col items-center justify-center h-full">
-                        <div className="h-36 rounded-xl border-2 border-dashed border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-center mb-4">
-                          <span className="text-sm text-slate-400">Browse departments</span>
-                        </div>
-                        <p className="text-xs text-slate-400 uppercase tracking-wider">Select a department above</p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-            </div>
+            <MarketplaceMegaMenu
+              departments={departments}
+              menuBg={menuBg}
+              menuText={menuText}
+              isPrimary={isPrimary}
+              promoBanners={promoBanners}
+              promoOn={promoOn}
+              onClose={() => {}}
+            />
 
           {/* Top-level navigation links — Home, Shop, Deals, etc. */}
           {/* Scrollable on tablet so links never overlap or clip at md widths */}

@@ -2,10 +2,9 @@
 
 import Link from "next/link"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { LayoutGrid, Home, X } from "lucide-react"
+import { LayoutGrid } from "lucide-react"
 import { useMarketplaceTree } from "@/components/marketplace/market-category-store"
 import type { MarketDepartment, MarketSub } from "@/lib/marketplace-categories"
-import { bundledSubImage } from "@/lib/marketplace-category-db"
 import { marketImage } from "@/lib/marketplace-images"
 
 interface MobileCategoryNavProps {
@@ -30,7 +29,7 @@ const DEFAULT_ROTATION_INTERVAL_MS = 600_000 // 10 minutes
 export function MobileCategoryNav({ onClose }: MobileCategoryNavProps) {
   const departments = useMarketplaceTree()
   const [selectedDept, setSelectedDept] = useState<MarketDepartment | null>(
-    departments[0] ?? null
+    null
   )
   // deptSlug -> image URLs (real products only)
   const [deptImages, setDeptImages] = useState<Map<string, string[]>>(
@@ -192,15 +191,8 @@ export function MobileCategoryNav({ onClose }: MobileCategoryNavProps) {
     for (const sub of subsForDept) {
       const imgs = subImages.get(sub.slug)
       const idx = subRotation.get(sub.slug) ?? 0
-      if (imgs && imgs.length > 0) {
-        map.set(sub.slug, imgs[Math.max(0, Math.min(idx, imgs.length - 1))])
-      } else {
-        // Fall back to the bundled subcategory image when the DB/API has no
-        // product photos for this subcategory — the tile never shows a blank
-        // letter chip just because the admin hasn't uploaded a sub photo.
-        const bundled = bundledSubImage.get(sub.slug)
-        if (bundled) map.set(sub.slug, bundled)
-      }
+      if (!imgs || imgs.length === 0) continue
+      map.set(sub.slug, imgs[Math.max(0, Math.min(idx, imgs.length - 1))])
     }
     return map
   }, [subsForDept, subImages, subRotation])
@@ -211,23 +203,16 @@ export function MobileCategoryNav({ onClose }: MobileCategoryNavProps) {
     <div className="fixed inset-0 z-[70] bg-white flex flex-col md:hidden">
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-[#E2E8F0] bg-white shrink-0">
-        <Link
-          href="/marketplace"
-          onClick={onClose}
-          className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-[#F8FAFC] text-[#0F172A] transition-colors"
-          aria-label="Return to homepage"
-        >
-          <Home className="h-5 w-5" />
-        </Link>
-        <h2 className="text-lg font-bold text-[#0F172A]">Categories</h2>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close categories"
           className="w-9 h-9 rounded-full flex items-center justify-center hover:bg-[#F8FAFC] text-[#0F172A]"
         >
-          <X className="h-5 w-5" />
+          <LayoutGrid className="h-5 w-5" />
         </button>
+        <h2 className="text-lg font-bold text-[#0F172A]">Categories</h2>
+        <div className="w-9 h-9" />
       </div>
 
       <div className="flex-1 overflow-hidden flex">
@@ -248,13 +233,13 @@ export function MobileCategoryNav({ onClose }: MobileCategoryNavProps) {
                   type="button"
                   onClick={() => setSelectedDept(dept)}
                   aria-pressed={isActive}
-                  className={`flex flex-col items-center gap-1 px-2 py-2.5 min-h-[88px] transition-colors ${
+                  className={`flex flex-col items-center gap-1 px-2 py-2.5 transition-colors ${
                     isActive
                       ? "bg-[#FFF1F2] text-[#FF6B00]"
                       : "text-slate-700 hover:bg-[#F1F5F9]"
                   }`}
                 >
-                  <div className="relative w-9 h-9 shrink-0 overflow-hidden rounded-full bg-white border border-[#E2E8F0] flex-shrink-0">
+                  <div className="relative w-9 h-9 shrink-0 overflow-hidden rounded-full bg-white border border-[#E2E8F0]">
                     {currentImg ? (
                       <img
                         src={marketImage(currentImg)}
@@ -265,13 +250,13 @@ export function MobileCategoryNav({ onClose }: MobileCategoryNavProps) {
                       />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-slate-300">
-                        <span className="text-[9px] font-semibold">
+                        <span className="text-[9px]">
                           {dept.name.charAt(0)}
                         </span>
                       </div>
                     )}
                   </div>
-                  <span className={`min-w-0 truncate whitespace-nowrap text-[10px] leading-none text-center ${
+                  <span className={`truncate text-[10px] leading-tight text-center ${
                     isActive ? "font-semibold" : "font-medium"
                   }`}>
                     {dept.name}
@@ -309,25 +294,14 @@ export function MobileCategoryNav({ onClose }: MobileCategoryNavProps) {
               ) : (
                 <div className="grid grid-cols-3 gap-2.5">
                   {subsForDept.map((sub) => {
-                    const subImg = activeSubImages.get(sub.slug)
-                    // Fall back to the parent department's rotated product photo so a
-                    // subcategory tile never shows a blank letter chip when the dept
-                    // already has real catalogue imagery.
-                    const deptImgs = deptImages.get(selectedDept?.slug ?? "")
-                    const deptIdx = deptRotation.get(selectedDept?.slug ?? "") ?? 0
-                    const deptImg =
-                      deptImgs && deptImgs.length > 0
-                        ? deptImgs[Math.max(0, Math.min(deptIdx, deptImgs.length - 1))]
-                        : null
-                    const img = subImg || deptImg
+                    const img = activeSubImages.get(sub.slug)
                     const hasRotating =
-                      (subImages.get(sub.slug)?.length ?? 0) > 1 ||
-                      (deptImgs?.length ?? 0) > 1
+                      (subImages.get(sub.slug)?.length ?? 0) > 1
                     return (
                       <Link
                         key={sub.slug}
                         href={`/marketplace/category/${sub.slug}`}
-                        className="flex flex-col items-center gap-1.5 min-h-[110px]"
+                        className="flex flex-col items-center gap-1.5"
                       >
                         {img ? (
                           <div className="relative w-full aspect-square overflow-hidden rounded-xl bg-white border border-[#E2E8F0] group">
@@ -340,15 +314,14 @@ export function MobileCategoryNav({ onClose }: MobileCategoryNavProps) {
                                 hasRotating ? "group-hover:opacity-90" : ""
                               }`}
                             />
+                            {hasRotating && (
+                              <span className="absolute top-2 right-2 z-10 bg-[#FF6B00] text-white text-[10px] font-bold px-1.5 py-0.5 rounded">
+                                NEW
+                              </span>
+                            )}
                           </div>
-                        ) : (
-                          <div className="relative w-full aspect-square overflow-hidden rounded-xl bg-[#F1F5F9] border border-[#E2E8F0] flex items-center justify-center text-slate-300">
-                            <span className="text-[10px] font-semibold">
-                              {sub.name.charAt(0)}
-                            </span>
-                          </div>
-                        )}
-                        <span className="min-w-0 text-[11px] font-medium text-[#0F172A] leading-none text-center line-clamp-3">
+                        ) : null}
+                        <span className="text-[11px] font-medium text-[#0F172A] leading-tight text-center line-clamp-2">
                           {sub.name}
                         </span>
                       </Link>
