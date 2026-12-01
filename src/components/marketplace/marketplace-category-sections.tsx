@@ -255,12 +255,10 @@ export function CategoryShoppingSection({
     [dept.subs]
   )
 
-  if (deptProducts.length === 0) return null
-
   return (
     <section aria-label={`Shop ${dept.name}`} className="bg-white rounded-2xl border border-[#E2E8F0] shadow-sm overflow-hidden">
       {/* TOP ROW — title left, subcategory links right, arrows far right */}
-      <div className="px-5 py-4 border-b border-[#E2E8F0] flex items-center justify-between gap-3">
+      <div className="px-5 py-4 border-b border-[#E2E8F0] flex items-center gap-3">
         <div className="flex items-center gap-2 min-w-0">
           {Icon && (
             <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#F59E0B]/10 text-[#F59E0B]">
@@ -271,18 +269,20 @@ export function CategoryShoppingSection({
           )}
           <h2 className="text-lg font-bold text-[#0F172A] leading-tight truncate min-w-0">{dept.name}</h2>
         </div>
-        <div className="hidden lg:flex items-center gap-2 overflow-hidden max-w-[45%]">
-          {subLinks.map((s) => (
-            <Link
-              key={s.slug}
-              href={`/marketplace/category/${s.slug}`}
-              title={s.name}
-              aria-label={`Shop ${s.name}`}
-              className="shrink-0 rounded-full border border-[#E2E8F0] bg-white px-3 py-1.5 text-[12px] font-medium text-slate-700 transition-colors hover:bg-[#F8FAFC] hover:border-[#F59E0B] hover:text-[#B45309] whitespace-nowrap"
-            >
-              {s.name}
-            </Link>
-          ))}
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 overflow-hidden max-w-[45%]">
+            {subLinks.map((s) => (
+              <Link
+                key={s.slug}
+                href={`/marketplace/category/${s.slug}`}
+                title={s.name}
+                aria-label={`Shop ${s.name}`}
+                className="shrink-0 rounded-full border border-[#E2E8F0] bg-white px-3 py-1.5 text-[12px] font-medium text-slate-700 transition-colors hover:bg-[#F8FAFC] hover:border-[#F59E0B] hover:text-[#B45309] whitespace-nowrap"
+              >
+                {s.name}
+              </Link>
+            ))}
+          </div>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
           <button

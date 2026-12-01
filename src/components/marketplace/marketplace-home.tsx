@@ -35,6 +35,7 @@ import { useMarketMerch, useSaleBadge, useProductDiscount } from "./market-flags
 import { FeaturePanels } from "./feature-panels"
 import { MobileCategoryDiscovery } from "./mobile-category-discovery"
 import { MobileHeroCarousel } from "./mobile-hero-carousel"
+import { ErrorBoundary } from "./error-boundary"
 
 type ScopeRow = {
   category_slug: string | null;
@@ -828,7 +829,8 @@ export function MarketplaceHome() {
   })
 
   return (
-    <div className="w-full bg-[#F8FAFC] min-h-screen overflow-x-clip marketplace-body">
+    <ErrorBoundary fallback={<MarketplaceErrorFallback />}>
+      <div className="w-full bg-[#F8FAFC] min-h-screen overflow-x-clip marketplace-body">
 
       <main className="mx-auto w-full max-w-[1480px] px-3 sm:px-6 lg:px-10 py-6 sm:py-8 space-y-6 sm:space-y-8">
 
@@ -1388,6 +1390,25 @@ export function MarketplaceHome() {
         {/* bottom nav is provided by MarketplaceHeader (shared across all pages) */}
       </main>
       <MarketplaceFooter />
+    </div>
+    </ErrorBoundary>
+  )
+}
+
+function MarketplaceErrorFallback() {
+  return (
+    <div className="w-full bg-[#F8FAFC] min-h-screen">
+      <div className="bg-white border border-[#E2E8F0] rounded-2xl p-8 sm:p-10 text-center max-w-xl mx-auto mt-20">
+        <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-xl font-extrabold text-white mb-4" style={{ backgroundColor: "#0F172A" }}>T</span>
+        <h1 className="text-xl font-extrabold text-slate-900">The shelf wobbled for a second</h1>
+        <p className="text-sm text-slate-500 mt-2">Unable to load the marketplace. Please try again.</p>
+        <button
+          onClick={() => window.location.reload()}
+          className="bg-amber-500 hover:bg-amber-600 text-slate-900 text-sm font-bold px-6 py-3 rounded-lg transition-colors"
+        >
+          Try Again
+        </button>
+      </div>
     </div>
   )
 }
