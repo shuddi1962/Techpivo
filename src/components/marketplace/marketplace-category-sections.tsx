@@ -17,6 +17,7 @@ import { MarketPrice } from "./market-price"
 import { useSaleEnd } from "./sale-countdown"
 import { useProductDiscount } from "./market-flags"
 import { cleanProductTitle } from "@/lib/marketplace-copy"
+import { ErrorBoundary } from "./error-boundary"
 
 const DEPT_ICON_MAP: Record<string, any> = {
   Cpu, Smartphone, Laptop, Wrench, Shirt, Baby, Hammer, Book, ShoppingBag,
@@ -332,14 +333,16 @@ export function CategoryShoppingSection({
                 const href = /^[0-9a-f-]{36}$/i.test(p.id) ? `/marketplace/product/${p.id}` : undefined
                 return (
                   <div key={p.id} className="shrink-0 snap-start">
-                    <CategoryProductCard
-                      p={p}
-                      onAdd={onAdd}
-                      wished={wished}
-                      onWish={onWish}
-                      added={added}
-                      href={href}
-                    />
+                    <ErrorBoundary fallback={<div className="w-48 shrink-0 snap-start" />}>
+                      <CategoryProductCard
+                        p={p}
+                        onAdd={onAdd}
+                        wished={wished}
+                        onWish={onWish}
+                        added={added}
+                        href={href}
+                      />
+                    </ErrorBoundary>
                   </div>
                 )
               })}

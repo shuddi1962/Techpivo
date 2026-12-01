@@ -136,12 +136,12 @@ button, a, [role="button"], [role="link"], [role="tab"], .product-card,
 
 /* scroll-behavior removed to prevent unwanted nav scrolling */
 *, *::before, *::after { box-sizing: border-box; }
-html { overflow-x: clip; margin: 0; padding: 0; }
-body { overflow-x: clip; max-width: 100%; margin: 0; padding: 0; }
+html { overflow-x: hidden; margin: 0; padding: 0; }
+body { overflow-x: hidden; max-width: 100%; margin: 0; padding: 0; }
 body { position: relative; }
 
 /* Marketplace: prevent horizontal overflow on all screen sizes */
-.marketplace-body { overflow-x: hidden; }
+.marketplace-body { overflow-x: hidden !important; }
 
 /* Hide scrollbars in Firefox/IE so no reserved gutter strip appears at the
    right edge. Chrome/overlay scrollbars do not reserve gutter space by

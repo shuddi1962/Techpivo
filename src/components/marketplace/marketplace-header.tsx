@@ -13,6 +13,7 @@ import {
 import { MarketCategorySync, useMarketplaceTree } from "./market-category-store"
 import { MarketBottomNav } from "./market-bottom-nav"
 import { MarketplaceMegaMenu } from "./marketplace-mega-menu"
+import { ErrorBoundary } from "./error-boundary"
 import { MobilePromoNotice } from "./mobile-promo-notice"
 import { MobileAnnouncement } from "./mobile-announcement"
 import { MobileCategoryNav } from "./mobile-category-nav"
@@ -574,15 +575,17 @@ const [showBackToTop, setShowBackToTop] = useState(false)
       <div className="relative hidden w-full border-b border-[#E2E8F0] shadow-sm md:block bg-white">
         <div className="mx-auto w-full max-w-[1440px] px-3 sm:px-6 lg:px-10 hidden md:flex items-center justify-between h-14 gap-3">
           <div className="flex items-center gap-3 min-w-0 flex-1">
-            <MarketplaceMegaMenu
-              departments={departments}
-              menuBg={menuBg}
-              menuText={menuText}
-              isPrimary={isPrimary}
-              promoBanners={promoBanners}
-              promoOn={promoOn}
-              onClose={() => {}}
-            />
+            <ErrorBoundary fallback={<div className="shrink-0 h-10 w-10" />}>
+              <MarketplaceMegaMenu
+                departments={departments}
+                menuBg={menuBg}
+                menuText={menuText}
+                isPrimary={isPrimary}
+                promoBanners={promoBanners}
+                promoOn={promoOn}
+                onClose={() => {}}
+              />
+            </ErrorBoundary>
 
           {/* Top-level navigation links — Home, Shop, Deals, etc. */}
           {/* Scrollable on tablet so links never overlap or clip at md widths */}
