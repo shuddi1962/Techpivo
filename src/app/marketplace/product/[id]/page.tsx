@@ -89,9 +89,9 @@ export default async function MarketplaceProductPage({ params }: { params: { id:
       .maybeSingle(),
     12000
   )) as { data: DbProduct | null; error: { message: string } | null } | null
-  if (!prodRes) throw new Error("Marketplace product fetch timed out. Please try again.")
+  if (!prodRes || prodRes.error) return notFound()
   const { data: product, error: productError } = prodRes
-  if (productError) throw new Error(`Marketplace product fetch failed: ${productError.message}`)
+  if (productError) return notFound()
   if (!product) notFound()
   // Never expose supplier internals to the storefront.
   const p = {
