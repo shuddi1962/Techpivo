@@ -314,9 +314,9 @@ export function MarketplaceMegaMenu({
                         </div>
                         <div>
                           <h3 className="text-sm font-bold text-[#111827] leading-none">{deptNode?.name}</h3>
-                          <p className="text-[11px] text-slate-400 leading-none">
-                            {deptNode?.subs.length} category{deptNode?.subs.length !== 1 ? "s" : ""}
-                          </p>
+                            <p className="text-[11px] text-slate-400 leading-none">
+                              {(deptNode?.subs || []).length} category{(deptNode?.subs || []).length !== 1 ? "s" : ""}
+                            </p>
                         </div>
                       </div>
 
@@ -336,10 +336,10 @@ export function MarketplaceMegaMenu({
                             {subNode?.name}
                           </h4>
                           <div className="grid gap-2 lg:grid-cols-2">
-                            {subNode?.items.map((it) => (
-                                <Link
-                                  key={it.slug}
-                                  href={`/marketplace/category/${deptNode?.slug ?? ""}/${subNode.slug}#leaf-${it.slug}`}
+                            {(subNode?.items || []).map((it) => (
+                              <Link
+                                key={it.slug}
+                                href={`/marketplace/category/${deptNode?.slug ?? ""}/${subNode?.slug ?? ""}#leaf-${it.slug}`}
                                 onClick={navigateAway}
                                 className="block px-3 py-2 rounded-lg text-sm text-slate-700 transition-colors hover:bg-[#FFF1F2] hover:text-[#FF6B00] border border-transparent hover:border-[#FF6B00]/40"
                               >
@@ -347,7 +347,7 @@ export function MarketplaceMegaMenu({
                               </Link>
                             ))}
                           </div>
-                          {subNode?.items.length === 0 && (
+                          {(subNode?.items?.length ?? 0) === 0 && (
                             <div className="py-8 text-center">
                               <p className="text-sm text-slate-400">No items in this category yet.</p>
                             </div>
