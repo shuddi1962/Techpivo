@@ -83,7 +83,7 @@ const nextConfig = {
       { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
       { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), browsing-topics=(), interest-cohort=()' },
       { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
-      { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
+      { key: 'Cross-Origin-Resource-Policy', value: 'cross-origin' },
       { key: 'X-DNS-Prefetch-Control', value: 'on' },
     ]
     return [
