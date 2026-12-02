@@ -4,6 +4,9 @@ import Link from "next/link"
 import { useCallback, useEffect, useRef, useState } from "react"
 import {
   ChevronLeft, ChevronRight, LayoutGrid, ChevronDown, Flame,
+  Cpu, Smartphone, Laptop, Car, Wrench, Home, Heart, Trophy, Shirt, Baby,
+  Hammer, Book, ShoppingBag, Clock, Sparkles, Monitor, Package, Globe,
+  CreditCard, ShoppingCart, MapPin, Phone, Mail,
 } from "lucide-react"
 import type { MarketDepartment } from "@/lib/marketplace-categories"
 
