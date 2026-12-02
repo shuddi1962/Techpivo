@@ -435,7 +435,7 @@ export function MarketplaceHome() {
     const load = () => {
       // Each query is time-boxed so a slow database renders skeletons fast
       // instead of hanging the whole homepage.
-      fetchWithTimeout(
+      void fetchWithTimeout(
         supabase
           .from("affiliate_products")
           .select("id,product_name,product_description,product_image_url,original_price,sale_price,program_key,is_featured,clicks,created_at,category_slug,subcategory_slug")
@@ -445,12 +445,14 @@ export function MarketplaceHome() {
           .limit(240),
         10000
       ).then((result) => {
-        if (!alive) return
-        const data = result?.data
-        if (data) setDbProducts(data as DbProduct[])
-        setLoaded(true)
-      })
-      fetchWithTimeout(
+        try {
+          if (!alive) return
+          const data = result?.data
+          if (data) setDbProducts(data as DbProduct[])
+          setLoaded(true)
+        } catch {}
+      }).catch(() => {})
+      void fetchWithTimeout(
         supabase
           .from("affiliate_products")
           .select("category_slug,subcategory_slug,leaf_slug,product_image_url")
@@ -461,40 +463,48 @@ export function MarketplaceHome() {
           .limit(1600),
         10000
       ).then((result) => {
-        const data = result?.data
-        if (alive && data) setScopeRows(data as ScopeRow[])
-      })
+        try {
+          const data = result?.data
+          if (alive && data) setScopeRows(data as ScopeRow[])
+        } catch {}
+      }).catch(() => {})
       // Real review aggregates for honest ratings (public read policy).
-      fetchWithTimeout(
+      void fetchWithTimeout(
         supabase.from("marketplace_reviews").select("product_id,rating").limit(500),
         10000
       ).then((result) => {
-        if (!alive || !result?.data) return
-        const data = result.data as Array<{ product_id: string; rating: number }>
-        const m: Record<string, RevStat> = {}
-        for (const r of data) {
-          const cur = m[r.product_id] || { sum: 0, n: 0 }
-          cur.sum += Number(r.rating) || 0
-          cur.n += 1
-          m[r.product_id] = cur
-        }
-        setRevStats(m)
-      })
+        try {
+          if (!alive || !result?.data) return
+          const data = result.data as Array<{ product_id: string; rating: number }>
+          const m: Record<string, RevStat> = {}
+          for (const r of data) {
+            const cur = m[r.product_id] || { sum: 0, n: 0 }
+            cur.sum += Number(r.rating) || 0
+            cur.n += 1
+            m[r.product_id] = cur
+          }
+          setRevStats(m)
+        } catch {}
+      }).catch(() => {})
       // Admin-custom storefront banners (public site_settings read).
-      fetchWithTimeout(
+      void fetchWithTimeout(
         supabase.from("site_settings").select("value").eq("key", "marketplace_banners").maybeSingle(),
         8000
       ).then(
         (result) => {
-          if (!alive) return
-          const data = result?.data
-          if (data) setBanners(parseBanners((data as { value?: unknown }).value))
-          setBannersReady(true)
+          try {
+            if (!alive) return
+            const data = result?.data
+            if (data) setBanners(parseBanners((data as { value?: unknown }).value))
+            setBannersReady(true)
+          } catch {
+            setBannersReady(true)
+          }
         },
         () => {
           if (alive) setBannersReady(true)
         }
-      )
+      ).catch(() => {})
     }
     load()
     // Backstop: never leave banner sections skeletonised if the
@@ -852,7 +862,9 @@ export function MarketplaceHome() {
             from the desktop hero (Admin → Banners → Mobile Hero Banners).
             Falls back to desktop hero image when no mobile upload exists.
             Hidden on desktop/tablet. */}
-        <MobileHeroCarousel className="md:hidden" banners={banners} />
+        <ErrorBoundary fallback={<div className="md:hidden" />}>
+          <MobileHeroCarousel className="md:hidden" banners={banners} />
+        </ErrorBoundary>
 
         {/* Desktop hero — unchanged layout, hidden on phones */}
         <section className="w-full mb-0 sm:mb-4 hidden md:block">
@@ -966,13 +978,15 @@ export function MarketplaceHome() {
             </div>
           </section>
 ) : (
-  <section id="shop-collections" className="shop-collections hidden md:block">
+  <ErrorBoundary fallback={<section className="shop-collections hidden md:block bg-white rounded-2xl p-5 shadow-sm" aria-hidden><div className="text-center py-10"><p className="text-sm text-slate-500">Collections unavailable</p></div></section>}>
     <ShopCollections collections={collections} />
-  </section>
+  </ErrorBoundary>
 )}
 
 {/* Seasonal Sales promotional section — banner left, product carousel right */}
-<SeasonalSalesSection />
+        <ErrorBoundary fallback={<section className="bg-white rounded-2xl p-5 shadow-sm" aria-hidden><div className="text-center py-10"><p className="text-sm text-slate-500">Sales section unavailable</p></div></section>}>
+          <SeasonalSalesSection />
+        </ErrorBoundary>
 
         {/* flash deals — live discounted products under an editable countdown banner.
             Admin → Marketplace → Banners → Flash sale. A banner image hides
@@ -1164,17 +1178,19 @@ export function MarketplaceHome() {
           const sideBanner = banners.sidebar_banners?.[dep.slug] || ""
           return (
             <div key={dep.slug} className="category-shopping">
-              <CategoryShoppingSection
-                dept={dep}
-                products={liveProducts}
-                deptOf={deptOf}
-                onAdd={addToCart}
-                wished={wishlist}
-                onWish={toggleWish}
-                added={justAdded}
-                sideBanner={sideBanner}
-                sideLink={sideBanner ? linkOf(banners, sideBanner) : ""}
-              />
+              <ErrorBoundary fallback={<div className="category-shopping border border-[#E2E8F0] rounded-2xl p-4 bg-white shadow-sm"><p className="text-sm text-slate-500 text-center py-4">Section unavailable</p></div>}>
+                <CategoryShoppingSection
+                  dept={dep}
+                  products={liveProducts}
+                  deptOf={deptOf}
+                  onAdd={addToCart}
+                  wished={wishlist}
+                  onWish={toggleWish}
+                  added={justAdded}
+                  sideBanner={sideBanner}
+                  sideLink={sideBanner ? linkOf(banners, sideBanner) : ""}
+                />
+              </ErrorBoundary>
             </div>
           )
         })}
@@ -1214,17 +1230,19 @@ export function MarketplaceHome() {
           const sideBanner = banners.sidebar_banners?.[dep.slug] || ""
           return (
             <div key={dep.slug} className="category-shopping">
-              <CategoryShoppingSection
-                dept={dep}
-                products={liveProducts}
-                deptOf={deptOf}
-                onAdd={addToCart}
-                wished={wishlist}
-                onWish={toggleWish}
-                added={justAdded}
-                sideBanner={sideBanner}
-                sideLink={sideBanner ? linkOf(banners, sideBanner) : ""}
-              />
+              <ErrorBoundary fallback={<div className="category-shopping border border-[#E2E8F0] rounded-2xl p-4 bg-white shadow-sm"><p className="text-sm text-slate-500 text-center py-4">Section unavailable</p></div>}>
+                <CategoryShoppingSection
+                  dept={dep}
+                  products={liveProducts}
+                  deptOf={deptOf}
+                  onAdd={addToCart}
+                  wished={wishlist}
+                  onWish={toggleWish}
+                  added={justAdded}
+                  sideBanner={sideBanner}
+                  sideLink={sideBanner ? linkOf(banners, sideBanner) : ""}
+                />
+              </ErrorBoundary>
             </div>
           )
         })}
@@ -1351,7 +1369,9 @@ export function MarketplaceHome() {
             </div>
           </section>
         ) : (
-          <BrandRail products={dbProducts} />
+          <ErrorBoundary fallback={<section aria-label="Loading brands" className="bg-white rounded-2xl p-5 shadow-sm animate-pulse" aria-hidden><div className="mb-4 h-6 w-40 rounded bg-slate-100" /><div className="flex gap-3 overflow-hidden">{Array.from({ length: 7 }).map((_, i) => (<div key={i} className="h-[92px] w-36 shrink-0 rounded-xl bg-slate-100" />))}</div></section>}>
+            <BrandRail products={dbProducts} />
+          </ErrorBoundary>
         )}
 
         {/* recently viewed — real local history */}
@@ -1395,7 +1415,7 @@ export function MarketplaceHome() {
   )
 }
 
-function MarketplaceErrorFallback() {
+export function MarketplaceErrorFallback() {
   return (
     <div className="w-full bg-[#F8FAFC] min-h-screen">
       <div className="bg-white border border-[#E2E8F0] rounded-2xl p-8 sm:p-10 text-center max-w-xl mx-auto mt-20">

@@ -4,6 +4,8 @@ import { MarketMerchProvider } from "@/components/marketplace/market-flags"
 import { fetchMarketMerch } from "@/lib/marketplace-products"
 import { MarketplaceHeader } from "@/components/marketplace/marketplace-header"
 import { MobileHomeHeader } from "@/components/marketplace/mobile-home-header"
+import { ErrorBoundary } from "@/components/marketplace/error-boundary"
+import { MarketplaceErrorFallback } from "@/components/marketplace/marketplace-home"
 
 export const revalidate = 60
 
@@ -20,10 +22,16 @@ export default async function MarketplacePage() {
   return (
     <MarketMerchProvider initial={initialMerch}>
       {/* Header bar — logo + wishlist + cart + menu (mobile + desktop) */}
-      <MarketplaceHeader />
+      <ErrorBoundary fallback={<div className="h-20 w-full" />}>
+        <MarketplaceHeader />
+      </ErrorBoundary>
       {/* Mobile search bar — standalone, full width, under the header */}
-      <MobileHomeHeader className="md:hidden" />
-      <MarketplaceHome />
+      <ErrorBoundary fallback={<div className="h-20 w-full md:hidden" />}>
+        <MobileHomeHeader className="md:hidden" />
+      </ErrorBoundary>
+      <ErrorBoundary fallback={<MarketplaceErrorFallback />}>
+        <MarketplaceHome />
+      </ErrorBoundary>
     </MarketMerchProvider>
   )
 }
