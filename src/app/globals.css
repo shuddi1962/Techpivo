@@ -1961,7 +1961,8 @@ body,
 .showcase-rail,
 .trend-rail,
 .stores-rail,
-.tab-rail {
+.tab-rail,
+.marketplace-body {
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
@@ -1969,8 +1970,14 @@ body,
 .showcase-rail::-webkit-scrollbar,
 .trend-rail::-webkit-scrollbar,
 .stores-rail::-webkit-scrollbar,
-.tab-rail::-webkit-scrollbar {
+.tab-rail::-webkit-scrollbar,
+.marketplace-body::-webkit-scrollbar {
   display: none;
+}
+
+/* Ensure no vertical scrollbar gutter appears on marketplace body */
+.marketplace-body {
+  overflow-y: auto;
 }
 
 /* Community markdown typography (rendered via CommunityMarkdown) */
