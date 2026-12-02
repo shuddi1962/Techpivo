@@ -96,7 +96,7 @@ export function MobileCategoryNav({ onClose }: MobileCategoryNavProps) {
 
       await Promise.all(
         departments.flatMap((dept) =>
-          dept.subs.map(async (sub) => {
+          (dept.subs || []).map(async (sub) => {
             try {
               const res = await fetch(
                 `/api/marketplace/subcategory-images?slug=${encodeURIComponent(

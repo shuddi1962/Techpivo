@@ -108,7 +108,7 @@ export function MarketplaceMegaMenu({
   const firstDeptSlug = departments.length > 0 ? departments[0].slug : ""
 
   const deptNode = departments.find((d) => d.slug === activeDept)
-  const subNode = deptNode?.subs.find((s) => s.slug === activeCat)
+  const subNode = deptNode?.subs?.find((s) => s.slug === activeCat)
 
   const clearCloseTimer = useCallback(() => {
     if (closeTimer.current) {
@@ -291,8 +291,8 @@ export function MarketplaceMegaMenu({
                                 {sub.name}
                               </span>
                             ))}
-                            {d.subs.length > 3 ? (
-                              <span className="ml-1.5 inline-block shrink-0 text-[10px] font-medium text-slate-400">+{d.subs.length - 3}</span>
+                            {(d.subs || []).length > 3 ? (
+                              <span className="ml-1.5 inline-block shrink-0 text-[10px] font-medium text-slate-400">+{(d.subs || []).length - 3}</span>
                             ) : null}
                             <ChevronRight
                               size={10}

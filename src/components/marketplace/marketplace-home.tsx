@@ -627,7 +627,7 @@ export function MarketplaceHome() {
     dbProducts.forEach((d) => {
       const slug = d.category_slug || d.subcategory_slug
       if (!slug) return
-      const dept = departments.find((dep) => dep.slug === slug || dep.subs.some((s) => s.slug === slug))
+      const dept = departments.find((dep) => dep.slug === slug || (dep.subs || []).some((s) => s.slug === slug))
       if (dept) m.set(d.id, dept.slug)
     })
     return m
@@ -664,7 +664,7 @@ export function MarketplaceHome() {
     })
     const out: Array<{ name: string; short: string; dept: string; slug: string; icon: string; cover: string }> = []
     departments.forEach((dep) => {
-      dep.subs.forEach((s) => {
+      (dep.subs || []).forEach((s) => {
         const items = bySub.get(s.slug) || []
         if (items.length === 0) return
         out.push({
