@@ -209,13 +209,7 @@ export function MarketplaceMegaMenu({
   return (
     <div
       ref={triggerRef}
-      onMouseEnter={() => {
-        clearCloseTimer()
-        setPanelOpen(true)
-        if (!openDept && firstDeptSlug) setOpenDept(firstDeptSlug)
-      }}
-      onMouseLeave={scheduleClose}
-      className="relative shrink-0"
+      className="relative shrink-0 z-50"
     >
       <button
         onClick={togglePanel}
@@ -233,15 +227,15 @@ export function MarketplaceMegaMenu({
         />
       </button>
 
-      {panelOpen && (
+          {panelOpen && (
         <div
           ref={menuRef}
           onMouseEnter={clearCloseTimer}
           onMouseLeave={scheduleClose}
-          className="marketplace-mega-dropdown absolute top-full left-1/2 -translate-x-1/2 border-t-2 border-[#FF6B00] rounded-b-2xl shadow-2xl z-50 flex animate-slide-down min-w-[800px] max-w-[1360px] w-full"
+          className="marketplace-mega-dropdown absolute top-full left-0 border-t-2 border-[#FF6B00] rounded-b-2xl shadow-2xl z-[60] flex animate-slide-down min-w-[800px] max-w-[1360px] w-full"
           style={{ borderTopColor: "#FF6B00" }}
         >
-          <div className="w-full px-4 sm:px-6 lg:px-8">
+          <div className="w-full px-4 sm:px-6 lg:px-8 max-w-[1360px] mx-auto">
             <div className="border-b border-[#E2E8F0] bg-[#F8FAFC] px-6 py-3 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <LayoutGrid className="h-4 w-4 text-[#FF6B00]" />
@@ -259,7 +253,7 @@ export function MarketplaceMegaMenu({
               )}
             </div>
 
-            <div className="flex flex-col lg:flex-row gap-0 h-full max-h-[88vh] overflow-hidden">
+            <div className="flex flex-col lg:flex-row gap-0 h-full max-h-[88vh]">
               <div className="border-r border-[#E2E8F0] bg-white flex flex-col shrink-0 min-w-[240px] max-w-[320px]">
                 <div className="px-4 py-2 border-b border-[#E2E8F0]">
                   <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
