@@ -268,24 +268,37 @@ export function MarketplaceMegaMenu({
                       const iconColor = active ? activeColor : "#94a3b8"
                       const iconCls = active ? `text-[${activeColor}]` : "text-slate-400"
                       return (
-                        <div
-                          key={d.slug}
-                          onMouseEnter={() => enterDept(d.slug)}
-                          onMouseLeave={leaveDept}
-                          onClick={() => selectDept(d.slug)}
-                          className={cls}
-                        >
-                          {Icon && (
-                            <span className="flex items-center gap-2 px-1" style={{ color: iconColor }}>
-                              <Icon size={13} className={iconCls} />
-                            </span>
-                          )}
-                          <span className="text-sm font-semibold truncate leading-none">{d.name}</span>
-                          <ChevronRight
-                            size={10}
-                            className={iconCls}
-                          />
-                        </div>
+                          <div
+                            key={d.slug}
+                            onMouseEnter={() => enterDept(d.slug)}
+                            onMouseLeave={leaveDept}
+                            onClick={() => selectDept(d.slug)}
+                            className={cls}
+                          >
+                            {Icon && (
+                              <span className="flex items-center gap-2 px-1" style={{ color: iconColor }}>
+                                <Icon size={13} className={iconCls} />
+                              </span>
+                            )}
+                            <span className="text-sm font-semibold truncate leading-none min-w-0">{d.name}</span>
+                            {/* inline subcategory chips — responsive, before the arrow */}
+                            {(d.subs || []).slice(0, 3).map((sub) => (
+                              <span
+                                key={sub.slug}
+                                className="ml-1.5 inline-block shrink-0 bg-[#F8FAFC] border border-[#E2E8F0] rounded-md px-1.5 py-0.5 text-[10px] font-medium text-slate-500 hover:text-[#FF6B00] hover:bg-[#FFF1F2] transition-colors"
+                                title={sub.name}
+                              >
+                                {sub.name}
+                              </span>
+                            ))}
+                            {d.subs.length > 3 ? (
+                              <span className="ml-1.5 inline-block shrink-0 text-[10px] font-medium text-slate-400">+{d.subs.length - 3}</span>
+                            ) : null}
+                            <ChevronRight
+                              size={10}
+                              className={`ml-2 shrink-0 ${iconCls}`}
+                            />
+                          </div>
                       )
                     })}
                   </div>
@@ -324,9 +337,9 @@ export function MarketplaceMegaMenu({
                           </h4>
                           <div className="grid gap-2 lg:grid-cols-2">
                             {subNode?.items.map((it) => (
-                              <Link
-                                key={it.slug}
-                                href={`/marketplace/category/${deptNode.slug}/${subNode.slug}#leaf-${it.slug}`}
+                                <Link
+                                  key={it.slug}
+                                  href={`/marketplace/category/${deptNode?.slug ?? ""}/${subNode.slug}#leaf-${it.slug}`}
                                 onClick={navigateAway}
                                 className="block px-3 py-2 rounded-lg text-sm text-slate-700 transition-colors hover:bg-[#FFF1F2] hover:text-[#FF6B00] border border-transparent hover:border-[#FF6B00]/40"
                               >
@@ -342,7 +355,7 @@ export function MarketplaceMegaMenu({
                         </div>
                       ) : (
                         <div className="grid gap-3 lg:grid-cols-3">
-                          {deptNode?.subs.map((s) => {
+                          {(deptNode?.subs || []).map((s) => {
                             const active = activeCat === s.slug
                             const borderCls = active
                               ? ` border-[${activeColor}] bg-[${menuBg}]/10`
@@ -366,7 +379,7 @@ export function MarketplaceMegaMenu({
                                   {s.items.map((it) => (
                                     <Link
                                       key={it.slug}
-                                      href={`/marketplace/category/${deptNode.slug}/${s.slug}#leaf-${it.slug}`}
+                                      href={`/marketplace/category/${deptNode?.slug ?? ""}/${s.slug}#leaf-${it.slug}`}
                                       onClick={navigateAway}
                                       className="inline-block rounded border border-transparent px-2 py-1 text-[11px] text-[#111827] font-medium whitespace-nowrap hover:bg-[#FF3B30]/12 hover:text-[#FF3B30] hover:border-[#FF3B30]/40 transition-all duration-150"
                                     >
