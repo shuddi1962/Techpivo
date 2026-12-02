@@ -79,8 +79,9 @@ export async function fetchStoreProducts(opts?: {
       timeout
     ) as Promise<{ data: Array<{ product_id: string; rating: number }> | null } | null>,
   ])
-  if (!prodRes) throw new Error("Marketplace catalog fetch timed out. Please try again.")
-  if (prodRes.error) throw new Error(`Marketplace catalog fetch failed: ${prodRes.error.message}`)
+  // Never throw on a slow/unavailable database — render the page with an
+  // honest empty state instead of the route error page.
+  if (!prodRes || prodRes.error) return []
   const stats = new Map<string, { sum: number; n: number }>()
   for (const r of revRes?.data || []) {
     const cur = stats.get(r.product_id) || { sum: 0, n: 0 }
