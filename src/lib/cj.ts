@@ -312,13 +312,21 @@ export async function cjSearchProducts(opts: {
   const sort = opts.sort === "price_asc" ? "asc" : "desc"
   const productFlag = opts.flag === "trending" ? 0 : opts.flag === "new" ? 1 : undefined
   const names = (opts.categoryNames || []).map((n) => n.trim().toLowerCase()).filter(Boolean)
-  // ALL names must be present: a product inside "Consumer Electronics >
-  // Camera & Photo" matches a department+subcategory filter, but a product
-  // from another department never does.
+  // The FIRST name is always the CJ department (first-level category) — a
+  // product must belong to our department, never another one. Any later
+  // names (subcategory/leaf) are a bonus: CJ's subcategory naming can differ
+  // from ours, so we require the department match strictly but never drop a
+  // product just because its second-level name doesn't match ours exactly.
+  const deptName = names[0]
+  const subNames = names.slice(1)
   const inCategory = (p: CjProductSummary) => {
-    if (names.length === 0) return true
+    if (!deptName) return true
     const hay = `${p.categoryFirstName || ""} ${p.categorySecondName || ""} ${p.categoryThirdName || ""}`.toLowerCase()
-    return names.every((n) => hay.includes(n))
+    if (!hay.includes(deptName)) return false
+    // Subcategory names, when we have them, must also appear — but only as a
+    // soft filter: if no product matches all of them we still return
+    // department-level results (handled by the caller via `matched`).
+    return subNames.length === 0 || subNames.every((n) => hay.includes(n))
   }
   try {
     const res = await cjListProductsV2({

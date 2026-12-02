@@ -283,7 +283,7 @@ export function MarketplaceCjTab({ onImported }: { onImported?: () => void }) {
       const r = await fetch("/admin/marketplace/api", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "cj-backfill-variants", limit: 120 }),
+        body: JSON.stringify({ action: "cj-backfill-variants", limit: 200 }),
       }).then((x) => x.json())
       if (r?.error) {
         setNoticeTone("warn")
@@ -312,7 +312,7 @@ export function MarketplaceCjTab({ onImported }: { onImported?: () => void }) {
       const r = await fetch("/admin/marketplace/api", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "cj-push-my-products", limit: 120 }),
+        body: JSON.stringify({ action: "cj-push-my-products", limit: 200 }),
       }).then((x) => x.json())
       if (r?.error) {
         setNoticeTone("warn")

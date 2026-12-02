@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache"
 import { requireAdminRole, createServiceClient } from "@/lib/admin-auth"
 import { SITE_URL } from "@/lib/constants"
 import type { MarketDepartment } from "@/lib/marketplace-categories"
-import { cjListProducts, cjProductMatchesQuery, cjSearchProducts, cjStatus, mapCjToAffiliate, resolveCjApiKey } from "@/lib/cj"
+import { cjGetProductDetail, cjListProducts, cjProductMatchesQuery, cjSearchProducts, cjStatus, mapCjToAffiliate, resolveCjApiKey } from "@/lib/cj"
 import { MARKET_CURRENCIES, type MarketCurrency } from "@/lib/marketplace-pricing"
 import { MARKETPLACE_MOBILE_BANNERS_KEY } from "@/lib/marketplace-mobile-banners"
 
@@ -1620,14 +1620,14 @@ export async function POST(request: NextRequest) {
     // below a product threshold and imports up to 100 qualified products per
     // category (default 50). Handles duplicates, variants and rate limits.
     if (body.action === "populate-categories") {
-      const { fetchMarketplaceTree } = await import("@/lib/marketplace-category-db")
+      const { fetchMarketplaceTree, resolveCjCategoryFilter } = await import("@/lib/marketplace-category-db")
       const { cjSearchProducts, cjGetProductDetail, mapCjToAffiliate } = await import("@/lib/cj")
       const { clearMarketplaceTreeCache } = await import("@/lib/marketplace-category-db")
       const { MARKET_DEPARTMENTS } = await import("@/lib/marketplace-categories")
 
       const targetSlug = body.category_slug ? String(body.category_slug).slice(0, 90) : null
       const minProducts = Math.max(Number(body.minProducts) || 100, 0)
-      const limitPerCat = Math.min(Math.max(Number(body.limit) || 50, 1), 200)
+      const limitPerCat = Math.min(Math.max(Number(body.limit) || 100, 1), 200)
 
       const departments = await fetchMarketplaceTree()
       const allCategories: Array<{ slug: string; name: string; depth: number; parent: string | null }> = []
@@ -1665,15 +1665,38 @@ export async function POST(request: NextRequest) {
           continue
         }
 
-        // Need more products — search CJ for this category
+        // Need more products — search CJ for this category, filtered to the
+        // CJ category tree so products never land in the wrong department.
         let cjList: Array<{ pid: string; productNameEn: string; productImage: string; sellPrice: number; categoryFirstName: string; categorySecondName: string; sku: string }> = []
         try {
-          const keyName = cat.depth === 0 ? cat.name : cat.depth === 1 ? `${departments.find((d) => d.subs.some((s) => s.slug === cat.parent))?.name} > ${cat.name}` : cat.name
+          // Compute the CJ category filter for this store category so the
+          // search only returns products that actually belong here.
+          let cjNames: string[] | null = null
+          try {
+            if (cat.depth === 0) {
+              const f = await resolveCjCategoryFilter(cat.slug, null)
+              cjNames = f?.names ?? null
+            } else if (cat.depth === 1) {
+              const f = await resolveCjCategoryFilter(cat.parent, cat.slug)
+              cjNames = f?.names ?? null
+            } else if (cat.depth === 2) {
+              const deptSlug = departments.find((d) => d.subs.some((s) => s.slug === cat.parent))?.slug
+              if (deptSlug) {
+                const f = await resolveCjCategoryFilter(deptSlug, cat.parent)
+                cjNames = f?.names ?? null
+              }
+            }
+          } catch {
+            // CJ unreachable — proceed without category filter
+            cjNames = null
+          }
+
           const searchRes = await cjSearchProducts({
             keyWord: cat.name,
             page: 1,
             size: Math.min(minProducts - existing + limitPerCat, 200),
             sort: "match",
+            categoryNames: cjNames,
           })
           cjList = (searchRes.list || []).map((p) => ({
             pid: String(p.pid || ""),
@@ -1785,7 +1808,7 @@ export async function POST(request: NextRequest) {
     //    serverless functions have a 60s ceiling, categories are processed in
     //    chunks (batch/batchSize). Call repeatedly until hasMore is false.
     if (body.action === "cj-auto-import") {
-      const { fetchMarketplaceTree } = await import("@/lib/marketplace-category-db")
+      const { fetchMarketplaceTree, resolveCjCategoryFilter } = await import("@/lib/marketplace-category-db")
       const { clearMarketplaceTreeCache } = await import("@/lib/marketplace-category-db")
       const { cjStatus, cjSearchProducts, cjGetProductDetail, mapCjToAffiliate } = await import("@/lib/cj")
 
@@ -1798,7 +1821,7 @@ export async function POST(request: NextRequest) {
         }, { status: 400 })
       }
 
-      const limitPerCat = Math.min(Math.max(Number(body.limit) || 100, 1), 200)
+      const limitPerCat = Math.min(Math.max(Number(body.limit) || 200, 1), 200)
       const batchSize = Math.min(Math.max(Number(body.batchSize) || 5, 1), 20)
       const startBatch = Math.max(Number(body.batch) || 0, 0)
 
@@ -1835,15 +1858,35 @@ export async function POST(request: NextRequest) {
         ])
         const existing = existingCount ?? 0
 
-        // Search CJ for this category
+        // Search CJ for this category, filtered to the CJ category tree so
+        // products never land in the wrong department.
         let cjList: Array<{ pid: string; productNameEn: string; productImage: string; sellPrice: number; categoryFirstName: string; categorySecondName: string; sku: string }> = []
         try {
-          const keyName = cat.depth === 0 ? cat.name : cat.depth === 1 ? `${departments.find((d) => d.subs.some((s) => s.slug === cat.parent))?.name} > ${cat.name}` : cat.name
+          let cjNames: string[] | null = null
+          try {
+            if (cat.depth === 0) {
+              const f = await resolveCjCategoryFilter(cat.slug, null)
+              cjNames = f?.names ?? null
+            } else if (cat.depth === 1) {
+              const f = await resolveCjCategoryFilter(cat.parent, cat.slug)
+              cjNames = f?.names ?? null
+            } else if (cat.depth === 2) {
+              const deptSlug = departments.find((d) => d.subs.some((s) => s.slug === cat.parent))?.slug
+              if (deptSlug) {
+                const f = await resolveCjCategoryFilter(deptSlug, cat.parent)
+                cjNames = f?.names ?? null
+              }
+            }
+          } catch {
+            cjNames = null
+          }
+
           const searchRes = await cjSearchProducts({
-            keyWord: keyName,
+            keyWord: cat.name,
             page: 1,
             size: limitPerCat,
             sort: "match",
+            categoryNames: cjNames,
           })
           cjList = (searchRes.list || []).map((p) => ({
             pid: String(p.pid || ""),
@@ -2196,7 +2239,7 @@ export async function POST(request: NextRequest) {
       const { cjGetProductDetail } = await import("@/lib/cj")
       // This route has a 60s ceiling, so a click fills a batch and the next
       // click continues with the products that still have no variant.
-      const limit = Math.min(Number(body.limit) || 20, 40)
+      const limit = Math.min(Number(body.limit) || 100, 200)
       const { data: rows } = await supabase
         .from("affiliate_products")
         .select("id,cj_pid,cj_vid")
@@ -2249,7 +2292,7 @@ export async function POST(request: NextRequest) {
       const { cjAddToMyProduct, cjGetMyProducts } = await import("@/lib/cj")
       // Bounded per click — this route has a 60s ceiling. The next click
       // continues with whatever is still missing.
-      const limit = Math.min(Number(body.limit) || 20, 40)
+      const limit = Math.min(Number(body.limit) || 100, 200)
       const { count: unpushedCount } = await supabase
         .from("affiliate_products")
         .select("id", { count: "exact", head: true })

@@ -6,6 +6,7 @@ import { fetchMarketplaceTree } from "@/lib/marketplace-category-db"
 import { deptBannerOf, linkOf } from "@/lib/marketplace-banners"
 import { fetchStoreProducts, fetchMarketBanners, fetchMarketMerch } from "@/lib/marketplace-products"
 import { ProductListing } from "@/components/marketplace/product-listing"
+import { RotatingHeroShots } from "@/components/marketplace/rotating-hero-shots"
 import { StorePageShell } from "@/components/marketplace/store-shell"
 
 export const revalidate = 60
@@ -83,7 +84,7 @@ export default async function MarketplaceCategoryPage({ params }: { params: { sl
   const uploadedBanner = deptBannerOf(banners, found.dept.slug, "")
   const heroShots = products
     .flatMap((p) => (p.product_image_url ? [{ id: p.id, name: p.product_name, url: p.product_image_url }] : []))
-    .slice(0, 4)
+    .slice(0, 8)
 
   return (
     <StorePageShell
@@ -169,20 +170,7 @@ export default async function MarketplaceCategoryPage({ params }: { params: { sl
               )}
             </div>
             {heroShots.length > 0 && (
-              <div className="flex shrink-0 gap-2" aria-hidden={false}>
-                {heroShots.map((p) => (
-                  <Link
-                    key={p.id}
-                    href={`/marketplace/product/${p.id}`}
-                    title={p.name}
-                    aria-label={`View ${p.name}`}
-                    className="block h-20 w-20 overflow-hidden rounded-xl border border-white/20 bg-white/5 transition-transform hover:scale-105 sm:h-24 sm:w-24"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={p.url} alt="" loading="eager" decoding="async" className="h-full w-full object-cover" />
-                  </Link>
-                ))}
-              </div>
+              <RotatingHeroShots shots={heroShots} />
             )}
             </div>
           </div>

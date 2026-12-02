@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { ChevronRight, ShoppingBag } from "lucide-react"
 import { marketImage } from "@/lib/marketplace-images"
 import { rotationBucket } from "@/lib/marketplace-rotation"
@@ -10,19 +10,20 @@ export interface CollectionItem {
   name: string
   slug: string
   href: string
-  image: string
+  /** Multiple real product photos for this department — auto-rotates so
+   *  visitors see a different cover each visit and within a visit. */
+  images: string[]
+  /** Primary cover (first image) for static fallbacks. */
+  image?: string
   subs?: Array<{ name: string; slug: string }>
-  /** Admin-uploaded sidebar banner for this department: shown clean (no
-      SALE overlay, text or button) as a vertical promo strip next to the
-      department tile. Empty = no sidebar banner. */
   sideBanner?: string
   sideLink?: string
 }
 
 // "Shop By Collections" — one tile per live-tree department. The cover
 // routes to the department. Shows 10 categories by default; tapping See
-// All reveals all departments. No subcategory chips are rendered beneath
-// the cards — only the category image and name.
+// All reveals all departments. Each tile auto-rotates through its own
+// product photos so no category ever looks static or empty.
 // Rotates which departments lead the section every 10 minutes via a
 // shared time bucket so all visitors see the same 10 during a window.
 export function ShopCollections({
@@ -74,44 +75,7 @@ export function ShopCollections({
       {/* Grid of square collection cards — 2/3/4/5 per row by breakpoint */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
         {visible.map((c) => (
-          <div key={c.slug} className="min-w-0 group flex flex-col items-start gap-3">
-            {/* Department tile — square product/department image + name */}
-            <div className="min-w-0">
-              <Link
-                href={c.href}
-                aria-label={`View ${c.name} collection`}
-                className="block min-w-0"
-              >
-                <span className="block relative aspect-[1/1] w-full overflow-hidden rounded-xl bg-[#F1F5F9] p-4 transition-all duration-300 group-hover:bg-[#E8EEF4] group-hover:-translate-y-1 group-hover:shadow-md">
-                  {c.image ? (
-                    <img
-                      src={marketImage(c.image)}
-                      alt=""
-                      loading="lazy"
-                      decoding="async"
-                      className="h-full w-full object-contain transition-transform duration-500 group-hover:scale-105"
-                    />
-                  ) : (
-                    <div className="h-full w-full flex items-center justify-center text-slate-300 rounded-xl">
-                      <span className="text-xs font-medium text-slate-500">No image</span>
-                    </div>
-                  )}
-                  <span className="absolute bottom-3 right-3 z-20 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-[#0F172A] shadow-md opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                    <ShoppingBag className="h-4 w-4" />
-                  </span>
-                </span>
-              </Link>
-              <div className="mt-2 flex justify-center">
-                <Link
-                  href={c.href}
-                  title={c.name}
-                  className="max-w-full line-clamp-2 text-center text-[13px] font-medium text-slate-700 transition-colors hover:text-[#B45309]"
-                >
-                  {c.name}
-                </Link>
-              </div>
-            </div>
-          </div>
+          <CollectionTile key={c.slug} item={c} />
         ))}
       </div>
 
@@ -119,39 +83,81 @@ export function ShopCollections({
       <div className="md:hidden overflow-x-auto pb-2 snap-x scroll-smooth" style={{ scrollbarWidth: "none" }}>
         <div className="flex gap-3 min-w-max">
           {visible.map((c) => (
-            <div key={c.slug} className="shrink-0 w-48 group flex flex-col items-center gap-2">
-              <Link
-                href={c.href}
-                aria-label={`View ${c.name} collection`}
-                className="block min-w-0"
-              >
-                <span className="block relative aspect-square w-full overflow-hidden rounded-xl bg-[#F1F5F9] p-3 transition-all duration-300 group-hover:bg-[#E8EEF4] group-hover:-translate-y-0.5 group-hover:shadow-sm">
-                  {c.image ? (
-                    <img
-                      src={marketImage(c.image)}
-                      alt=""
-                      loading="lazy"
-                      decoding="async"
-                      className="h-full w-full object-contain transition-transform duration-500 group-hover:scale-105"
-                    />
-                  ) : (
-                    <div className="h-full w-full flex items-center justify-center text-slate-300 rounded-xl">
-                      <span className="text-xs font-medium text-slate-500">No image</span>
-                    </div>
-                  )}
-                </span>
-              </Link>
-              <Link
-                href={c.href}
-                title={c.name}
-                className="text-center text-[12px] font-medium text-slate-700 transition-colors hover:text-[#B45309] leading-tight"
-              >
-                {c.name}
-              </Link>
-            </div>
+            <CollectionTile key={c.slug} item={c} mobile />
           ))}
         </div>
       </div>
     </section>
+  )
+}
+
+function CollectionTile({ item, mobile }: { item: CollectionItem; mobile?: boolean }) {
+  const [idx, setIdx] = useState(0)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const images = item.images.filter(Boolean)
+  const cover = item.image || images[0] || ""
+
+  // Auto-rotate through the department's product photos every 4 seconds.
+  useEffect(() => {
+    if (images.length <= 1) return
+    timerRef.current = setInterval(() => {
+      setIdx((i) => (i + 1) % images.length)
+    }, 4000)
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current)
+    }
+  }, [images])
+
+  const cls = mobile ? "shrink-0 w-48 group flex flex-col items-center gap-2" : "min-w-0 group flex flex-col items-start gap-3"
+  const imgCls = "h-full w-full object-contain transition-transform duration-500 group-hover:scale-105"
+  const tileAspect = mobile ? "aspect-square w-full p-3" : "aspect-[1/1] w-full p-4"
+
+  return (
+    <div className={cls}>
+      <div className="min-w-0">
+        <Link
+          href={item.href}
+          aria-label={`View ${item.name} collection`}
+          className="block min-w-0"
+        >
+          <span className={`block relative ${tileAspect} overflow-hidden rounded-xl bg-[#F1F5F9] p-4 transition-all duration-300 group-hover:bg-[#E8EEF4] group-hover:-translate-y-1 group-hover:shadow-md`}>
+            {images.length > 0 ? (
+              <span className="relative block h-full w-full">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={marketImage(images[idx])} alt="" loading="lazy" decoding="async" className={imgCls} />
+              </span>
+            ) : (
+              <div className="h-full w-full flex items-center justify-center text-slate-300 rounded-xl">
+                <span className="text-xs font-medium text-slate-500">No image</span>
+              </div>
+            )}
+            {images.length > 1 && (
+              <div className="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 flex gap-1">
+                {images.map((_, i) => (
+                  <button
+                    key={i}
+                    onClick={() => setIdx(i)}
+                    aria-label={`Image ${i + 1}`}
+                    className={`h-1.5 w-1.5 rounded-full transition-colors ${i === idx ? "bg-[#0F172A]" : "bg-white/60"}`}
+                  />
+                ))}
+              </div>
+            )}
+            <span className="absolute bottom-3 right-3 z-20 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-[#0F172A] shadow-md opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+              <ShoppingBag className="h-4 w-4" />
+            </span>
+          </span>
+        </Link>
+        <div className="mt-2 flex justify-center">
+          <Link
+            href={item.href}
+            title={item.name}
+            className="max-w-full line-clamp-2 text-center text-[13px] font-medium text-slate-700 transition-colors hover:text-[#B45309]"
+          >
+            {item.name}
+          </Link>
+        </div>
+      </div>
+    </div>
   )
 }
