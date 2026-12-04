@@ -4,7 +4,9 @@ import { MARKETPLACE_DOMAIN, MAIN_DOMAIN, COOKIE_DOMAIN } from "@/lib/constants"
 
 /** Detect whether the incoming request targets the marketplace subdomain. */
 function isMarketplaceHost(host: string): boolean {
-  const h = host.toLowerCase()
+  // Strip any ":port" suffix — local/dev requests carry a port in Host and
+  // must still match (production never sends one).
+  const h = host.toLowerCase().split(":")[0]
   return h === MARKETPLACE_DOMAIN || h.endsWith(`.${MARKETPLACE_DOMAIN}`)
 }
 
@@ -129,7 +131,7 @@ export async function middleware(request: NextRequest) {
     getAll() {
       return request.cookies.getAll()
     },
-    setAll(cookiesToSet) {
+    setAll(cookiesToSet: Array<{ name: string; value: string; options?: Record<string, unknown> }>) {
       cookiesToSet.forEach(({ name, value, options }) => {
         // Scope Supabase auth cookies to .techpivo.com so sessions are
         // shared across techpivo.com and shop.techpivo.com.

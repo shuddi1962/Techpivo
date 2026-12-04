@@ -18,7 +18,14 @@ export const metadata: Metadata = {
 export default async function MarketplacePage() {
   // Seed the merch flags at render so the first paint already matches the
   // admin's latest change (no stale badges flashing before the live fetch).
-  const initialMerch = await fetchMarketMerch()
+  // Never throws — falls back to defaults if Supabase is unreachable so the
+  // page can always render instead of surfacing the route error page.
+  let initialMerch: { merch: import("@/lib/marketplace-merch").MarketMerch; saleBadges: boolean }
+  try {
+    initialMerch = await fetchMarketMerch()
+  } catch {
+    initialMerch = { merch: {}, saleBadges: true }
+  }
   return (
     <MarketMerchProvider initial={initialMerch}>
       {/* Header bar — logo + wishlist + cart + menu (mobile + desktop) */}

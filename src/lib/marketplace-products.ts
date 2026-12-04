@@ -58,9 +58,10 @@ export async function fetchStoreProducts(opts?: {
   limit?: number
   timeoutMs?: number
 }): Promise<StoreProduct[]> {
-  const supabase = createPublicClient()
   const timeout = opts?.timeoutMs ?? 20000
-  let q = supabase.from("affiliate_products").select(COLS).eq("is_active", true)
+  try {
+    const supabase = createPublicClient()
+    let q = supabase.from("affiliate_products").select(COLS).eq("is_active", true)
   if (opts?.slugs && opts.slugs.length > 0) {
     const list = opts.slugs.join(",")
     q = q.or(`category_slug.in.(${list}),subcategory_slug.in.(${list})`)
@@ -73,9 +74,9 @@ export async function fetchStoreProducts(opts?: {
   q = q.limit(Math.min(opts?.limit ?? 100, 200))
 
   const [prodRes, revRes] = await Promise.all([
-    fetchWithTimeout(q, timeout) as Promise<{ data: RawProduct[] | null; error: { message: string } | null } | null>,
+    fetchWithTimeout(Promise.resolve(q), timeout) as Promise<{ data: RawProduct[] | null; error: { message: string } | null } | null>,
     fetchWithTimeout(
-      supabase.from("marketplace_reviews").select("product_id,rating").limit(2000),
+      Promise.resolve(supabase.from("marketplace_reviews").select("product_id,rating").limit(2000)),
       timeout
     ) as Promise<{ data: Array<{ product_id: string; rating: number }> | null } | null>,
   ])
@@ -89,10 +90,15 @@ export async function fetchStoreProducts(opts?: {
     cur.n += 1
     stats.set(r.product_id, cur)
   }
-  return ((prodRes.data || []) as RawProduct[]).map((p) => {
-    const st = stats.get(p.id)
-    return sanitize(p, st && st.n > 0 ? st.sum / st.n : 0, st?.n ?? 0)
-  })
+    return ((prodRes.data || []) as RawProduct[]).map((p) => {
+      const st = stats.get(p.id)
+      return sanitize(p, st && st.n > 0 ? st.sum / st.n : 0, st?.n ?? 0)
+    })
+  } catch {
+    // Client construction or network failure - same honest empty state
+    // (never surface the route error page for a slow database).
+    return []
+  }
 }
 
 // Admin merchandising flags + store-wide sale-badge switch (public

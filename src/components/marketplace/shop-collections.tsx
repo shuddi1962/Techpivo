@@ -12,7 +12,7 @@ export interface CollectionItem {
   href: string
   /** Multiple real product photos for this department — auto-rotates so
    *  visitors see a different cover each visit and within a visit. */
-  images: string[]
+  images?: string[]
   /** Primary cover (first image) for static fallbacks. */
   image?: string
   subs?: Array<{ name: string; slug: string }>
@@ -94,7 +94,8 @@ export function ShopCollections({
 function CollectionTile({ item, mobile }: { item: CollectionItem; mobile?: boolean }) {
   const [idx, setIdx] = useState(0)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const images = item.images.filter(Boolean)
+  // Never crash on a missing images array (old/foreign CollectionItems).
+  const images = (Array.isArray(item.images) ? item.images : []).filter(Boolean)
   const cover = item.image || images[0] || ""
 
   // Auto-rotate through the department's product photos every 4 seconds.

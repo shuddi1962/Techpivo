@@ -148,7 +148,7 @@ footer,
 .marketplace-body footer,
 .marketplace-body > footer {
   overflow-x: hidden !important;
-  max-width: 100vw !important;
+  max-width: 100% !important;
 }
 
 /* Mobile — clamp all marketplace containers to viewport width */
@@ -159,7 +159,7 @@ footer,
   .marketplace-body div,
   footer {
     overflow-x: hidden !important;
-    max-width: 100vw !important;
+    max-width: 100% !important;
   }
 }
 
@@ -168,18 +168,26 @@ footer,
   .marketplace-body footer,
   footer {
     overflow-x: hidden !important;
-    max-width: 100vw !important;
+    max-width: 100% !important;
   }
 }
 
-/* Hide scrollbars in Firefox/IE so no reserved gutter strip appears at the
-   right edge. Chrome/overlay scrollbars do not reserve gutter space by
-   default, so full-width marketplace containers reach the viewport edge. */
+/* Hide scrollbars on the root scroller so no reserved gutter strip appears
+   at the right edge (the light vertical line beside the dark footer on
+   Windows Chrome/Edge, which use CLASSIC scrollbars that reserve space -
+   unlike the overlay scrollbars on macOS). */
 html,
 body,
 .marketplace-body {
   scrollbar-width: none !important;      /* Firefox */
-  -ms-overflow-style: none !important;   /* IE/Edge */
+  -ms-overflow-style: none !important;   /* IE/Edge legacy */
+}
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+.marketplace-body::-webkit-scrollbar {
+  width: 0 !important;
+  height: 0 !important;
+  display: none !important;              /* Chrome / Edge / Safari */
 }
 
 @layer components {

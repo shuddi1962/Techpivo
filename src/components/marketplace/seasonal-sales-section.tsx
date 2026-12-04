@@ -379,7 +379,7 @@ export function SeasonalSalesSection() {
 
   useEffect(() => {
     if (!loaded || !campaign) return
-    const ids = campaign.products.filter((p) => p.enabled).map((p) => p.productId)
+    const ids = (Array.isArray(campaign.products) ? campaign.products : []).filter((p) => p.enabled).map((p) => p.productId)
     if (ids.length === 0) {
       setProducts([])
       setReviews({})
@@ -431,7 +431,8 @@ export function SeasonalSalesSection() {
   }, [campaign, impressionLogged])
 
   if (!loaded) return null
-  if (!campaign || expired || campaign.products.length === 0) return null
+  const campaignProductList = Array.isArray(campaign?.products) ? campaign.products : []
+  if (!campaign || expired || campaignProductList.length === 0) return null
 
   const sectionVisibility = Boolean(campaign.settings?.sectionVisibility) ?? true
   if (!sectionVisibility) return null
@@ -440,7 +441,7 @@ export function SeasonalSalesSection() {
   const displayLimit = Number(campaign.settings?.displayLimit ?? campaign.displayLimit ?? 8)
   const accent = campaign.accentColor || "#EF4444"
 
-  const campaignProducts = campaign.products
+  const campaignProducts = campaignProductList
     .filter((p) => p.enabled && byId.has(p.productId))
     .sort((a, b) => Number(b.priority ?? 0) - Number(a.priority ?? 0))
     .slice(0, displayLimit)

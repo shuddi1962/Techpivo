@@ -6,22 +6,34 @@ import { TopBar } from "@/components/layout/TopBar"
 import { Header } from "@/components/layout/Header"
 import { MainNav } from "@/components/layout/MainNav"
 import { Footer } from "@/components/layout/Footer"
+import { useIsMarketplaceHost } from "@/components/layout/store-gate"
 
 export function LayoutClient({
   children,
   categories,
   socialUrls,
   recentPosts,
+  isStorefront: isStorefrontProp,
 }: {
   children: React.ReactNode
   categories: any[]
   socialUrls: Record<string, string>
   recentPosts: any[]
+  /** Server-detected shop-subdomain flag (authoritative at SSR). */
+  isStorefront?: boolean
 }) {
   const pathname = usePathname()
+  // The shop subdomain serves the market at its URL root via a server
+  // rewrite, so pathname alone can't tell "store" from "main site" - also
+  // check the browser hostname (self-corrects right after hydration).
+  const isMarketHost = useIsMarketplaceHost()
   const isAdmin = pathname?.startsWith("/admin")
   const isHome = pathname === "/"
-  const isStandaloneStore = pathname === "/marketplace" || pathname?.startsWith("/marketplace/")
+  const isStandaloneStore =
+    isStorefrontProp ||
+    isMarketHost ||
+    pathname === "/marketplace" ||
+    (pathname?.startsWith("/marketplace/") ?? false)
   const noLayout = isAdmin || isHome || isStandaloneStore || pathname === "/login" || pathname === "/signup" || pathname?.startsWith("/auth/")
   const isAccount = pathname === "/account" || pathname?.startsWith("/account/")
 

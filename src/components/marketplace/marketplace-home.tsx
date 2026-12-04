@@ -779,11 +779,15 @@ export function MarketplaceHome() {
         const stock = banners.departments[dep.slug] || dep.image || ""
         const sideBanner = banners.sidebar_banners?.[dep.slug] || ""
         const pool = pools.get(dep.slug) || []
+        const cover = claim(pool) || deptCover.get(dep.slug) || stock
         return {
           name: dep.name,
           slug: dep.slug,
           href: `/marketplace/category/${dep.slug}`,
-          image: claim(pool) || deptCover.get(dep.slug) || stock,
+          // Real rotating product photos for this department (never
+          // undefined - CollectionTile filters this array on render).
+          images: pool.filter(Boolean).slice(0, 12),
+          image: cover,
           sideBanner,
           sideLink: sideBanner ? linkOf(banners, sideBanner) : "",
           subs: (dep.subs || []).map((s) => ({ name: s.name, slug: s.slug })),
@@ -842,7 +846,7 @@ export function MarketplaceHome() {
     <ErrorBoundary fallback={<MarketplaceErrorFallback />}>
       <div className="w-full bg-[#F8FAFC] min-h-screen overflow-x-clip marketplace-body">
 
-      <main className="mx-auto w-full max-w-[1480px] px-3 sm:px-6 lg:px-10 py-6 sm:py-8 space-y-6 sm:space-y-8">
+      <main className="mx-auto w-full max-w-[1480px] px-3 sm:px-6 lg:px-10 pt-3 pb-6 sm:py-8 space-y-6 sm:space-y-8">
 
         {/* welcome popup — once per visit, fully driven by Admin →
             Banners → Welcome popup (layout, style, text, link, timing). */}

@@ -106,7 +106,11 @@ export function MarketplaceHeader({
   const [dept, setDept] = useState("")
   const [mobileExpanded, setMobileExpanded] = useState("")
 const [seeMore, setSeeMore] = useState(false)
-const [currency, setCurrency] = useState<MarketCurrency>(readMarketCurrency())
+// Start with the SSR-safe default and adopt the stored currency in the
+// mount effect below: initializing from localStorage here caused a
+// hydration mismatch (server "USD" vs client e.g. "NGN") which crashed
+// the whole store behind the route error page.
+const [currency, setCurrency] = useState<MarketCurrency>("USD")
 
 const [currencyOpen, setCurrencyOpen] = useState(false)
 const [showBackToTop, setShowBackToTop] = useState(false)

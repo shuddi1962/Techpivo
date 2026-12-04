@@ -1,11 +1,21 @@
 import { createClient } from "@/lib/supabase/server"
 import { fetchWithTimeout } from "@/lib/fetch-timeout"
 import { LayoutClient } from "./layout-client"
+import { headers } from "next/headers"
+import { MARKETPLACE_DOMAIN } from "@/lib/constants"
 
 export async function LayoutWrapper({ children }: { children: React.ReactNode }) {
   let categories: any[] = []
   let socialUrls: Record<string, string> = {}
   let recentPosts: any[] = []
+
+  // Server-side storefront detection: the shop subdomain serves the market
+  // at "/" via a middleware rewrite, so the browser pathname alone can't
+  // distinguish it from the main site. Read the Host header so the SSR
+  // output is already correct (no flash of the main-site chrome).
+  const host = (headers().get("host") || "").toLowerCase().split(":")[0]
+  const isStorefront =
+    host === MARKETPLACE_DOMAIN || host.endsWith(`.${MARKETPLACE_DOMAIN}`)
 
   try {
     const supabase = await createClient()
@@ -41,6 +51,7 @@ export async function LayoutWrapper({ children }: { children: React.ReactNode })
       categories={categories}
       socialUrls={socialUrls}
       recentPosts={recentPosts}
+      isStorefront={isStorefront}
     >
       {children}
     </LayoutClient>

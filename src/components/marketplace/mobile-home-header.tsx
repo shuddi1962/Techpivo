@@ -19,9 +19,10 @@ function readWishCount(): number {
 }
 
 /**
- * Mobile search bar — standalone component rendered between the header
- * and the hero banner on mobile. Renders a full-width search input with
- * an orange Search button flush at the right edge.
+ * Mobile search bar - the first row of the hero banner section (same
+ * horizontal insets as the hero carousel below it, tight gap between the
+ * two so they read as one section under the header). Renders a search
+ * input with an orange Search button flush at the right edge of the box.
  */
 export function MobileHomeHeader({
   className,
@@ -40,12 +41,21 @@ export function MobileHomeHeader({
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     setSuggestOpen(false)
-    if (onSearch) onSearch(query.trim())
+    const q = query.trim()
+    if (!q) return
+    if (onSearch) {
+      onSearch(q)
+      return
+    }
+    // Full navigation so every store page (and the homepage's mount-time
+    // ?q= handler) picks the query up - a bare router.push would not
+    // re-run the homepage's search effect.
+    window.location.assign(`/marketplace?q=${encodeURIComponent(q)}`)
   }
 
   return (
-    <div className={cn("w-full bg-white mt-0 mb-0 pt-0 pb-0", className)} style={{ marginTop: 0, marginBottom: 0, paddingTop: 0, paddingBottom: 0 }}>
-      <div className="relative w-full rounded-xl overflow-hidden overflow-x-hidden border border-[#CBD5E1] bg-[#F8FAFC]">
+    <div className={cn("w-full px-3 sm:px-6 lg:px-10 pt-2 pb-0", className)} style={{ marginTop: 0, marginBottom: 0, paddingTop: 8, paddingBottom: 0 }}>
+      <div className="relative w-full rounded-xl overflow-hidden overflow-x-hidden border border-[#CBD5E1] bg-white">
         <form className="relative flex w-full h-11 m-0" onSubmit={submit} role="search">
           <input
             value={query}
