@@ -181,6 +181,7 @@ body,
 .marketplace-body {
   scrollbar-width: none !important;      /* Firefox */
   -ms-overflow-style: none !important;   /* IE/Edge legacy */
+  scrollbar-gutter: auto !important;     /* never reserve a gutter strip */
 }
 html::-webkit-scrollbar,
 body::-webkit-scrollbar,
@@ -188,6 +189,16 @@ body::-webkit-scrollbar,
   width: 0 !important;
   height: 0 !important;
   display: none !important;              /* Chrome / Edge / Safari */
+}
+
+/* Right-edge seam guard. Fractional viewport widths (Windows display
+   scaling, DevTools emulation) round full-width boxes a fraction of a pixel
+   short of the screen edge, painting a hairline light seam beside dark
+   full-bleed bands (the "line" beside the footer / promo bar). Extending
+   the band 2px past its box covers any such seam; the overflow is clipped
+   at the viewport edge so it can never scroll or show. */
+.mp-bleed {
+  width: calc(100% + 2px) !important;
 }
 
 @layer components {

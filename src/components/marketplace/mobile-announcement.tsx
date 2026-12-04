@@ -73,7 +73,7 @@ export function MobileAnnouncement({
   if (!visible) return null
 
   return (
-    <div className="md:hidden shrink-0" style={{ backgroundColor: bgColor }}>
+    <div className="md:hidden shrink-0 mp-bleed" style={{ backgroundColor: bgColor }}>
       <div className="px-4 sm:px-6 lg:px-8 py-2 flex items-center justify-between gap-3 max-w-[1440px] mx-auto relative">
         <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold leading-snug" style={{ color: textColor }}>

@@ -391,7 +391,7 @@ const [showBackToTop, setShowBackToTop] = useState(false)
       <MarketCategorySync />
       <MarketCommerce />
       {/* utility bar — blue Limited Deal / Black Friday banner (desktop only) */}
-      <div className="marketplace-promo-bar hidden md:block relative z-[60] w-full text-white shadow-lg border-b border-white/25" style={{ backgroundImage: `linear-gradient(90deg, ${promoBanners?.promo_bar_from || "#1668DC"}, ${promoBanners?.promo_bar_to || "#0F4FB3"})` }}>
+      <div className="marketplace-promo-bar mp-bleed hidden md:block relative z-[60] w-full text-white shadow-lg border-b border-white/25" style={{ backgroundImage: `linear-gradient(90deg, ${promoBanners?.promo_bar_from || "#1668DC"}, ${promoBanners?.promo_bar_to || "#0F4FB3"})` }}>
         <div className="mx-auto w-full max-w-[1440px] px-3 sm:px-6 lg:px-10 flex items-center justify-between h-12 text-[11px] sm:text-xs gap-4">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="marketplace-badge-pill shrink-0" style={{ backgroundColor: promoBanners?.promo_badge_bg || "#FF3B30" }}>
@@ -884,7 +884,7 @@ export function MarketplaceFooter() {
     }
   }
   return (
-    <footer className="mt-12 w-full overflow-x-hidden bg-[#0F172A]">
+    <footer className="mt-12 w-full mp-bleed overflow-x-hidden bg-[#0F172A]">
       {/* perks strip — full width */}
       <div className="w-full border-y border-white/10 bg-[#0F172A]/40 overflow-x-hidden">
         <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 gap-6 px-3 py-6 sm:gap-8 sm:px-6 md:grid-cols-2 lg:grid-cols-4 lg:px-10 overflow-x-hidden">
