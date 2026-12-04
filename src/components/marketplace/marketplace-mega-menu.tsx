@@ -401,7 +401,7 @@ export function MarketplaceMegaMenu({
                             <div className="flex items-center gap-2">
                               <Flame className="h-5 w-5 text-white" />
                               <span className="text-white font-bold text-lg">
-                                {promoBanners.flash_title || "Flash Sale Specials"}
+                                {promoBanners.flash_title || "Christmas Specials"}
                               </span>
                             </div>
                           </div>

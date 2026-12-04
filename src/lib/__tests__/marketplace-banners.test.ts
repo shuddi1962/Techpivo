@@ -11,6 +11,7 @@ import {
   isoToLocalInput,
   linkOf,
   markPopupShown,
+  minDimsFor,
   parseBanners,
   parsePopupCampaigns,
   pickPopupCampaign,
@@ -443,7 +444,7 @@ describe("pickPopupCampaign", () => {
 
   it("parses the Specials menu button with safe fallbacks", () => {    const b = parseBanners({})
     expect(b.specials_enabled).toBe(true)
-    expect(b.specials_label).toBe("Flash Sale Specials")
+    expect(b.specials_label).toBe("Christmas Specials")
     expect(b.specials_link).toBe("/marketplace#flash-deals")
     const custom = parseBanners({
       specials_enabled: false,
@@ -501,5 +502,22 @@ describe("flash countdown helpers", () => {
     expect(flashSecondsLeft("nope", now)).toBe(0)
     expect(splitCountdown(93784)).toEqual({ days: "01", hrs: "02", mins: "03", secs: "04" })
     expect(splitCountdown(0)).toEqual({ days: "00", hrs: "00", mins: "00", secs: "00" })
+  })
+})
+
+describe("minDimsFor upload rules", () => {
+  it("reads the explicit min from slot dims hints", () => {
+    expect(minDimsFor("1600 x 640 px (2.5:1 wide - min 1200 x 480)")).toEqual({ w: 1200, h: 480 })
+  })
+  it("accepts the x and multiplication-sign separators", () => {
+    expect(minDimsFor("1600 x 800 px (landscape - min 1200 x 600)")).toEqual({ w: 1200, h: 600 })
+  })
+  it("falls back to half the recommended size when no min is given", () => {
+    expect(minDimsFor("1600 x 600 px")).toEqual({ w: 800, h: 300 })
+  })
+  it("returns null for empty or junk hints", () => {
+    expect(minDimsFor("")).toBeNull()
+    expect(minDimsFor(null)).toBeNull()
+    expect(minDimsFor("any ratio fits")).toBeNull()
   })
 })

@@ -866,25 +866,46 @@ export function MarketplaceHome() {
             from the desktop hero (Admin → Banners → Mobile Hero Banners).
             Falls back to desktop hero image when no mobile upload exists.
             Hidden on desktop/tablet. */}
+        {/* Mobile promo strip - the admin's mobile promo copy (Promo & store
+            info section) with the promo-bar colours. Desktop shows the full
+            utility bar in the header instead. */}
+        {banners.promo_enabled !== false && (banners.promo_message_mobile || "").trim() && (
+          <div
+            className="md:hidden w-full rounded-xl px-3 py-2 text-white text-[12px] font-semibold shadow-sm"
+            style={{ backgroundImage: `linear-gradient(90deg, ${banners.promo_bar_from || "#1668DC"}, ${banners.promo_bar_to || "#0F4FB3"})` }}
+          >
+            <div className="flex items-center gap-2">
+              {(banners.promo_badge_text || "").trim() && (
+                <span
+                  className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide"
+                  style={{ backgroundColor: banners.promo_badge_bg || "#FF3B30" }}
+                >
+                  {banners.promo_badge_text}
+                </span>
+              )}
+              <p className="truncate">{banners.promo_message_mobile}</p>
+            </div>
+          </div>
+        )}
         <ErrorBoundary fallback={<div className="md:hidden" />}>
-          <MobileHeroCarousel className="md:hidden" banners={banners} />
+          <MobileHeroCarousel className="md:hidden" fallbackImage={banners.hero_image || heroImg} />
         </ErrorBoundary>
 
         {/* Desktop hero — unchanged layout, hidden on phones */}
         <section className="w-full mb-0 sm:mb-4 hidden md:block">
-        <div className="grid w-full grid-cols-1 lg:grid-cols-3 gap-4 items-stretch lg:h-[360px] xl:h-[400px] overflow-x-clip">
+        <div className="grid w-full grid-cols-1 lg:grid-cols-3 gap-3 lg:gap-4 items-stretch">
         {!loaded || !bannersReady ? (
-          <div className="lg:col-span-2 overflow-hidden rounded-none bg-white shadow-sm aspect-[16/10] sm:aspect-[21/9] lg:aspect-auto lg:h-full animate-pulse" aria-hidden>
+          <div className="lg:col-span-2 overflow-hidden rounded-lg bg-white shadow-sm aspect-[16/10] sm:aspect-[21/9] lg:aspect-auto lg:h-[380px] xl:h-[440px] animate-pulse" aria-hidden>
             <div className="h-full w-full bg-slate-100" />
           </div>
         ) : heroSlides.length > 0 ? (
-          <div className="lg:col-span-2 overflow-hidden rounded-none bg-white shadow-sm aspect-[16/10] sm:aspect-[21/9] lg:aspect-auto lg:h-full">
+          <div className="lg:col-span-2 overflow-hidden rounded-lg bg-white shadow-sm aspect-[16/10] sm:aspect-[21/9] lg:aspect-auto lg:h-[380px] xl:h-[440px]">
             <div className="relative block h-full w-full">
               <BannerSlider slides={heroSlides} alt="TechPivo Market — shop the collection" {...heroProps} />
             </div>
           </div>
         ) : (
-          <div className="lg:col-span-2 rounded-none relative overflow-hidden text-white min-h-[280px] lg:min-h-0 lg:h-full flex items-center" style={{ background: MARKETPLACE_BRAND.navy }}>
+          <div className="lg:col-span-2 rounded-lg relative overflow-hidden text-white min-h-[280px] lg:min-h-0 lg:h-[380px] xl:h-[440px] flex items-center" style={{ background: MARKETPLACE_BRAND.navy }}>
             <div className="absolute -right-16 -top-16 w-72 h-72 rounded-full bg-[#F59E0B]/10 blur-3xl pointer-events-none" />
             <div className="relative z-10 flex w-full flex-wrap items-center gap-x-5 gap-y-2 px-5 md:px-8 py-4">
               <div className="hidden sm:block h-40 w-40 shrink-0 overflow-hidden rounded-xl bg-white/5">
@@ -907,18 +928,23 @@ export function MarketplaceHome() {
         )}
 
           {/* hero side promos — desktop only, stacked full-height on right */}
-          <div className="hidden md:block lg:col-span-1 flex flex-col gap-4 lg:h-full lg:min-h-0">
+          <div className="grid grid-cols-2 gap-3 lg:flex lg:flex-col lg:gap-4 lg:h-[380px] xl:h-[440px]">
             {!bannersReady ? (
-              <div className="shrink-0 w-[200px] min-h-[120px] overflow-hidden rounded-none bg-white shadow-sm animate-pulse" aria-hidden>
-                <div className="h-full w-full bg-slate-100" />
-              </div>
+              <>
+                <div className="aspect-[23/10] lg:aspect-auto lg:flex-1 overflow-hidden rounded-lg bg-white shadow-sm animate-pulse" aria-hidden>
+                  <div className="h-full w-full bg-slate-100" />
+                </div>
+                <div className="aspect-[23/10] lg:aspect-auto lg:flex-1 overflow-hidden rounded-lg bg-white shadow-sm animate-pulse" aria-hidden>
+                  <div className="h-full w-full bg-slate-100" />
+                </div>
+              </>
             ) : (
               <>
                 <PromoBox
                   href="/marketplace/deals"
                   linked={dealsSlides.some((s) => !!s.link)}
                   label="Mega Deal — up to 50% off"
-                  className="relative shrink-0 w-[200px] min-h-[140px] overflow-hidden rounded-none p-4 text-white shadow-sm transition-shadow hover:shadow-md flex items-center gap-3 sm:w-[240px]"
+                  className="relative overflow-hidden rounded-lg p-4 text-white shadow-sm transition-shadow hover:shadow-md flex items-center gap-3 aspect-[23/10] lg:aspect-auto lg:flex-1 lg:min-h-0"
                   style={{ background: "linear-gradient(150deg, #DC2626 0%, #991B1B 100%)" }}
                 >
                   {dealsSlides.length > 0 ? (
@@ -940,7 +966,7 @@ export function MarketplaceHome() {
                   href="/marketplace/new-arrivals"
                   linked={newSlides.some((s) => !!s.link)}
                   label="New Season Tech Drop"
-                  className="relative shrink-0 w-[200px] min-h-[140px] overflow-hidden rounded-none p-4 text-white shadow-sm transition-shadow hover:shadow-md flex items-center gap-3 sm:w-[240px]"
+                  className="relative overflow-hidden rounded-lg p-4 text-white shadow-sm transition-shadow hover:shadow-md flex items-center gap-3 aspect-[23/10] lg:aspect-auto lg:flex-1 lg:min-h-0"
                   style={{ background: "linear-gradient(150deg, #F59E0B 0%, #F97316 100%)" }}
                 >
                   {newSlides.length > 0 ? (
@@ -1016,7 +1042,7 @@ export function MarketplaceHome() {
                   className={banners.flash_text_bg?.trim() ? "rounded-xl px-3 py-1.5" : undefined}
                   style={banners.flash_text_bg?.trim() ? { background: banners.flash_text_bg.trim() } : undefined}
                 >
-                  <h3 className="text-xl font-extrabold tracking-tight text-white sm:text-2xl">{banners.flash_title || "Special Offer — Up to 50% Off"}</h3>
+                  <h3 className="text-xl font-extrabold tracking-tight text-white sm:text-2xl">{banners.flash_title || "Christmas Flash Sale - Up to 50% Off"}</h3>
                   <p className="text-xs text-white/80">{banners.flash_subtitle || "Hurry — discounted stock goes fast"}</p>
                 </div>
               </div>

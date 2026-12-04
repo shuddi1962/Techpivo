@@ -44,6 +44,42 @@ function readIds(key: string): string[] {
   }
 }
 
+// Status badge vocabulary (calm, tinted pairs - the account area stays quiet).
+function orderStatusMeta(status: string): { label: string; cls: string } {
+  const s = (status || "").toLowerCase()
+  if (s === "paid" || s === "confirmed") return { label: status, cls: "border-blue-100 bg-blue-50 text-blue-800" }
+  if (s === "processing" || s === "packed") return { label: status, cls: "border-indigo-100 bg-indigo-50 text-indigo-800" }
+  if (s === "shipped" || s === "in_transit") return { label: status, cls: "border-violet-100 bg-violet-50 text-violet-800" }
+  if (s === "delivered") return { label: status, cls: "border-emerald-100 bg-emerald-50 text-emerald-800" }
+  if (s === "cancelled" || s === "canceled") return { label: status, cls: "border-red-100 bg-red-50 text-red-800" }
+  return { label: status || "pending", cls: "border-amber-100 bg-amber-50 text-amber-700" }
+}
+
+// Compact 4-node fulfillment stepper (Confirmed > Packed > Shipped > Delivered).
+function OrderStepper({ status }: { status: string }) {
+  const steps = ["pending", "paid", "shipped", "delivered"]
+  const labels = ["Confirmed", "Packed", "Shipped", "Delivered"]
+  const idx =
+    status === "pending" ? 0
+    : status === "paid" || status === "processing" ? 1
+    : status === "shipped" || status === "in_transit" ? 2
+    : 3
+  return (
+    <div className="mt-3 flex items-center gap-1.5" aria-label={`Order progress: step ${idx + 1} of 4`}>
+      {steps.map((s, i) => (
+        <div key={s} className="flex flex-1 items-center gap-1.5">
+          <div className="flex flex-col items-center gap-1 min-w-0 flex-1">
+            <div className={`h-1.5 w-full rounded-full ${i <= idx ? "bg-[#FF6B00]" : "bg-[#E5E7EB]"}`} />
+            <span className={`text-[9px] font-bold uppercase tracking-wide truncate ${i <= idx ? "text-[#FF6B00]" : "text-slate-400"}`}>
+              {labels[i]}
+            </span>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 const SHORTCUTS = [
   { label: "Track Order", desc: "Live delivery status", href: "/marketplace/track", icon: Truck },
   { label: "Your Wishlist", desc: "Saved for later", href: "/marketplace/wishlist", icon: Heart },
@@ -262,6 +298,7 @@ export function MarketAccount() {
           <ul className="divide-y divide-[#E2E8F0]">
             {orders.map((o) => {
               const itemCount = Array.isArray(o.items) ? o.items.reduce((s, it) => s + (Number(it.qty) || 0), 0) : 0
+              const st = orderStatusMeta(o.status)
               return (
                 <li key={o.paystack_reference} className="pt-5 pb-5 first:pt-0 last:pb-0">
                   <div className="flex flex-wrap items-center justify-between gap-3 md:justify-between">
@@ -269,13 +306,13 @@ export function MarketAccount() {
                       <p className="truncate text-sm font-bold text-[#0F172A]">#{o.paystack_reference.slice(-8)}</p>
                       <p className="mt-0.5 text-xs text-slate-500 flex items-center gap-1.5">
                         <span>{new Date(o.created_at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}</span>
-                        {itemCount > 0 && `· ${itemCount} item${itemCount === 1 ? "" : "s"}`}
-                        {o.ship_city && `· ${o.ship_city}`}
+                        {itemCount > 0 && ` · ${itemCount} item${itemCount === 1 ? "" : "s"}`}
+                        {o.ship_city && ` · ${o.ship_city}`}
                       </p>
                     </div>
                     <div className="flex flex-col items-end gap-2">
-                      <span className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase border-amber-100 bg-amber-50 text-amber-700">
-                        {o.status}
+                      <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase ${st.cls}`}>
+                        {st.label}
                       </span>
                       <MarketPrice usd={Number(o.total_usd ?? 0)} className="text-sm font-extrabold tabular-nums text-[#0F172A]" />
                     </div>
@@ -286,6 +323,10 @@ export function MarketAccount() {
                       Track <ArrowLeftRight className="h-3.5 w-3.5" />
                     </Link>
                   </div>
+                  {/* fulfillment mini-stepper - active orders only */}
+                  {["pending", "paid", "processing", "shipped"].includes((o.status || "").toLowerCase()) && (
+                    <OrderStepper status={(o.status || "").toLowerCase()} />
+                  )}
                 </li>
               )
             })}

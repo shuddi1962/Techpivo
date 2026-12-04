@@ -87,7 +87,7 @@ export const MARKETPLACE_POSTS = [
 
 export const MARKETPLACE_HERO = {
   pill: "Next-Gen Hardware Drop",
-  kicker: "Limited Black Friday Special",
+  kicker: "Limited Christmas Special",
   titleA: "PlayStation VR",
   titleB: "Bundle",
   copy: "Complete immersive bundle includes PS VR headset, dual motion controllers, and precision camera — curated by the TechPivo team.",

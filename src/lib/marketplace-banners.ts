@@ -249,9 +249,9 @@ export const EMPTY_BANNERS: MarketBanners = {
   departments: {},
   sidebar_banners: {},
   promo_enabled: true,
-  promo_badge_text: "Limited Deal",
-  promo_message: "Black Friday Sale! Special offers up to 50% Off at TechPivo Market",
-  promo_message_mobile: "Up to 50% Off at TechPivo Market",
+  promo_badge_text: "Christmas Deal",
+  promo_message: "Christmas Sale! Order by Dec 18 for Christmas delivery - up to 50% off tech",
+  promo_message_mobile: "Christmas Sale - up to 50% off tech",
   promo_bar_from: "#1668DC",
   promo_bar_to: "#0F4FB3",
   promo_badge_bg: "#EF4444",
@@ -259,7 +259,7 @@ export const EMPTY_BANNERS: MarketBanners = {
   menu_text: "#ffffff",
   flash_enabled: true,
   flash_badge: "Flash Sale",
-  flash_title: "Special Offer — Up to 50% Off",
+  flash_title: "Christmas Flash Sale - Up to 50% Off",
   flash_subtitle: "Hurry — discounted stock goes fast",
   flash_bg_from: "#DC2626",
   flash_bg_to: "#991B1B",
@@ -268,7 +268,7 @@ export const EMPTY_BANNERS: MarketBanners = {
   flash_banner_image: "",
   flash_text_bg: "",
   specials_enabled: true,
-  specials_label: "Flash Sale Specials",
+  specials_label: "Christmas Specials",
   specials_link: "/marketplace#flash-deals",
   popup_enabled: true,
   popup_image: "",
@@ -419,6 +419,18 @@ export const BANNER_SLOTS = [
 export const DEPT_BANNER_DIMS = "1600 × 800 px (wide banner for department showcase)"
 export const SIDEBAR_BANNER_DIMS = "1600 × 800 px (landscape — min 1200 × 600)"
 export const DEPT_TILE_DIMS = "800 × 800 px (square — tiles crop to square)"
+/** Minimum upload dimensions for a banner slot: the explicit "min W x H"
+ *  from the dims hint when present, else half the recommended size.
+ *  Admin uploads are validated against this (image too small = rejected). */
+export function minDimsFor(dims: string | null | undefined): { w: number; h: number } | null {
+  const d = (dims || "").trim()
+  if (!d) return null
+  const min = /min\s+(\d+)\s*[x×]\s*(\d+)/i.exec(d)
+  if (min) return { w: Number(min[1]), h: Number(min[2]) }
+  const rec = /^(\d+)\s*[x×]\s*(\d+)/.exec(d)
+  if (rec) return { w: Math.round(Number(rec[1]) / 2), h: Math.round(Number(rec[2]) / 2) }
+  return null
+}
 
 export function deptBannerOf(b: MarketBanners | null | undefined, slug: string, fallback: string): string {
   const custom = b?.departments?.[slug]?.trim()

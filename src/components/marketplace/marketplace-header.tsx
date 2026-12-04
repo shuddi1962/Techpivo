@@ -31,7 +31,7 @@ const NAV: Array<{ label: string; href: string; external?: boolean }> = [
   { label: "Home", href: "/marketplace" },
   { label: "Shop", href: "/marketplace/shop" },
   { label: "Deals of the Day", href: "/marketplace/deals" },
-  { label: "Flash Sale Specials", href: "/marketplace/deals", external: false },
+  { label: "Christmas Specials", href: "/marketplace/deals", external: false },
   { label: "Best Sellers", href: "/marketplace/best-sellers" },
   { label: "Top Stores", href: "/marketplace/top-stores" },
   { label: "New Arrivals", href: "/marketplace/new-arrivals" },
@@ -396,9 +396,9 @@ const [showBackToTop, setShowBackToTop] = useState(false)
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="marketplace-badge-pill shrink-0" style={{ backgroundColor: promoBanners?.promo_badge_bg || "#FF3B30" }}>
               <span className="mp-dot" aria-hidden="true" />
-              {promoBanners?.promo_badge_text || "Limited Deal"}
+                {promoBanners?.promo_badge_text || "Christmas Deal"}
             </span>
-            <p className="marketplace-promo-text text-white/95 hidden md:block truncate">{promoBanners?.promo_message || "Black Friday Sale! Special offers up to 50% Off at TechPivo Market"}</p>
+            <p className="marketplace-promo-text text-white/95 hidden md:block truncate">{promoBanners?.promo_message || "Christmas Sale! Order by Dec 18 for Christmas delivery - up to 50% off tech"}</p>
           </div>
           <div className="flex items-center gap-2.5 shrink-0 text-white/90">
               <div ref={currencyWrapRef} className="relative z-[50] group">
@@ -594,7 +594,7 @@ const [showBackToTop, setShowBackToTop] = useState(false)
           {/* Top-level navigation links — Home, Shop, Deals, etc. */}
           {/* Scrollable on tablet so links never overlap or clip at md widths */}
           <div className="min-w-0 md:overflow-x-auto">
-            {NAV.filter((item) => item.label !== "Flash Sale Specials").map((item, i) => (
+            {NAV.filter((item) => item.label !== "Christmas Specials").map((item, i) => (
               <Link
                 key={item.label}
                 href={item.href}
@@ -613,7 +613,7 @@ const [showBackToTop, setShowBackToTop] = useState(false)
               className="flex items-center gap-2 bg-[#FFF1F2] text-[#FF3B30] border border-[#FF3B30]/40 px-3 py-1.5 rounded-full text-sm font-semibold hover:bg-[#FF3B30]/20 shrink-0 shadow-sm hover:shadow-md transition-all duration-200"
             >
               <Flame className="h-4 w-4 text-[#FF3B30]" />
-              <span className="hidden xl:inline">{promoBanners?.specials_label || "Flash Sale Specials"}</span>
+              <span className="hidden xl:inline">{promoBanners?.specials_label || "Christmas Specials"}</span>
               <span className="xl:hidden truncate max-w-[110px]">{promoBanners?.specials_label || "Specials"}</span>
             </Link>
           )}

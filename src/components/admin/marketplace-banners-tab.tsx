@@ -24,6 +24,7 @@ import {
   campaignView,
   defaultPopupCampaign,
   isoToLocalInput,
+  minDimsFor,
   SLIDER_EASINGS,
   bannerLinkLabel,
   cleanBannerLink,
@@ -84,6 +85,41 @@ const miniBtn =
 
 function nextBannerId(): string {
   return `mb-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+}
+
+// Recommended-dims hint for an upload target (used by the min-size rule).
+function dimsForTarget(target: string): string | null {
+  if (target.startsWith("dept:")) return DEPT_BANNER_DIMS
+  if (target.startsWith("side:")) return SIDEBAR_BANNER_DIMS
+  if (target.startsWith("popupimg:")) return "900 x 390 px (2.3:1 wide - min 600 x 260)"
+  if (target.startsWith("mobile-banner:")) return "1080 x 450 px (2.4:1 wide - min 800 x 333)"
+  if (target.startsWith("slides:")) {
+    const key = target.slice("slides:".length)
+    const slot = BANNER_SLOTS.find((s) => "slidesKey" in s && s.slidesKey === key)
+    return slot?.dims ?? null
+  }
+  return BANNER_SLOTS.find((s) => s.id === target)?.dims ?? null
+}
+
+// Natural pixel size of an image File (null when unreadable - skip the rule).
+function imageSizeOf(file: File): Promise<{ w: number; h: number } | null> {
+  return new Promise((resolve) => {
+    try {
+      const url = URL.createObjectURL(file)
+      const img = new Image()
+      img.onload = () => {
+        resolve({ w: img.naturalWidth, h: img.naturalHeight })
+        URL.revokeObjectURL(url)
+      }
+      img.onerror = () => {
+        resolve(null)
+        URL.revokeObjectURL(url)
+      }
+      img.src = url
+    } catch {
+      resolve(null)
+    }
+  })
 }
 
 // ---------------------------------------------------------------------------
@@ -1258,6 +1294,31 @@ export function MarketplaceBannersTab() {
     const file = e.target.files?.[0]
     e.target.value = ""
     if (!file || !uploadTarget) return
+    // Upload rules: resolve the slot's recommended dims (admin hint text) and
+    // reject images below its minimum size before touching the network.
+    const dimsHint = dimsForTarget(uploadTarget)
+    const min = minDimsFor(dimsHint)
+    if (min) {
+      const size = await imageSizeOf(file)
+      if (size && (size.w < min.w || size.h < min.h)) {
+        flash(`Image is ${size.w}x${size.h} - this slot needs at least ${min.w}x${min.h} px (${dimsHint?.split("(")[0]?.trim() || "see slot dims"})`)
+        return
+      }
+    }
+    // Mobile banners honour the admin-configured max file size.
+    if (uploadTarget.startsWith("mobile-banner:")) {
+      const maxMb = mobileSettings.upload.maxFileSizeMB || 2
+      if (file.size > maxMb * 1024 * 1024) {
+        flash(`File is ${(file.size / 1024 / 1024).toFixed(1)} MB - mobile banners allow up to ${maxMb} MB`)
+        return
+      }
+      const allowed = mobileBannerAllowedExtensions(mobileSettings.upload.acceptedFormats)
+      const ext = (file.name.split(".").pop() || "").toLowerCase()
+      if (ext && !allowed.includes(ext)) {
+        flash(`.${ext} is not accepted - allowed: ${allowed.map((x) => `.${x}`).join(", ")}`)
+        return
+      }
+    }
     setUploading(uploadTarget)
     try {
       const fd = new FormData()

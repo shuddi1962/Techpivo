@@ -4,48 +4,73 @@ import Link from "next/link"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { marketImage } from "@/lib/marketplace-images"
 import { cn } from "@/lib/utils"
-import { type BannerSlide, type MarketBanners } from "@/lib/marketplace-banners"
+import {
+  parseMobileBanners,
+  type MobileBanner,
+  type MobileBannerSettings,
+} from "@/lib/marketplace-mobile-banners"
 
 /**
- * Mobile-only hero carousel — landscape promotional banners.
+ * Mobile-only hero carousel - landscape promotional banners.
  *
- * Separate from the desktop hero: reads `mobile_hero_image` /
- * `mobile_hero_slides` from the banner settings. Falls back to the
- * desktop hero image when no mobile banner is uploaded.
+ * Reads the admin "Mobile homepage banners" settings (site_settings key
+ * marketplace_mobile_banners - Admin > Marketplace > Banners > section 7):
+ * upload many, set order, enable/disable, add a destination link. Falls
+ * back to the desktop hero image when no mobile banner is uploaded.
  *
- * - 2:1 landscape aspect ratio (recommended 1200 × 600 px)
+ * - 2:1 landscape aspect ratio (admin recommends 1080 x 450)
  * - Horizontal scroll-snap swipe carousel
  * - Auto-rotation with pagination dots
  * - Clickable banner destinations
- * - Rounded corners, no stretched images
  * - Hidden on desktop/tablet (md+)
  */
-export function MobileHeroCarousel({ className, banners }: { className?: string; banners: MarketBanners }) {
-  const enabled = banners.mobile_hero_enabled !== false
+export function MobileHeroCarousel({
+  className,
+  fallbackImage,
+}: {
+  className?: string
+  fallbackImage?: string
+}) {
+  const [settings, setSettings] = useState<MobileBannerSettings | null>(null)
 
-  // Normalise slides: mobile cover first, then extra mobile slides.
-  const slides = useMemo<BannerSlide[]>(() => {
-    const out: BannerSlide[] = []
-    const seen = new Set<string>()
-    const cover = (banners.mobile_hero_image || "").trim()
-    if (cover && !seen.has(cover)) {
-      seen.add(cover)
-      out.push({ image: cover, link: "" })
-    }
-    for (const s of Array.isArray(banners.mobile_hero_slides) ? banners.mobile_hero_slides : []) {
-      const img = (s?.image || "").trim()
-      if (img && !seen.has(img) && out.length < 10) {
-        seen.add(img)
-        out.push({ image: img, link: typeof s.link === "string" ? s.link : "" })
+  // Live admin settings: load on mount + refresh on focus so banner edits
+  // in Admin reflect on the mobile homepage without a reload.
+  useEffect(() => {
+    let alive = true
+    const load = async () => {
+      try {
+        const { createClient } = await import("@/lib/supabase/client")
+        const supabase = createClient()
+        const { data } = await supabase
+          .from("site_settings")
+          .select("value")
+          .eq("key", "marketplace_mobile_banners")
+          .maybeSingle()
+        if (!alive) return
+        setSettings(parseMobileBanners((data as { value?: unknown } | null)?.value))
+      } catch {
+        // keep defaults - fallback image still renders
       }
     }
-    // Fallback to desktop hero image when no mobile banner exists.
-    if (out.length === 0) {
-      const desktop = (banners.hero_image || "").trim()
-      if (desktop) out.push({ image: desktop, link: "" })
+    void load()
+    const onFocus = () => void load()
+    window.addEventListener("focus", onFocus)
+    return () => {
+      alive = false
+      window.removeEventListener("focus", onFocus)
     }
-    return out
-  }, [banners])
+  }, [])
+
+  // Normalise slides: enabled mobile banners in admin order; fallback to
+  // the desktop hero image when nothing is uploaded.
+  const slides = useMemo<MobileBanner[]>(() => {
+    const list = (settings?.banners || [])
+      .filter((b) => b.enabled !== false && b.image.trim())
+      .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
+    if (list.length > 0) return list
+    const cover = (fallbackImage || "").trim()
+    return cover ? [{ id: "fallback", name: "Hero", image: cover, link: "", enabled: true, order: 0 }] : []
+  }, [settings, fallbackImage])
 
   const [index, setIndex] = useState(0)
   const [active, setActive] = useState(0)
@@ -80,14 +105,16 @@ export function MobileHeroCarousel({ className, banners }: { className?: string;
   useEffect(() => {
     const el = containerRef.current
     if (!el) return
-    el.addEventListener("scrollend", onScrollEnd)
-    el.addEventListener("scroll", () => {
+    const onScroll = () => {
       const el2 = containerRef.current
       if (!el2) return
       setActive(Math.max(0, Math.min(slides.length - 1, Math.round(el2.scrollLeft / slideWidth))))
-    })
+    }
+    el.addEventListener("scrollend", onScrollEnd)
+    el.addEventListener("scroll", onScroll)
     return () => {
       el.removeEventListener("scrollend", onScrollEnd)
+      el.removeEventListener("scroll", onScroll)
     }
   }, [onScrollEnd, slideWidth, slides.length])
 
@@ -100,7 +127,7 @@ export function MobileHeroCarousel({ className, banners }: { className?: string;
     el.scrollTo({ left, behavior: "smooth" })
   }
 
-  if (!enabled || slides.length === 0) return null
+  if (slides.length === 0) return null
 
   return (
     <section className={cn("w-full mb-4", className)}>
@@ -113,23 +140,22 @@ export function MobileHeroCarousel({ className, banners }: { className?: string;
           {slides.map((s, i) => {
             const href = s.link ? cleanLink(s.link) : ""
             const image = marketImage(s.image)
-            const isActive = i === active
             return (
               <div
-                key={`mobile-hero-${i}`}
+                key={`mobile-hero-${s.id}-${i}`}
                 className="flex-shrink-0 w-full min-w-[100%]"
               >
                 {href ? (
                   <Link
                     href={href}
-                    aria-label={`Banner ${i + 1}`}
+                    aria-label={s.name || `Banner ${i + 1}`}
                     className="block"
                   >
-                    <div className="relative aspect-[2/1] w-full overflow-hidden rounded-2xl bg-slate-100 group">
+                    <div className="relative aspect-[12/5] w-full overflow-hidden rounded-2xl bg-slate-100 group">
                       <img
                         src={image}
-                        alt=""
-                        loading="lazy"
+                        alt={s.name || ""}
+                        loading={i === 0 ? "eager" : "lazy"}
                         decoding="async"
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                       />
@@ -137,39 +163,35 @@ export function MobileHeroCarousel({ className, banners }: { className?: string;
                     </div>
                   </Link>
                 ) : (
-                  <div className="relative aspect-[2/1] w-full overflow-hidden rounded-2xl bg-slate-100">
+                  <div className="relative aspect-[12/5] w-full overflow-hidden rounded-2xl bg-slate-100">
                     <img
                       src={image}
-                      alt=""
-                      loading="lazy"
+                      alt={s.name || ""}
+                      loading={i === 0 ? "eager" : "lazy"}
                       decoding="async"
                       className="w-full h-full object-cover"
                     />
                     <span className="absolute inset-0 bg-black/5" />
                   </div>
                 )}
-                {/* Single slide edge peek when multiple slides exist */}
-                {slides.length > 1 && (
-                  <div className="absolute -right-2 top-1/2 -translate-y-1/2 w-1 h-full pointer-events-none" />
-                )}
               </div>
             )
           })}
         </div>
 
-        {/* Pagination dots — only when more than one slide */}
+        {/* Pagination dots - only when more than one slide */}
         {slides.length > 1 && (
           <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex gap-1.5">
-            {slides.map((_, i) => (
+            {slides.map((s, i) => (
               <button
-                key={i}
+                key={`dot-${s.id}-${i}`}
                 type="button"
                 onClick={() => goTo(i)}
                 aria-label={`Slide ${i + 1}`}
                 aria-current={i === active ? "true" : undefined}
                 className={`w-2 h-2 rounded-full transition-all ${
                   i === active
-                    ? "bg-[#F59E0B] shadow-[0_0_0_4px_rgba(245,158,11,0.3)]"
+                    ? "bg-[#FF6B00] shadow-[0_0_0_4px_rgba(255,107,0,0.3)]"
                     : "bg-white/60 hover:bg-white/80"
                 }`}
               />
@@ -181,7 +203,7 @@ export function MobileHeroCarousel({ className, banners }: { className?: string;
   )
 }
 
-/** Allow in-store paths, anchors, and https links — drop anything unsafe. */
+/** Allow in-store paths, anchors, and https links - drop anything unsafe. */
 function cleanLink(v: string): string {
   const t = v.trim()
   if (!t || /\s/.test(t)) return ""

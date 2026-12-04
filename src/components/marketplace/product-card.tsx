@@ -112,16 +112,16 @@ export function ProductCard({
         </div>
       </div>
       <div className="flex flex-1 flex-col gap-1 p-3">
-        <h3 className="truncate text-[15px] font-medium leading-snug text-[#222222] transition-colors group-hover:text-[#B45309]">
+        <h3 className="line-clamp-2 min-h-[2.6em] text-[14px] font-medium leading-snug text-[#222222] transition-colors group-hover:text-[#B45309]">
           {p.product_name}
         </h3>
         <div className="flex items-baseline gap-1.5">
           <MarketPrice
             usd={price}
-            className={`text-[15px] font-extrabold tabular-nums ${showSale ? "text-[#DC2626]" : "text-[#0F172A]"}`}
+            className={`text-[17px] font-extrabold tabular-nums ${showSale ? "text-[#DC2626]" : "text-[#0F172A]"}`}
           />
           {showSale && oldPrice && (
-            <MarketPrice usd={oldPrice} className="text-[11px] tabular-nums text-slate-400 line-through" />
+            <MarketPrice usd={oldPrice} className="text-[12px] tabular-nums text-slate-400 line-through" />
           )}
         </div>
         {showSale && saleEnd.trim() && (
