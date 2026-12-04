@@ -1092,7 +1092,11 @@ export function MarketplaceBannersTab() {
       const r = await fetch("/admin/marketplace/api?section=mobile-banners")
       const d = await r.json().catch(() => null)
       if (r.ok && d) {
-        setMobileSettings(d as MobileBannerSettings)
+        // API responds { banners: <settings> } - unwrap and parse so the
+        // state is always the full shape (banners/transition/upload). The raw
+        // wrapper cast used to leave upload/transition undefined, which threw
+        // on the eager JSX below and took the whole page down.
+        setMobileSettings(parseMobileBanners((d as { banners?: unknown }).banners))
       }
     } catch {
       // ignore
