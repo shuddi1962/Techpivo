@@ -1158,6 +1158,11 @@ export function MarketplaceHome() {
                 <h2 className="text-lg font-bold text-[#0F172A]">Trending Now</h2>
               </div>
             </div>
+            {/* relative wrapper contains the fade overlay: without it the
+                absolute fade escaped to <body> (the nearest positioned
+                ancestor) and stretched the full page height at the right
+                edge - the light "cloud" line beside the dark footer. */}
+            <div className="relative">
             <div
               id="trend-rail"
               className="trend-rail flex gap-3 overflow-x-auto pb-1 snap-x snap-mandatory"
@@ -1168,6 +1173,7 @@ export function MarketplaceHome() {
                   <ProductCard {...cardProps(p)} />
                 </div>
               ))}
+            </div>
               {trending.length > 6 && (
                 <div className="absolute right-0 top-0 bottom-0 flex items-center px-2 bg-gradient-to-r from-white via-white to-transparent pointer-events-none" />
               )}
