@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createServerClientSafe } from "@/lib/supabase/server"
+import { authCookieOptions } from "@/lib/supabase/cookie-domain"
 import { checkRateLimit, resetRateLimit } from "@/lib/rate-limiter"
 import { isSameOrigin } from "@/lib/csrf"
 import { auditLog } from "@/lib/audit-log"
@@ -36,8 +37,10 @@ export async function POST(request: NextRequest) {
 
   const supabase = createServerClientSafe({
     getAll() { return request.cookies.getAll() },
-    setAll(cookiesToSet) {
-      cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options))
+    setAll(cookiesToSet: Array<{ name: string; value: string; options?: Record<string, unknown> }>) {
+      cookiesToSet.forEach(({ name, value, options }) =>
+        response.cookies.set(name, value, authCookieOptions(options ?? {}, request.headers.get("host") ?? "")),
+      )
     },
   })
 

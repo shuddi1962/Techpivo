@@ -107,6 +107,59 @@ class DisabledAuth {
   async getSession() {
     return { data: { session: null }, error: null }
   }
+  async signInWithPassword(..._args: any[]) {
+    return { data: { user: null, session: null }, error: { message: 'Supabase is not configured' } }
+  }
+  async signInWithOAuth(..._args: any[]) {
+    return { data: { provider: null, url: null }, error: { message: 'Supabase is not configured' } }
+  }
+  async signUp(..._args: any[]) {
+    return { data: { user: null, session: null }, error: { message: 'Supabase is not configured' } }
+  }
+  async signOut(..._args: any[]) {
+    return { error: null }
+  }
+  async exchangeCodeForSession(..._args: any[]) {
+    return { data: { user: null, session: null }, error: { message: 'Supabase is not configured' } }
+  }
+  async verifyOtp(..._args: any[]) {
+    return { data: { user: null, session: null }, error: { message: 'Supabase is not configured' } }
+  }
+  async updateUser(..._args: any[]) {
+    return { data: { user: null }, error: { message: 'Supabase is not configured' } }
+  }
+  async resetPasswordForEmail(..._args: any[]) {
+    return { data: {}, error: { message: 'Supabase is not configured' } }
+  }
+  async setSession(..._args: any[]) {
+    return { data: { user: null, session: null }, error: { message: 'Supabase is not configured' } }
+  }
+  async refreshSession(..._args: any[]) {
+    return { data: { user: null, session: null }, error: { message: 'Supabase is not configured' } }
+  }
+  onAuthStateChange(..._args: any[]) {
+    return { data: { subscription: { unsubscribe: () => {} } } }
+  }
+  admin = {
+    async listUsers(..._args: any[]) {
+      return { data: { users: [] }, error: null }
+    },
+    async getUserById(..._args: any[]) {
+      return { data: { user: null }, error: null }
+    },
+    async createUser(..._args: any[]) {
+      return { data: { user: null }, error: { message: 'Supabase is not configured' } }
+    },
+    async deleteUser(..._args: any[]) {
+      return { data: { user: null }, error: null }
+    },
+    async updateUserById(..._args: any[]) {
+      return { data: { user: null }, error: null }
+    },
+    async inviteUserByEmail(..._args: any[]) {
+      return { data: { user: null }, error: { message: 'Supabase is not configured' } }
+    },
+  }
 }
 
 class DisabledRealtime {

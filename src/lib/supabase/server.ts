@@ -1,6 +1,7 @@
-import { createServerClient } from "@supabase/ssr"
+import { createServerClient, type CookieMethodsServer, type CookieMethodsServerDeprecated } from "@supabase/ssr"
 import { cookies } from "next/headers"
 import { createDisabledClient } from "./disabled-client"
+import { authCookieOptions } from "./cookie-domain"
 
 export function createClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
@@ -22,7 +23,7 @@ export function createClient() {
         setAll(cookiesToSet) {
           try {
             cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options)
+              cookieStore.set(name, value, authCookieOptions(options ?? {}))
             )
           } catch {
             // cookies() may be readonly in certain contexts
@@ -62,7 +63,9 @@ export function createPublicClient() {
  * the vars set). Accepts the same cookie config object as createServerClient
  * so route handlers and middleware can pass request/response cookies.
  */
-export function createServerClientSafe(cookieConfig: Record<string, unknown>) {
+export function createServerClientSafe(
+  cookieConfig: CookieMethodsServer | CookieMethodsServerDeprecated,
+) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   if (!url || !key) return createDisabledClient()

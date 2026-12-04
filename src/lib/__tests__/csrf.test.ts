@@ -18,6 +18,22 @@ describe('isSameOrigin', () => {
     expect(isSameOrigin(req)).toBe(true);
   });
 
+  it('allows the shop subdomain (storefront admin login + checkout)', () => {
+    const req = new Request('https://shop.techpivo.com/api/auth/login', {
+      method: 'POST',
+      headers: { origin: 'https://shop.techpivo.com' },
+    });
+    expect(isSameOrigin(req)).toBe(true);
+  });
+
+  it('allows first-party hosts on dev ports', () => {
+    const req = new Request('http://shop.techpivo.com:3199/api/auth/login', {
+      method: 'POST',
+      headers: { origin: 'http://shop.techpivo.com:3199' },
+    });
+    expect(isSameOrigin(req)).toBe(true);
+  });
+
   it('blocks cross-origin requests', () => {
     const req = new Request('https://techpivo.com/api/x', {
       method: 'POST',

@@ -12,6 +12,7 @@ import { PushSubscribeButton } from "@/components/push-subscribe-button"
 import SiteBlock from "@/components/layout/site-block"
 import { usePublishedPages } from "@/lib/use-site-pages"
 import { STATIC_PAGE_SLUGS } from "@/lib/pages"
+import { postLoginPath } from "@/lib/auth-redirect"
 import TurnstileWidget, { TURNSTILE_SITE_KEY } from "@/components/auth/turnstile-widget"
 
 export function Header({ socialUrls: socialUrlsProp = {} }: { socialUrls?: Record<string, string> }) {
@@ -305,7 +306,7 @@ export function Header({ socialUrls: socialUrlsProp = {} }: { socialUrls?: Recor
               Continue with GitHub
             </a>
           <div className="modal-or">or</div>
-            <form onSubmit={async (e) => { e.preventDefault(); const form = e.currentTarget; const email = (form.querySelector('[name="email"]') as HTMLInputElement).value; const password = (form.querySelector('[name="password"]') as HTMLInputElement).value; setModalLoading(true); try { const res = await fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password, turnstileToken }) }); const data = await res.json().catch(() => ({})); if (!res.ok) { setTurnstileToken(""); setCaptchaResetKey((k) => k + 1); alert(data.error || "Login failed. Please try again."); return } setLoginOpen(false); window.location.assign("/account/activity") } catch { setTurnstileToken(""); setCaptchaResetKey((k) => k + 1); alert("Login failed. Please try again.") } finally { setModalLoading(false) } }}>
+            <form onSubmit={async (e) => { e.preventDefault(); const form = e.currentTarget; const email = (form.querySelector('[name="email"]') as HTMLInputElement).value; const password = (form.querySelector('[name="password"]') as HTMLInputElement).value; setModalLoading(true); try { const res = await fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password, turnstileToken }) }); const data = await res.json().catch(() => ({})); if (!res.ok) { setTurnstileToken(""); setCaptchaResetKey((k) => k + 1); alert(data.error || "Login failed. Please try again."); return } setLoginOpen(false); window.location.assign(postLoginPath()) } catch { setTurnstileToken(""); setCaptchaResetKey((k) => k + 1); alert("Login failed. Please try again.") } finally { setModalLoading(false) } }}>
               <input name="email" type="email" placeholder="Email address" className="modal-input" required />
               <input name="password" type="password" placeholder="Password" className="modal-input" required />
               {TURNSTILE_SITE_KEY && (

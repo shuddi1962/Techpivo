@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
+import { postLoginPath } from "@/lib/auth-redirect"
 
 export default function AuthSuccessPage() {
   const router = useRouter()
@@ -19,7 +20,7 @@ export default function AuthSuccessPage() {
   }, [supabase])
 
   const goToAccount = () => {
-    router.push("/account/activity")
+    router.push(postLoginPath())
     router.refresh()
   }
 

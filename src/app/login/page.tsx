@@ -3,6 +3,7 @@
 import { useState } from "react"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/client"
+import { postLoginPath } from "@/lib/auth-redirect"
 import TurnstileWidget, { TURNSTILE_SITE_KEY } from "@/components/auth/turnstile-widget"
 
 export default function LoginPage() {
@@ -30,7 +31,7 @@ export default function LoginPage() {
       setTurnstileToken("")
       setCaptchaResetKey((k) => k + 1)
     } else {
-      window.location.assign("/account/activity")
+      window.location.assign(postLoginPath())
     }
     setLoading(false)
   }

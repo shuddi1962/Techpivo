@@ -1,6 +1,7 @@
 import { createServerClientSafe } from "@/lib/supabase/server"
+import { sharedCookieDomain } from "@/lib/supabase/cookie-domain"
 import { NextResponse, type NextRequest } from "next/server"
-import { MARKETPLACE_DOMAIN, MAIN_DOMAIN, COOKIE_DOMAIN } from "@/lib/constants"
+import { MARKETPLACE_DOMAIN, MAIN_DOMAIN } from "@/lib/constants"
 
 /** Detect whether the incoming request targets the marketplace subdomain. */
 function isMarketplaceHost(host: string): boolean {
@@ -15,8 +16,15 @@ function marketplaceRedirect(request: NextRequest): NextResponse | null {
   const { pathname, search } = request.nextUrl
   if (!pathname.startsWith("/marketplace")) return null
 
-  const target = `https://${MARKETPLACE_DOMAIN}${pathname.replace(/^\/marketplace/, "") || "/"}${search}`
-  return NextResponse.redirect(target, 301)
+  // Strip the prefix so shop.techpivo.com/cart maps back to /marketplace/cart
+  // via the rewrite below - but when the stripped path collides with a SHARED
+  // prefix (/account, /category, ...) the rewrite would never restore it and
+  // the visitor would land on the main-site page instead of the storefront's
+  // own page (e.g. /marketplace/account must reach the Market dashboard, not
+  // the main TechPivo account). Keep the full /marketplace path in that case.
+  const stripped = pathname.replace(/^\/marketplace/, "") || "/"
+  const targetPath = isSharedPath(stripped) ? pathname : stripped
+  return NextResponse.redirect(`https://${MARKETPLACE_DOMAIN}${targetPath}${search}`, 301)
 }
 
 /** Paths that are shared between main site and marketplace and must NOT
@@ -99,9 +107,9 @@ export async function middleware(request: NextRequest) {
   }
 
   // Legacy redirect: techpivo.com/marketplace/* → shop.techpivo.com/* (301, SEO-preserving).
-  if (!isMarketplace && pathname.startsWith("/marketplace")) {
-    const target = `https://${MARKETPLACE_DOMAIN}${pathname.replace(/^\/marketplace/, "") || "/"}${search}`
-    return NextResponse.redirect(target, 301)
+  if (!isMarketplace) {
+    const legacy = marketplaceRedirect(request)
+    if (legacy) return legacy
   }
 
   // Host-based rewrite: shop.techpivo.com/<path> → /marketplace/<path>
@@ -133,11 +141,15 @@ export async function middleware(request: NextRequest) {
     },
     setAll(cookiesToSet: Array<{ name: string; value: string; options?: Record<string, unknown> }>) {
       cookiesToSet.forEach(({ name, value, options }) => {
-        // Scope Supabase auth cookies to .techpivo.com so sessions are
-        // shared across techpivo.com and shop.techpivo.com.
+        // Scope Supabase auth cookies to .techpivo.com so one login session is
+        // shared across techpivo.com and shop.techpivo.com (host-only cookies
+        // made a login on one subdomain invisible to the other). On localhost /
+        // loopback no domain is attached - browsers reject Domain=.techpivo.com
+        // there and the session would silently fail to persist.
         const cookieOptions: Record<string, unknown> = { ...options }
         if (!cookieOptions.domain) {
-          cookieOptions.domain = COOKIE_DOMAIN
+          const domain = sharedCookieDomain(host)
+          if (domain) cookieOptions.domain = domain
         }
         response.cookies.set(name, value, cookieOptions)
       })
