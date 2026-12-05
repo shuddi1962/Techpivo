@@ -21,6 +21,7 @@ const SECRET_KEYS = [
   "flutterwave_secret_hash",
   "flutterwave_public_key",
   "cj_api_key",
+  "cj_access_token",
   "korapay_secret_key",
   "korapay_encryption_key",
   "korapay_public_key",

@@ -1455,8 +1455,11 @@ export async function POST(request: NextRequest) {
     }
     // ── Category tree CRUD (Admin → Marketplace → Categories) ───────────
     if (body.action === "category-sync") {
-      const { codeTreeRows, clearMarketplaceTreeCache } = await import("@/lib/marketplace-category-db")
-      const rows = codeTreeRows()
+      const { codeTreeRows, clearMarketplaceTreeCache, hasCategorySeoColumns, withoutCategorySeo } = await import("@/lib/marketplace-category-db")
+      const hasSeo = await hasCategorySeoColumns()
+      const rows = codeTreeRows().map((r) =>
+        hasSeo ? r : (withoutCategorySeo(r as unknown as Record<string, unknown>) as typeof r)
+      )
       // Insert-only: an admin's renames/hides are never overwritten.
       const { error } = await supabase
         .from("marketplace_categories")
@@ -1487,21 +1490,24 @@ export async function POST(request: NextRequest) {
         .limit(1)
         .maybeSingle()
       const sort = Number((maxRow as { sort?: number } | null)?.sort ?? 0) + 1
+      const { hasCategorySeoColumns, withoutCategorySeo } = await import("@/lib/marketplace-category-db")
+      const addRow: Record<string, unknown> = {
+        slug,
+        name,
+        parent_slug: parent,
+        depth: depthOfLevel(level),
+        icon: body.icon ? String(body.icon).slice(0, 40) : null,
+        image_url: body.image ? String(body.image).slice(0, 400) : null,
+        description: body.description ? String(body.description).slice(0, 2000) : null,
+        meta_title: body.meta_title ? String(body.meta_title).slice(0, 160) : null,
+        meta_description: body.meta_description ? String(body.meta_description).slice(0, 320) : null,
+        sort,
+        is_active: true,
+      }
+      const addPayload = (await hasCategorySeoColumns()) ? addRow : withoutCategorySeo(addRow)
       const { data, error } = await supabase
         .from("marketplace_categories")
-        .insert({
-          slug,
-          name,
-          parent_slug: parent,
-          depth: depthOfLevel(level),
-          icon: body.icon ? String(body.icon).slice(0, 40) : null,
-          image_url: body.image ? String(body.image).slice(0, 400) : null,
-          description: body.description ? String(body.description).slice(0, 2000) : null,
-          meta_title: body.meta_title ? String(body.meta_title).slice(0, 160) : null,
-          meta_description: body.meta_description ? String(body.meta_description).slice(0, 320) : null,
-          sort,
-          is_active: true,
-        })
+        .insert(addPayload as unknown as never)
         .select()
         .single()
       if (error) throw error
@@ -1532,6 +1538,14 @@ export async function POST(request: NextRequest) {
       if (typeof body.meta_description === "string")
         patch.meta_description = body.meta_description.slice(0, 320) || null
       if (Object.keys(patch).length === 0) return NextResponse.json({ error: "Nothing to update." }, { status: 400 })
+      {
+        const { hasCategorySeoColumns } = await import("@/lib/marketplace-category-db")
+        if (!(await hasCategorySeoColumns())) {
+          delete patch.description
+          delete patch.meta_title
+          delete patch.meta_description
+        }
+      }
       const nextSlug = typeof patch.slug === "string" ? patch.slug : null
       // A rename must carry the children with it: the parent_slug FK is not
       // deferrable, so the children are detached, the parent is renamed and

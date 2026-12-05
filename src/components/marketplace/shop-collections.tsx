@@ -128,8 +128,8 @@ function CollectionTile({ item, mobile }: { item: CollectionItem; mobile?: boole
                 <img src={marketImage(images[idx])} alt="" loading="lazy" decoding="async" className={imgCls} />
               </span>
             ) : (
-              <div className="h-full w-full flex items-center justify-center text-slate-300 rounded-xl">
-                <span className="text-xs font-medium text-slate-500">No image</span>
+              <div className="h-full w-full flex items-center justify-center rounded-xl" style={{ background: "linear-gradient(135deg,#0F172A,#334155)" }}>
+                <span className="text-2xl font-extrabold text-white/90">{(item.name || "?").charAt(0)}</span>
               </div>
             )}
             {images.length > 1 && (

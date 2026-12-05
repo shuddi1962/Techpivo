@@ -5,10 +5,11 @@
 // Orders: POST /api2.0/v1/shopping/order/createOrder
 // Key resolution: CJ_API_KEY env -> site_secrets.cj_api_key -> error (demo mode)
 
-import { getSecret } from "@/lib/site-secrets"
+import { getSecret, setSecret } from "@/lib/site-secrets"
 
 const CJ_BASE = "https://developers.cjdropshipping.com"
-const TOKEN_CACHE_MS = 1000 * 60 * 60 * 24 * 10 // refresh after 10 days
+const TOKEN_CACHE_MS = 1000 * 60 * 60 * 24 * 10 // refresh after 10 days (CJ tokens live 15)
+const TOKEN_SECRET_KEY = "cj_access_token"
 
 let cachedToken = ""
 let cachedAt = 0
@@ -23,45 +24,110 @@ export async function resolveCjApiKey(): Promise<string | null> {
   return getSecret("cj_api_key")
 }
 
+/** Shared token cache in site_secrets: every serverless instance reuses one
+ *  CJ token instead of re-authing on each cold start (that is what burned
+ *  through CJ's auth rate limit and surfaced as HTTP 429). */
+async function readSharedToken(apiKey: string): Promise<{ token: string; at: number } | null> {
+  try {
+    const raw = await getSecret(TOKEN_SECRET_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as { key?: string; token?: string; at?: number }
+    if (parsed?.key !== apiKey || !parsed?.token || !parsed?.at) return null
+    return { token: parsed.token, at: parsed.at }
+  } catch {
+    return null
+  }
+}
+
+async function writeSharedToken(apiKey: string, token: string): Promise<void> {
+  try {
+    await setSecret(TOKEN_SECRET_KEY, JSON.stringify({ key: apiKey, token, at: Date.now() }))
+  } catch {
+    // best effort - the in-memory cache still covers this instance
+  }
+}
+
 async function getAccessToken(apiKey: string): Promise<string> {
   const now = Date.now()
   if (cachedToken && cachedKey === apiKey && now - cachedAt < TOKEN_CACHE_MS) return cachedToken
-  const res = await fetch(`${CJ_BASE}/api2.0/v1/authentication/getAccessToken`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ apiKey }),
-    signal: AbortSignal.timeout(15000),
-  })
-  if (!res.ok) throw new Error(`CJ auth failed: HTTP ${res.status}`)
-  const json = (await res.json()) as {
-    code?: number
-    message?: string
-    data?: { accessToken?: string }
-    result?: boolean
+
+  const shared = await readSharedToken(apiKey)
+  if (shared && now - shared.at < TOKEN_CACHE_MS) {
+    cachedToken = shared.token
+    cachedAt = shared.at
+    cachedKey = apiKey
+    return shared.token
   }
-  const token = json?.data?.accessToken
-  if (json?.code !== 200 || !token) throw new Error(`CJ auth failed: ${json?.message || "no token"}`)
-  cachedToken = token
-  cachedAt = now
-  cachedKey = apiKey
-  return token
+
+  // Auth call: retry on 429 with backoff (CJ allows ~1 req/s and rate-limits
+  // this endpoint hard) and fall back to the shared token if it is still
+  // within its 15-day life when auth is unavailable.
+  let lastError = ""
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) await new Promise((r) => setTimeout(r, 1500 * attempt))
+    try {
+      const res = await fetch(`${CJ_BASE}/api2.0/v1/authentication/getAccessToken`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ apiKey }),
+        signal: AbortSignal.timeout(15000),
+      })
+      if (res.status === 429) {
+        lastError = "HTTP 429"
+        continue
+      }
+      if (!res.ok) throw new Error(`CJ auth failed: HTTP ${res.status}`)
+      const json = (await res.json()) as {
+        code?: number
+        message?: string
+        data?: { accessToken?: string }
+        result?: boolean
+      }
+      const token = json?.data?.accessToken
+      if (json?.code !== 200 || !token) throw new Error(`CJ auth failed: ${json?.message || "no token"}`)
+      cachedToken = token
+      cachedAt = now
+      cachedKey = apiKey
+      void writeSharedToken(apiKey, token)
+      return token
+    } catch (e) {
+      lastError = e instanceof Error ? e.message : String(e)
+    }
+  }
+  // Auth unavailable - a shared token younger than CJ's 15-day life still works.
+  if (shared && now - shared.at < 1000 * 60 * 60 * 24 * 15) {
+    cachedToken = shared.token
+    cachedAt = shared.at
+    cachedKey = apiKey
+    return shared.token
+  }
+  throw new Error(lastError || "CJ auth failed")
 }
 
 async function cjFetch<T>(path: string, init: RequestInit & { token: string }): Promise<T> {
   const { token, ...rest } = init
-  const res = await fetch(`${CJ_BASE}${path}`, {
-    ...rest,
-    headers: {
-      "Content-Type": "application/json",
-      "CJ-Access-Token": token,
-      ...(rest.headers || {}),
-    },
-    signal: AbortSignal.timeout(20000),
-  })
-  if (!res.ok) throw new Error(`CJ request failed: HTTP ${res.status} (${path})`)
-  const json = (await res.json()) as { code?: number; message?: string; data?: T; result?: boolean }
-  if (json?.code !== 200) throw new Error(`CJ error: ${json?.message || "unknown"} (${path})`)
-  return json.data as T
+  let lastError = ""
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) await new Promise((r) => setTimeout(r, 1200 * attempt))
+    const res = await fetch(`${CJ_BASE}${path}`, {
+      ...rest,
+      headers: {
+        "Content-Type": "application/json",
+        "CJ-Access-Token": token,
+        ...(rest.headers || {}),
+      },
+      signal: AbortSignal.timeout(20000),
+    })
+    if (res.status === 429) {
+      lastError = `CJ request rate-limited: HTTP 429 (${path})`
+      continue
+    }
+    if (!res.ok) throw new Error(`CJ request failed: HTTP ${res.status} (${path})`)
+    const json = (await res.json()) as { code?: number; message?: string; data?: T; result?: boolean }
+    if (json?.code !== 200) throw new Error(`CJ error: ${json?.message || "unknown"} (${path})`)
+    return json.data as T
+  }
+  throw new Error(lastError || `CJ request failed (${path})`)
 }
 
 export interface CjProductSummary {

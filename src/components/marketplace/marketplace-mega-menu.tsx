@@ -107,11 +107,9 @@ export function MarketplaceMegaMenu({
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const activeDept = openDept
-  const activeCat = openCat
   const firstDeptSlug = departments.length > 0 ? departments[0].slug : ""
 
   const deptNode = departments.find((d) => d.slug === activeDept)
-  const subNode = deptNode?.subs?.find((s) => s.slug === activeCat)
 
   const clearCloseTimer = useCallback(() => {
     if (closeTimer.current) {
@@ -168,22 +166,9 @@ export function MarketplaceMegaMenu({
     if (!openDept) scheduleClose()
   }
 
-  const enterCat = (slug: string) => {
-    clearCloseTimer()
-    setOpenCat(slug)
-  }
-
-  const leaveCat = () => {
-    if (!openCat) scheduleClose()
-  }
-
   const selectDept = (slug: string) => {
     setOpenDept(slug)
     setOpenCat(null)
-  }
-
-  const selectCat = (slug: string) => {
-    setOpenCat(slug)
   }
 
   const navigateAway = () => {
@@ -205,6 +190,8 @@ export function MarketplaceMegaMenu({
   }
 
   const activeColor = isPrimary ? menuBg : menuText
+  const [showAllDepts, setShowAllDepts] = useState(false)
+  const visibleDepts = showAllDepts ? departments : departments.slice(0, 10)
 
   return (
     <div
@@ -261,7 +248,7 @@ export function MarketplaceMegaMenu({
                   </span>
                 </div>
                 <div className="flex-1 overflow-y-auto space-y-0.5 px-1">
-                  {departments.map((d) => {
+                  {visibleDepts.map((d) => {
                     const active = activeDept === d.slug
                     const Icon = resolveDeptIcon(d)
                     return (
@@ -287,130 +274,127 @@ export function MarketplaceMegaMenu({
                     )
                   })}
                 </div>
+                {departments.length > 10 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllDepts((v) => !v)}
+                    className="mx-2 mb-2 mt-1 flex items-center justify-center gap-1 rounded-xl border border-[#E2E8F0] px-3 py-2 text-xs font-semibold text-slate-600 hover:border-[#FF6B00]/40 hover:text-[#FF6B00] transition-colors"
+                  >
+                    {showAllDepts ? "Show Less" : `See More +`}
+                  </button>
+                )}
               </div>
 
               <div className="flex-1 flex flex-col min-w-0">
                 {activeDept ? (
-                  <div className="flex-1 overflow-y-auto p-4">
-                    <div className="flex items-center gap-3 mb-4">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF1F2] text-[#FF6B00] shadow-sm border border-[#FF6B00]/20">
-                        {renderDeptHeaderIcon(deptNode)}
+                  <div className="flex-1 overflow-y-auto p-5">
+                    {/* Department head */}
+                    <div className="flex items-center justify-between gap-3 mb-4">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF1F2] text-[#FF6B00] shadow-sm border border-[#FF6B00]/20">
+                          {renderDeptHeaderIcon(deptNode)}
+                        </div>
+                        <div>
+                          <h3 className="text-sm font-bold text-[#111827] leading-none">{deptNode?.name}</h3>
+                          <p className="text-[11px] text-slate-400 leading-none">
+                            {`${(deptNode?.subs || []).length} subcategories ${(deptNode?.subs || []).reduce((n, s2) => n + (s2.items?.length || 0), 0)} products groups`}
+                          </p>
+                        </div>
                       </div>
-                      <div>
-                        <h3 className="text-sm font-bold text-[#111827] leading-none">{deptNode?.name}</h3>
-                        <p className="text-[11px] text-slate-400 leading-none">
-                          {`${(deptNode?.subs || []).length} category${(deptNode?.subs || []).length != 1 ? "s" : ""}`}
-                        </p>
-                      </div>
+                      <Link
+                        href={`/marketplace/category/${deptNode?.slug ?? ""}`}
+                        onClick={navigateAway}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F172A] px-3.5 py-2 text-xs font-bold text-white hover:bg-black transition-colors shrink-0"
+                      >
+                        Shop all {deptNode?.name}
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </Link>
                     </div>
 
-                    {activeCat ? (
-                      <div className="flex-1 overflow-y-auto pr-2">
-                        <div className="flex items-center gap-2 mb-3">
-                          <button
-                            type="button"
-                            onClick={() => setOpenCat(null)}
-                            className="flex items-center gap-1.5 text-xs font-medium text-[#FF6B00] hover:text-[#e86000] transition-colors px-2 py-1 rounded hover:bg-[#FFF1F2]"
+                    {/* Subcategory columns - one column per sub, leaf links beneath
+                        (the "Accessories | Women Collections | Men Collections" pattern) */}
+                    <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-8 gap-y-6">
+                      {(deptNode?.subs || []).map((s2) => (
+                        <div key={s2.slug} className="min-w-0">
+                          <Link
+                            href={`/marketplace/category/${s2.slug}`}
+                            onClick={navigateAway}
+                            className="block text-[12px] font-extrabold uppercase tracking-wider text-[#111827] hover:text-[#FF6B00] transition-colors mb-2.5"
                           >
-                            <ChevronLeft className="h-3.5 w-3.5" />
-                            <span>Back to {deptNode?.name}</span>
-                          </button>
-                        </div>
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
-                          {subNode?.name}
-                        </h4>
-                        <div className="grid gap-2 lg:grid-cols-2">
-                          {(subNode?.items || []).map((it) => (
-                            <Link
-                              key={it.slug}
-                              href={`/marketplace/category/${deptNode?.slug ?? ""}/${subNode?.slug ?? ""}#leaf-${it.slug}`}
-                              onClick={navigateAway}
-                              className="block px-3 py-2 rounded-lg text-sm text-slate-700 transition-colors hover:bg-[#FFF1F2] hover:text-[#FF6B00] border border-transparent hover:border-[#FF6B00]/40"
-                            >
-                              {it.name}
-                            </Link>
-                          ))}
-                          {(subNode?.items?.length ?? 0) === 0 && (
-                            <div className="py-8 text-center">
-                              <p className="text-sm text-slate-400">No items in this category yet.</p>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="grid gap-2 lg:grid-cols-2">
-                        {(deptNode?.subs || []).map((s) => {
-                          const active = activeCat === s.slug
-                          return (
-                            <div
-                              key={s.slug}
-                              onMouseEnter={() => enterCat(s.slug)}
-                              onMouseLeave={leaveCat}
-                              onClick={() => selectCat(s.slug)}
-                              className={`group relative rounded-xl border p-3 transition-all duration-150 ${active ? "bg-[#FFF1F2] border-[#FF6B00] shadow-sm" : "border-transparent bg-[#F8FAFC]/25 hover:bg-[#FFF1F2] hover:border-[#FF6B00]/40"}`}
-                            >
+                            {s2.name}
+                          </Link>
+                          <div className="space-y-1.5">
+                            {(s2.items || []).slice(0, 8).map((it) => (
                               <Link
-                                href={`/marketplace/category/${s.slug}`}
+                                key={it.slug}
+                                href={`/marketplace/category/${deptNode?.slug ?? ""}/${s2.slug}#leaf-${it.slug}`}
                                 onClick={navigateAway}
-                                className="block mb-1.5 text-sm font-bold text-[#111827] hover:text-[#FF6B00] leading-none transition-colors"
+                                className="block text-[13px] text-slate-600 hover:text-[#FF6B00] leading-snug transition-colors truncate"
                               >
-                                {s.name}
+                                {it.name}
                               </Link>
-                              <div className="flex flex-wrap gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                {s.items.map((it) => (
-                                  <Link
-                                    key={it.slug}
-                                    href={`/marketplace/category/${deptNode?.slug ?? ""}/${s.slug}#leaf-${it.slug}`}
-                                    onClick={navigateAway}
-                                    className="inline-block rounded border border-transparent px-2 py-1 text-[11px] text-[#111827] font-medium whitespace-nowrap hover:bg-[#FF6B00]/12 hover:text-[#FF6B00] hover:border-[#FF6B00]/40 transition-all duration-150"
-                                  >
-                                    {it.name}
-                                  </Link>
-                                ))}
-                                {s.items.length === 0 && (
-                                  <p className="text-[10px] text-slate-400 italic">No items yet</p>
-                                )}
-                              </div>
-                              {active && (
-                                <div className="absolute -right-1 top-1 w-1.5 h-1.5 rounded-full bg-[#FF6B00]" />
-                              )}
-                            </div>
-                          )}
-                        )}
-                        {(deptNode?.subs.length ?? 0) === 0 && (
-                          <div className="col-span-2 py-8 text-center">
-                            <p className="text-sm text-slate-400">No sub-categories yet.</p>
+                            ))}
+                            {(s2.items?.length || 0) > 8 && (
+                              <Link
+                                href={`/marketplace/category/${s2.slug}`}
+                                onClick={navigateAway}
+                                className="block text-[12px] font-semibold text-[#FF6B00] hover:underline pt-0.5"
+                              >
+                                +{(s2.items?.length || 0) - 8} more
+                              </Link>
+                            )}
+                            {(s2.items?.length || 0) === 0 && (
+                              <p className="text-[11px] text-slate-400 italic">Coming soon</p>
+                            )}
                           </div>
-                        )}
-                      </div>
-                    )}
+                        </div>
+                      ))}
+                    </div>
 
-                    <div className="mt-6 relative rounded-xl overflow-hidden h-40 flex items-center justify-center group border border-[#E2E8F0] bg-[#F8FAFC]">
+                    {/* Promo image row */}
+                    <div className="mt-6 grid grid-cols-2 lg:grid-cols-3 gap-3">
                       {promoBanners?.flash_image && promoOn ? (
                         <Link
                           href={promoBanners.specials_link || "/marketplace#flash-deals"}
-                          className="absolute inset-0 w-full h-full"
                           onClick={navigateAway}
+                          className="group relative rounded-xl overflow-hidden h-28 lg:h-32 block"
                         >
                           <img
                             src={promoBanners.flash_image}
-                            alt="Flash deals"
+                            alt="Christmas Specials"
                             className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                           />
-                          <div className="absolute inset-0 bg-gradient-to-t from-[#FF6B00]/80 via-[#FF6B00]/40 to-transparent flex items-center justify-center">
-                            <div className="flex items-center gap-2">
-                              <Flame className="h-5 w-5 text-white" />
-                              <span className="text-white font-bold text-lg">
-                                {promoBanners.flash_title || "Christmas Specials"}
-                              </span>
-                            </div>
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/55 to-transparent flex items-end p-3">
+                            <span className="flex items-center gap-1.5 text-white text-xs font-bold">
+                              <Flame className="h-3.5 w-3.5" />
+                              {promoBanners.flash_title || "Christmas Specials"}
+                            </span>
                           </div>
                         </Link>
-                      ) : (
-                        <div className="absolute inset-0 flex items-center justify-center">
-                          <span className="text-sm text-slate-400">Special offers coming soon</span>
-                        </div>
-                      )}
+                      ) : null}
+                      {departments
+                        .filter((d) => d.slug !== activeDept && d.image)
+                        .slice(0, promoBanners?.flash_image && promoOn ? 2 : 3)
+                        .map((d) => (
+                          <Link
+                            key={`promo-${d.slug}`}
+                            href={`/marketplace/category/${d.slug}`}
+                            onClick={navigateAway}
+                            className="group relative rounded-xl overflow-hidden h-28 lg:h-32 block bg-[#F8FAFC]"
+                          >
+                            {d.image ? (
+                              <img
+                                src={d.image}
+                                alt={d.name}
+                                loading="lazy"
+                                className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                              />
+                            ) : null}
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/55 to-transparent flex items-end p-3">
+                              <span className="text-white text-xs font-bold truncate">Shop {d.name}</span>
+                            </div>
+                          </Link>
+                        ))}
                     </div>
                   </div>
                 ) : (

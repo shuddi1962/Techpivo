@@ -197,15 +197,28 @@ export function MarketplaceCategoriesTab() {
     }
   }
 
-  const counts = useMemo(
-    () => ({
-      departments: rows.filter((r) => r.depth === 0).length,
-      subs: rows.filter((r) => r.depth === 1).length,
-      leaves: rows.filter((r) => r.depth === 2).length,
-      hidden: rows.filter((r) => !r.is_active).length,
-    }),
-    [rows]
-  )
+  // Counts follow what the admin is actually looking at: DB rows once the
+  // tree is synced, otherwise the built-in tree (which the list below shows).
+  const counts = useMemo(() => {
+    if (rows.length > 0) {
+      return {
+        departments: rows.filter((r) => r.depth === 0).length,
+        subs: rows.filter((r) => r.depth === 1).length,
+        leaves: rows.filter((r) => r.depth === 2).length,
+        hidden: rows.filter((r) => !r.is_active).length,
+      }
+    }
+    const src = treeAll.length > 0 ? treeAll : tree.length > 0 ? tree : codeTree
+    let subs = 0
+    let leaves = 0
+    for (const d of src) {
+      for (const s of d.subs || []) {
+        subs += 1
+        leaves += (s.items || []).length
+      }
+    }
+    return { departments: src.length, subs, leaves, hidden: 0 }
+  }, [rows, treeAll, tree, codeTree])
 
   if (loading) return <MarketLoading label="Loading departments..." />
 

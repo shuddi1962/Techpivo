@@ -53,9 +53,7 @@ export async function fetchMarketplaceCategoryRows(includeInactive = false): Pro
     const supabase = createClient()
     let q = supabase
       .from("marketplace_categories")
-      .select(
-        "slug,name,parent_slug,depth,icon,image_url,cj_category_id,is_active,sort,description,meta_title,meta_description"
-      )
+      .select("*")
       .order("sort", { ascending: true })
       .limit(2000)
     if (!includeInactive) q = q.eq("is_active", true)
@@ -65,6 +63,29 @@ export async function fetchMarketplaceCategoryRows(includeInactive = false): Pro
   } catch {
     return []
   }
+}
+
+// The SEO columns (description / meta_title / meta_description) are not
+// present on every deployment. Probe once and strip them from writes when
+// missing so add/rename/hide keep working instead of 400ing the whole save.
+let seoColsPresent: boolean | null = null
+export async function hasCategorySeoColumns(): Promise<boolean> {
+  if (seoColsPresent !== null) return seoColsPresent
+  try {
+    const supabase = createClient()
+    const { error } = await supabase.from("marketplace_categories").select("description").limit(1)
+    seoColsPresent = !error
+  } catch {
+    seoColsPresent = false
+  }
+  return seoColsPresent
+}
+
+/** Drop the optional SEO fields from a category row/patch when the live
+ *  table does not have those columns yet. */
+export function withoutCategorySeo<T extends Record<string, unknown>>(row: T): Record<string, unknown> {
+  const { description, meta_title, meta_description, ...rest } = row
+  return rest
 }
 
 /** Bundled code-tree sub images used as fallback when a DB row has no image_url,

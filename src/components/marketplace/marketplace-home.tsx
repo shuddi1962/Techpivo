@@ -460,7 +460,7 @@ export function MarketplaceHome() {
           .neq("product_image_url", "")
           .order("is_featured", { ascending: false })
           .order("id", { ascending: true })
-          .limit(1600),
+          .limit(3000),
         10000
       ).then((result) => {
         try {
@@ -711,14 +711,27 @@ export function MarketplaceHome() {
   // Real product photo per department for Shop-by-Department tiles
   // (CJ-style: actual catalog photos, not generic stock).
   const deptCover = useMemo(() => {
+    // Real product photos for every category slug (department AND
+    // subcategory) - the mobile browse tiles and collections use these
+    // instead of stock imagery.
     const m = new Map<string, string>()
-    dbProducts.forEach((d) => {
-      const slug = deptOf.get(d.id)
-      if (!slug || m.has(slug) || !d.product_image_url) return
-      m.set(slug, d.product_image_url)
-    })
+    const set = (slug: string | null | undefined, img: string | null | undefined) => {
+      if (slug && img && !m.has(slug)) m.set(slug, img)
+    }
+    for (const r of scopeRows) {
+      set(r.category_slug, r.product_image_url)
+      set(r.subcategory_slug, r.product_image_url)
+      set(r.leaf_slug, r.product_image_url)
+    }
+    if (m.size === 0) {
+      dbProducts.forEach((d) => {
+        const slug = deptOf.get(d.id)
+        if (!slug || m.has(slug) || !d.product_image_url) return
+        m.set(slug, d.product_image_url)
+      })
+    }
     return m
-  }, [dbProducts, deptOf])
+  }, [scopeRows, dbProducts, deptOf])
 
   const heroImg = banners.hero_image || MARKETPLACE_HERO.image
   // Banner slides per slot: cover first, then extra admin uploads, each
@@ -776,7 +789,9 @@ export function MarketplaceHome() {
     return departments
       .slice(deptRotOffset).concat(departments.slice(0, deptRotOffset))
       .map((dep) => {
-        const stock = banners.departments[dep.slug] || dep.image || ""
+        // Real product photos first; the admin's own department banner is
+        // the only fallback - never generic stock imagery.
+        const stock = banners.departments[dep.slug] || ""
         const sideBanner = banners.sidebar_banners?.[dep.slug] || ""
         const pool = pools.get(dep.slug) || []
         const cover = claim(pool) || deptCover.get(dep.slug) || stock
@@ -846,7 +861,7 @@ export function MarketplaceHome() {
     <ErrorBoundary fallback={<MarketplaceErrorFallback />}>
       <div className="w-full bg-[#F8FAFC] min-h-screen overflow-x-clip marketplace-body">
 
-      <main className="mx-auto w-full max-w-[1480px] px-3 sm:px-6 lg:px-10 pt-3 pb-6 sm:py-8 space-y-6 sm:space-y-8">
+      <main className="mx-auto w-full max-w-[1480px] px-3 sm:px-6 lg:px-10 pt-2 pb-6 sm:pt-3 sm:pb-8 space-y-6 sm:space-y-8">
 
         {/* welcome popup — once per visit, fully driven by Admin →
             Banners → Welcome popup (layout, style, text, link, timing). */}
@@ -892,7 +907,7 @@ export function MarketplaceHome() {
         </ErrorBoundary>
 
         {/* Desktop hero — unchanged layout, hidden on phones */}
-        <section className="w-full mb-0 sm:mb-4 hidden md:block">
+        <section className="w-full mb-0 sm:mb-4 hidden md:block !mt-0">
         <div className="grid w-full grid-cols-1 lg:grid-cols-3 gap-3 lg:gap-4 items-stretch">
         {!loaded || !bannersReady ? (
           <div className="lg:col-span-2 overflow-hidden rounded-lg bg-white shadow-sm aspect-[16/10] sm:aspect-[21/9] lg:aspect-auto lg:h-[380px] xl:h-[440px] animate-pulse" aria-hidden>
