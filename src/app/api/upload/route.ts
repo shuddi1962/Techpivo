@@ -65,6 +65,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unsupported file type" }, { status: 400 })
     }
 
+    const supabase = createSessionClient()
     const buffer = Buffer.from(await file.arrayBuffer())
     if (!matchesMagicBytes(buffer, mime)) {
       return NextResponse.json({ error: "File content does not match its declared type" }, { status: 400 })
@@ -74,9 +75,25 @@ export async function POST(req: NextRequest) {
       mime === "image/jpeg" ? "jpg" : mime === "image/png" ? "png" : mime === "image/gif" ? "gif" : mime === "image/webp" ? "webp" : "avif"
     const fileName = `uploads/${user.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
 
-    const publicUrl = await blobUpload({ key: fileName, body: buffer, contentType: mime })
+    // Upload to Vercel Blob when configured; fall back to Supabase storage
+    // (used elsewhere in the app) so banner uploads keep working even when
+    // BLOB_READ_WRITE_TOKEN isn't set in the environment.
+    let publicUrl: string
+    try {
+      publicUrl = await blobUpload({ key: fileName, body: buffer, contentType: mime })
+    } catch (blobErr) {
+      console.warn("Vercel Blob upload unavailable, falling back to Supabase storage:", blobErr)
+      const { error, data } = await supabase.storage.from("media").upload(fileName, buffer, {
+        contentType: mime,
+        cacheControl: "3600",
+        upsert: false,
+      })
+      if (error) throw error
+      const { data: pub } = supabase.storage.from("media").getPublicUrl(fileName)
+      publicUrl = pub?.publicUrl
+      if (!publicUrl) throw new Error("Supabase storage returned no public URL")
+    }
 
-    const supabase = createSessionClient()
     await supabase.from("media_files").insert({
       name: file.name,
       path: fileName,
