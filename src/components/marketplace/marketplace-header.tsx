@@ -413,7 +413,7 @@ const [showBackToTop, setShowBackToTop] = useState(false)
                   <ChevronDown className="h-3.5 w-3.5 text-white" />
                 </button>
                 {currencyOpen && (
-                  <div role="listbox" className="fixed top-[44px] left-0 z-[9999] w-48 rounded-xl border border-[#E2E8F0] bg-white py-2 shadow-2xl">
+                  <div role="listbox" className="absolute right-0 z-[9999] mt-1 w-48 rounded-xl border border-[#E2E8F0] bg-white py-2 shadow-2xl">
                     {MARKET_CURRENCIES.map((code) => (
                       <button
                         key={code}

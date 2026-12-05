@@ -103,7 +103,7 @@ export function MarketplaceMegaMenu({
   const [openDept, setOpenDept] = useState<string | null>(null)
   const [openCat, setOpenCat] = useState<string | null>(null)
   const menuRef = useRef<HTMLDivElement>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
+  const triggerRef = useRef<HTMLDivElement>(null)
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const activeDept = openDept
@@ -311,8 +311,8 @@ export function MarketplaceMegaMenu({
                       </Link>
                     </div>
 
-                    {/* Subcategory columns - one column per sub, leaf links beneath
-                        (the "Accessories | Women Collections | Men Collections" pattern) */}
+                    {/* Subcategory columns - one column per sub, all leaf links beneath
+                        (nothing is cut out; every leaf links to its own product page) */}
                     <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-8 gap-y-6">
                       {(deptNode?.subs || []).map((s2) => (
                         <div key={s2.slug} className="min-w-0">
@@ -324,25 +324,17 @@ export function MarketplaceMegaMenu({
                             {s2.name}
                           </Link>
                           <div className="space-y-1.5">
-                            {(s2.items || []).slice(0, 8).map((it) => (
+                            {(s2.items || []).map((it) => (
                               <Link
                                 key={it.slug}
-                                href={`/marketplace/category/${deptNode?.slug ?? ""}/${s2.slug}#leaf-${it.slug}`}
+                                href={`/marketplace/category/${deptNode?.slug ?? ""}/${s2.slug}/${it.slug}`}
                                 onClick={navigateAway}
                                 className="block text-[13px] text-slate-600 hover:text-[#FF6B00] leading-snug transition-colors truncate"
                               >
                                 {it.name}
+                                <span className="ml-1 text-[10px] text-slate-400">→</span>
                               </Link>
                             ))}
-                            {(s2.items?.length || 0) > 8 && (
-                              <Link
-                                href={`/marketplace/category/${s2.slug}`}
-                                onClick={navigateAway}
-                                className="block text-[12px] font-semibold text-[#FF6B00] hover:underline pt-0.5"
-                              >
-                                +{(s2.items?.length || 0) - 8} more
-                              </Link>
-                            )}
                             {(s2.items?.length || 0) === 0 && (
                               <p className="text-[11px] text-slate-400 italic">Coming soon</p>
                             )}

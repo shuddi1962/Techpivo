@@ -1091,7 +1091,18 @@ export function MarketplaceHome() {
         <section id="trending" className="bg-white rounded-2xl p-5 shadow-sm scroll-mt-4">
           <style>{`.tab-rail{scrollbar-width:none;-ms-overflow-style:none}.tab-rail::-webkit-scrollbar{display:none}`}</style>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4">
-            <div className="flex items-center gap-1 bg-[#F8FAFC] border border-[#E2E8F0] p-1 rounded-xl overflow-x-auto pb-1 tab-rail">
+            <div className="relative flex items-center gap-1 bg-[#F8FAFC] border border-[#E2E8F0] p-1 rounded-xl overflow-x-auto pb-1 tab-rail">
+              <button
+                type="button"
+                onClick={() => {
+                  const el = document.querySelector(".tab-rail")
+                  el?.scrollBy({ left: -160, behavior: "smooth" })
+                }}
+                className="absolute left-1 top-1/2 -translate-y-1/2 z-10 h-8 w-8 rounded-full bg-white/90 border border-[#E2E8F0] flex items-center justify-center text-slate-600 hover:text-[#FF6B00] transition-colors opacity-0 group-hover:opacity-100"
+                aria-label="Scroll left"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
               {([
                 { id: "new", label: "New Arrivals" },
                 { id: "featured", label: "Featured Products" },
@@ -1100,11 +1111,22 @@ export function MarketplaceHome() {
                 <button
                   key={b.id}
                   onClick={() => setTab(b.id)}
-                  className={`text-xs font-semibold px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap shrink-0 ${tab === b.id ? "text-white bg-[#DC2626]" : "text-slate-500 hover:text-[#0F172H200]"}`}
+                  className={`text-xs font-semibold px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap shrink-0 ${tab === b.id ? "text-white bg-[#DC2626]" : "text-slate-500 hover:text-[#0F172A]"}`}
                 >
                   {b.label}
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={() => {
+                  const el = document.querySelector(".tab-rail")
+                  el?.scrollBy({ left: 160, behavior: "smooth" })
+                }}
+                className="absolute right-1 top-1/2 -translate-y-1/2 z-10 h-8 w-8 rounded-full bg-white/90 border border-[#E2E8F0] flex items-center justify-center text-slate-600 hover:text-[#FF6B00] transition-colors opacity-0 group-hover:opacity-100"
+                aria-label="Scroll right"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
             </div>
             <span className="text-sm text-slate-500 hidden sm:block">
               Shop the collection

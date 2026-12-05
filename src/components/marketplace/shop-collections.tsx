@@ -132,18 +132,7 @@ function CollectionTile({ item, mobile }: { item: CollectionItem; mobile?: boole
                 <span className="text-2xl font-extrabold text-white/90">{(item.name || "?").charAt(0)}</span>
               </div>
             )}
-            {images.length > 1 && (
-              <div className="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 flex gap-1">
-                {images.map((_, i) => (
-                  <button
-                    key={i}
-                    onClick={() => setIdx(i)}
-                    aria-label={`Image ${i + 1}`}
-                    className={`h-1.5 w-1.5 rounded-full transition-colors ${i === idx ? "bg-[#0F172A]" : "bg-white/60"}`}
-                  />
-                ))}
-              </div>
-            )}
+
             <span className="absolute bottom-3 right-3 z-20 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-[#0F172A] shadow-md opacity-0 group-hover:opacity-100 transition-opacity duration-300">
               <ShoppingBag className="h-4 w-4" />
             </span>

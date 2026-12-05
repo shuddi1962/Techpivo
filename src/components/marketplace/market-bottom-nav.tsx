@@ -3,9 +3,7 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useEffect, useState } from "react"
-import { Home, LayoutGrid, Search, ArrowLeftRight, User, ShoppingCart, Heart } from "lucide-react"
-import { useMarketCart } from "@/lib/marketplace-cart"
-import { useCompareIds } from "@/lib/marketplace-compare"
+import { Home, LayoutGrid, Search, ArrowLeftRight, User } from "lucide-react"
 
 const BOTTOM_NAV_ITEMS: Array<{
   id: string
@@ -29,8 +27,6 @@ interface MarketBottomNavProps {
 
 export function MarketBottomNav({ onSearchToggle, onCategoryOpen }: MarketBottomNavProps) {
   const pathname = usePathname()
-  const compareIds = useCompareIds()
-  const cartLines = useMarketCart()
   const [drawerOpen, setDrawerOpen] = useState(false)
 
   const isActive = (item: typeof BOTTOM_NAV_ITEMS[number]) => {
@@ -64,12 +60,6 @@ export function MarketBottomNav({ onSearchToggle, onCategoryOpen }: MarketBottom
       >
         <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 py-3 pt-1 flex items-center justify-between gap-1 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
           {BOTTOM_NAV_ITEMS.map((item) => {
-            const count =
-              item.id === "compare"
-                ? compareIds.length
-                : item.id === "home"
-                  ? cartLines.reduce((s, l) => s + l.qty, 0)
-                  : 0
             const selected = isActive(item)
             const isSearch = item.id === "search"
             const isCategory = item.id === "categories"
@@ -88,7 +78,7 @@ export function MarketBottomNav({ onSearchToggle, onCategoryOpen }: MarketBottom
                     }
                   }}
                   role="button"
-                  aria-label={`${item.label}${selected ? ", active" : ""}${count > 0 ? `, ${count} items` : ""}`}
+                  aria-label={`${item.label}${selected ? ", active" : ""}`}
                   aria-expanded={isSearch ? drawerOpen : undefined}
                   aria-current={selected ? "page" : undefined}
                   className={`flex flex-col items-center gap-1 px-3 py-2 text-[10px] font-medium transition-colors min-w-[52px] ${
@@ -103,16 +93,11 @@ export function MarketBottomNav({ onSearchToggle, onCategoryOpen }: MarketBottom
                     }`}
                   />
                   <span className="leading-none">{item.label}</span>
-                  {count > 0 && (
-                    <span className="absolute top-1 right-1 bg-[#EF4444] text-[9px] font-bold text-white min-w-[16px] h-[16px] rounded-full flex items-center justify-center px-0.5 shadow-lg z-10">
-                      {Math.min(count, 9)}
-                    </span>
-                  )}
-                </button>
-              )
-            }
+                  </button>
+                )
+              }
 
-            return (
+              return (
               <Link
                 key={item.id}
                 href={item.href}
@@ -128,11 +113,6 @@ export function MarketBottomNav({ onSearchToggle, onCategoryOpen }: MarketBottom
                   }`}
                 />
                 <span className="leading-none">{item.label}</span>
-                {count > 0 && (
-                  <span className="absolute top-1 right-1 bg-[#EF4444] text-[9px] font-bold text-white min-w-[16px] h-[16px] rounded-full flex items-center justify-center px-0.5 shadow-lg z-10">
-                    {Math.min(count, 9)}
-                  </span>
-                )}
               </Link>
             )
           })}
