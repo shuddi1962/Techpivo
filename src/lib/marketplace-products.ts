@@ -51,42 +51,27 @@ function sanitize(p: RawProduct, rating: number, reviews: number): StoreProduct 
 }
 
 export async function fetchStoreProducts(opts?: {
-  /**
-   * STRICT category scoping (preferred): a product is returned only when its
-   * own category column equals the requested node — a product can never show
-   * under a category that is not its own.
-   */
-  categorySlug?: string
-  subcategorySlug?: string
-  leafSlug?: string
-  /** Mixed feeds only (shop page): OR over category/subcategory columns. */
   slugs?: string[]
   /** CJ leaf categories (third level) — the finest grain in the store. */
   leafSlugs?: string[]
   order?: "newest" | "popular"
   limit?: number
   timeoutMs?: number
-  /** Skip rows (10-minute rotation window over the category). */
-  offset?: number
 }): Promise<StoreProduct[]> {
   const timeout = opts?.timeoutMs ?? 20000
   try {
     const supabase = createPublicClient()
     let q = supabase.from("affiliate_products").select(COLS).eq("is_active", true)
-  if (opts?.categorySlug) q = q.eq("category_slug", opts.categorySlug)
-  if (opts?.subcategorySlug) q = q.eq("subcategory_slug", opts.subcategorySlug)
-  if (opts?.leafSlug) q = q.eq("leaf_slug", opts.leafSlug)
-  if (opts?.slugs && opts.slugs.length > 0 && !opts?.categorySlug && !opts?.subcategorySlug) {
+  if (opts?.slugs && opts.slugs.length > 0) {
     const list = opts.slugs.join(",")
     q = q.or(`category_slug.in.(${list}),subcategory_slug.in.(${list})`)
   }
-  if (opts?.leafSlugs && opts.leafSlugs.length > 0 && !opts?.leafSlug) {
+  if (opts?.leafSlugs && opts.leafSlugs.length > 0) {
     q = q.in("leaf_slug", opts.leafSlugs.slice(0, 100))
   }
   if (opts?.order === "popular") q = q.order("clicks", { ascending: false, nullsFirst: false })
   else q = q.order("created_at", { ascending: false })
-  if (opts?.offset && opts.offset > 0) q = q.range(opts.offset, opts.offset + Math.min(opts?.limit ?? 100, 200) - 1)
-  else q = q.limit(Math.min(opts?.limit ?? 100, 200))
+  q = q.limit(Math.min(opts?.limit ?? 100, 200))
 
   const [prodRes, revRes] = await Promise.all([
     fetchWithTimeout(Promise.resolve(q), timeout) as Promise<{ data: RawProduct[] | null; error: { message: string } | null } | null>,
@@ -114,89 +99,6 @@ export async function fetchStoreProducts(opts?: {
     // (never surface the route error page for a slow database).
     return []
   }
-}
-
-/** 10-minute deterministic rotation bucket (shared with the client rails). */
-export function serverRotationBucket(): number {
-  return Math.floor(Date.now() / 600_000)
-}
-
-/**
- * Rotating category window: every 10 minutes the page walks one window
- * further through its own category so returning visitors never see the same
- * head of the catalogue twice. STRICTLY scoped — only the category's own
- * products are ever fetched.
- */
-export async function fetchCategoryWindow(opts: {
-  categorySlug?: string
-  subcategorySlug?: string
-  leafSlug?: string
-  limit?: number
-  order?: "newest" | "popular"
-}): Promise<StoreProduct[]> {
-  const limit = Math.min(opts.limit ?? 150, 200)
-  try {
-    const supabase = createPublicClient()
-    let head = supabase
-      .from("affiliate_products")
-      .select("id", { count: "exact", head: true })
-      .eq("is_active", true)
-    if (opts.categorySlug) head = head.eq("category_slug", opts.categorySlug)
-    if (opts.subcategorySlug) head = head.eq("subcategory_slug", opts.subcategorySlug)
-    if (opts.leafSlug) head = head.eq("leaf_slug", opts.leafSlug)
-    const countRes = (await fetchWithTimeout(Promise.resolve(head), 8000)) as
-      | { count: number | null }
-      | null
-    const total = countRes?.count ?? 0
-    const maxOffset = Math.max(0, total - limit)
-    const step = limit
-    const windows = Math.max(1, Math.floor(maxOffset / step) + 1)
-    const offset = maxOffset > 0 ? (serverRotationBucket() % windows) * step : 0
-    return await fetchStoreProducts({
-      categorySlug: opts.categorySlug,
-      subcategorySlug: opts.subcategorySlug,
-      leafSlug: opts.leafSlug,
-      order: opts.order,
-      limit,
-      offset,
-    })
-  } catch {
-    return []
-  }
-}
-
-/**
- * Mixed-category feed for the shop page: a balanced slice from EVERY
- * department (round-robin interleave), re-dealt every 10 minutes. No single
- * department can dominate the page.
- */
-export async function fetchMixedWindow(deptSlugs: string[], perDept = 12): Promise<StoreProduct[]> {
-  if (!deptSlugs.length) return []
-  const bucket = serverRotationBucket()
-  const slices = await Promise.all(
-    deptSlugs.map((slug) =>
-      fetchCategoryWindow({ categorySlug: slug, limit: perDept, order: "newest" }).catch(() => [] as StoreProduct[])
-    )
-  )
-  const queues = slices.map((s) => [...s])
-  const out: StoreProduct[] = []
-  while (out.length < deptSlugs.length * perDept) {
-    let added = false
-    for (const q of queues) {
-      const item = q.shift()
-      if (item) {
-        out.push(item)
-        added = true
-      }
-    }
-    if (!added) break
-  }
-  // Light shuffle keyed on the bucket so the interleave order itself rotates.
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = (bucket * 31 + i * 7) % (i + 1)
-    ;[out[i], out[j]] = [out[j], out[i]]
-  }
-  return out
 }
 
 // Admin merchandising flags + store-wide sale-badge switch (public

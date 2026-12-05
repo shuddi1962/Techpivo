@@ -64,9 +64,6 @@ export function MarketBottomNav({ onSearchToggle, onCategoryOpen }: MarketBottom
       >
         <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 py-3 pt-1 flex items-center justify-between gap-1 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
           {BOTTOM_NAV_ITEMS.map((item) => {
-            // Count badges only where they carry meaning (cart on Home,
-            // compare count). The account icon carries NO number badge —
-            // a notification badge may replace it later.
             const count =
               item.id === "compare"
                 ? compareIds.length
@@ -94,7 +91,7 @@ export function MarketBottomNav({ onSearchToggle, onCategoryOpen }: MarketBottom
                   aria-label={`${item.label}${selected ? ", active" : ""}${count > 0 ? `, ${count} items` : ""}`}
                   aria-expanded={isSearch ? drawerOpen : undefined}
                   aria-current={selected ? "page" : undefined}
-                  className={`relative flex flex-col items-center gap-1 px-3 py-2 text-[10px] font-medium transition-colors min-w-[52px] ${
+                  className={`flex flex-col items-center gap-1 px-3 py-2 text-[10px] font-medium transition-colors min-w-[52px] ${
                     selected
                       ? "text-[#FF6B00]"
                       : "text-slate-500 hover:text-[#FF6B00]"
@@ -119,7 +116,7 @@ export function MarketBottomNav({ onSearchToggle, onCategoryOpen }: MarketBottom
               <Link
                 key={item.id}
                 href={item.href}
-                className={`relative flex flex-col items-center gap-1 px-3 py-2 text-[10px] font-medium transition-colors min-w-[52px] ${
+                className={`flex flex-col items-center gap-1 px-3 py-2 text-[10px] font-medium transition-colors min-w-[52px] ${
                   selected
                     ? "text-[#FF6B00]"
                     : "text-slate-500 hover:text-[#FF6B00]"

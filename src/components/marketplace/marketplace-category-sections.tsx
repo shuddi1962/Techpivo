@@ -179,7 +179,7 @@ export function CategoryProductCard({
         </div>
       </div>
       {href ? (
-        <Link href={href} prefetch aria-label={p.name} className="absolute inset-0 z-0 rounded-xl focus:outline-none" />
+        <Link href={href} aria-label={p.name} className="absolute inset-0 z-0 rounded-xl focus:outline-none" />
       ) : null}
     </div>
   )
@@ -197,12 +197,10 @@ interface CategoryShoppingSectionProps {
   sideLink?: string
 }
 
-// One category shopping section per major department:
-// TOP ROW: category title left · carousel arrows far right
-// MAIN ROW: subcategory menu LEFT (every sub visible, none cut off) ·
-//           horizontal product row RIGHT
-// Clicking a subcategory filters the products IN PLACE (no navigation); the
-// arrow on a sub row opens that subcategory's page; the arrows scroll the rail.
+// One category shopping section per major department following the screenshot:
+// TOP ROW: category title left · subcategory links right · carousel arrows far right
+// DIVIDER: thin neutral border with brand-color accent segment
+// MAIN ROW: promotional category banner LEFT (~20-21%) · horizontal product row RIGHT (~79-80%)
 export function CategoryShoppingSection({
   dept,
   products,
@@ -215,17 +213,11 @@ export function CategoryShoppingSection({
   sideLink,
 }: CategoryShoppingSectionProps) {
   const railRef = useRef<HTMLDivElement>(null)
-  const [activeSub, setActiveSub] = useState<string>("")
 
   // Products strictly belonging to this department (by stored category).
   const deptProducts = useMemo(
     () => products.filter((p) => deptOf.get(p.id) === dept.slug),
     [products, deptOf, dept.slug]
-  )
-  // Inline subcategory filter — shows that sub's products right here.
-  const shown = useMemo(
-    () => (activeSub ? deptProducts.filter((p) => p.category === activeSub) : deptProducts),
-    [deptProducts, activeSub]
   )
 
   const Icon = resolveDeptIcon(dept.icon)
@@ -248,14 +240,7 @@ export function CategoryShoppingSection({
     const el = railRef.current
     el?.addEventListener("scroll", updateScrollState, { passive: true })
     return () => el?.removeEventListener("scroll", updateScrollState)
-  }, [updateScrollState, shown.length])
-
-  // Switching subcategory rewinds the rail and refreshes the arrow state.
-  useEffect(() => {
-    railRef.current?.scrollTo({ left: 0 })
-    const t = setTimeout(updateScrollState, 50)
-    return () => clearTimeout(t)
-  }, [activeSub, updateScrollState])
+  }, [updateScrollState])
 
   const scrollBy = (delta: number) => {
     const el = railRef.current
@@ -264,11 +249,15 @@ export function CategoryShoppingSection({
     setTimeout(updateScrollState, 300)
   }
 
-  const subs = dept.subs || []
+  // Up to 8 subcategory links for the header row (as navigational links, not filter pills).
+  const subLinks = useMemo(
+    () => (dept.subs || []).slice(0, 8),
+    [dept.subs]
+  )
 
   return (
     <section aria-label={`Shop ${dept.name}`} className="bg-white rounded-2xl border border-[#E2E8F0] shadow-sm overflow-hidden">
-      {/* TOP ROW — title left, arrows far right */}
+      {/* TOP ROW — title left, subcategory links right, arrows far right */}
       <div className="px-5 py-4 border-b border-[#E2E8F0] flex items-center gap-3">
         <div className="flex items-center gap-2 min-w-0">
           {Icon && (
@@ -279,11 +268,22 @@ export function CategoryShoppingSection({
             </div>
           )}
           <h2 className="text-lg font-bold text-[#0F172A] leading-tight truncate min-w-0">{dept.name}</h2>
-          <span className="hidden sm:inline text-xs text-slate-400">
-            {shown.length > 0 ? `${shown.length} products` : ""}
-          </span>
         </div>
-        <div className="flex-1" />
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 overflow-hidden max-w-[45%]">
+            {subLinks.map((s) => (
+              <Link
+                key={s.slug}
+                href={`/marketplace/category/${s.slug}`}
+                title={s.name}
+                aria-label={`Shop ${s.name}`}
+                className="shrink-0 rounded-full border border-[#E2E8F0] bg-white px-3 py-1.5 text-[12px] font-medium text-slate-700 transition-colors hover:bg-[#F8FAFC] hover:border-[#F59E0B] hover:text-[#B45309] whitespace-nowrap"
+              >
+                {s.name}
+              </Link>
+            ))}
+          </div>
+        </div>
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
@@ -306,14 +306,14 @@ export function CategoryShoppingSection({
         </div>
       </div>
 
-      {/* MAIN ROW — subcategory menu LEFT · product carousel RIGHT */}
+      {/* MAIN ROW — promo banner LEFT · product carousel RIGHT */}
       <div className="px-5 py-4 flex flex-col lg:flex-row gap-5 items-stretch">
-        {/* Left column: promo banner + EVERY subcategory (none hidden/cut) */}
-        <div className="flex-none lg:w-[21%] flex flex-col gap-3">
+        {/* Left: category promotional banner (~20-21% width) */}
+        <div className="flex-none lg:w-[21%] relative overflow-hidden rounded-xl bg-[#F1F5F9] min-h-[180px] lg:min-h-[220px]">
           <Link
             href={sideLink || `/marketplace/category/${dept.slug}`}
             aria-label={`Shop ${dept.name}`}
-            className="relative block h-28 lg:h-32 overflow-hidden rounded-xl bg-[#F1F5F9]"
+            className="block h-full w-full"
           >
             <img
               src={marketImage(promoImage)}
@@ -323,62 +323,13 @@ export function CategoryShoppingSection({
               className="absolute inset-0 h-full w-full object-cover"
             />
           </Link>
-          <nav aria-label={`${dept.name} subcategories`} className="flex flex-col gap-1">
-            <button
-              type="button"
-              onClick={() => setActiveSub("")}
-              aria-pressed={activeSub === ""}
-              className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-[12.5px] font-semibold transition-colors ${
-                activeSub === ""
-                  ? "border-[#FF6B00] bg-[#FFF1F2] text-[#B45309]"
-                  : "border-[#E2E8F0] bg-white text-slate-700 hover:border-[#F59E0B] hover:text-[#B45309]"
-              }`}
-            >
-              <span className="truncate">All {dept.name}</span>
-              <span className="text-[10px] tabular-nums text-slate-400">{deptProducts.length}</span>
-            </button>
-            {subs.map((s) => {
-              const n = deptProducts.filter((p) => p.category === s.slug).length
-              return (
-                <div key={s.slug} className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setActiveSub(s.slug)}
-                    aria-pressed={activeSub === s.slug}
-                    className={`flex flex-1 items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-[12.5px] font-medium transition-colors ${
-                      activeSub === s.slug
-                        ? "border-[#FF6B00] bg-[#FFF1F2] text-[#B45309] font-semibold"
-                        : "border-[#E2E8F0] bg-white text-slate-700 hover:border-[#F59E0B] hover:text-[#B45309]"
-                    }`}
-                  >
-                    <span className="truncate">{s.name}</span>
-                    <span className="text-[10px] tabular-nums text-slate-400">{n}</span>
-                  </button>
-                  <Link
-                    href={`/marketplace/category/${s.slug}`}
-                    aria-label={`Open ${s.name} category page`}
-                    title={`Open ${s.name}`}
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-slate-400 transition-colors hover:border-[#F59E0B] hover:text-[#B45309]"
-                  >
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  </Link>
-                </div>
-              )
-            })}
-            <Link
-              href={`/marketplace/category/${dept.slug}`}
-              className="mt-1 flex items-center justify-center gap-1 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-[11.5px] font-semibold text-slate-600 transition-colors hover:border-[#F59E0B] hover:text-[#B45309]"
-            >
-              View all {dept.name} <ChevronRight className="h-3 w-3" />
-            </Link>
-          </nav>
         </div>
 
-        {/* Right: horizontal product row (filtered by the picked subcategory) */}
+        {/* Right: horizontal product row (~79-80% width) */}
         <div className="flex-1 min-w-0 relative overflow-hidden">
           <div className="relative block h-full w-full">
             <div className="showcase-rail flex min-w-0 flex-1 gap-4 overflow-x-auto pb-1 snap-x snap-mandatory" ref={railRef}>
-              {shown.map((p) => {
+              {deptProducts.map((p) => {
                 const href = /^[0-9a-f-]{36}$/i.test(p.id) ? `/marketplace/product/${p.id}` : undefined
                 return (
                   <div key={p.id} className="shrink-0 snap-start">
@@ -395,7 +346,7 @@ export function CategoryShoppingSection({
                   </div>
                 )
               })}
-              {shown.length === 0 && (
+              {deptProducts.length === 0 && (
                 <p className="flex items-center px-4 text-sm text-slate-500">No products in this category yet.</p>
               )}
             </div>

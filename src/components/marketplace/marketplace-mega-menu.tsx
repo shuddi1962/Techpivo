@@ -9,7 +9,6 @@ import {
   CreditCard, ShoppingCart, MapPin, Phone, Mail,
 } from "lucide-react"
 import type { MarketDepartment } from "@/lib/marketplace-categories"
-import { MarketPrice } from "./market-price"
 
 interface MarketplaceMegaMenuProps {
   departments: MarketDepartment[]
@@ -103,14 +102,8 @@ export function MarketplaceMegaMenu({
   const [panelOpen, setPanelOpen] = useState(false)
   const [openDept, setOpenDept] = useState<string | null>(null)
   const [openCat, setOpenCat] = useState<string | null>(null)
-  // Products preview: hovering/clicking a subcategory shows ITS products
-  // inside the panel instead of navigating away.
-  const [previewSub, setPreviewSub] = useState<{ dept: string; slug: string; name: string } | null>(null)
-  const [previewProducts, setPreviewProducts] = useState<Array<{ id: string; name: string; image: string; price: number | null; oldPrice: number | null }>>([])
-  const previewCache = useRef(new Map<string, typeof previewProducts>())
-  const previewTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const menuRef = useRef<HTMLDivElement>(null)
-  const triggerRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const activeDept = openDept
@@ -167,49 +160,7 @@ export function MarketplaceMegaMenu({
     clearCloseTimer()
     setOpenDept(slug)
     setOpenCat(null)
-    setPreviewSub(null)
-    setPreviewProducts([])
   }
-
-  // Load a subcategory's own products into the panel (cached). Hovering or
-  // clicking a subcategory calls this — it never navigates.
-  const previewSubProducts = useCallback(
-    (sub: { dept: string; slug: string; name: string }, delay = 120) => {
-      if (previewTimer.current) clearTimeout(previewTimer.current)
-      previewTimer.current = setTimeout(async () => {
-        setPreviewSub(sub)
-        const cached = previewCache.current.get(sub.slug)
-        if (cached) {
-          setPreviewProducts(cached)
-          return
-        }
-        try {
-          const { createClient } = await import("@/lib/supabase/client")
-          const { marketImage } = await import("@/lib/marketplace-images")
-          const { data } = await createClient()
-            .from("affiliate_products")
-            .select("id,product_name,product_image_url,sale_price,original_price")
-            .eq("is_active", true)
-            .eq("subcategory_slug", sub.slug)
-            .limit(8)
-          const rows = ((data || []) as Array<{
-            id: string; product_name: string; product_image_url: string | null; sale_price: number | null; original_price: number | null
-          }>).map((p) => ({
-            id: p.id,
-            name: p.product_name,
-            image: marketImage(p.product_image_url),
-            price: p.sale_price ?? p.original_price ?? null,
-            oldPrice: p.original_price && p.original_price > (p.sale_price ?? p.original_price) ? p.original_price : null,
-          }))
-          previewCache.current.set(sub.slug, rows)
-          setPreviewProducts(rows)
-        } catch {
-          setPreviewProducts([])
-        }
-      }, delay)
-    },
-    []
-  )
 
   const leaveDept = () => {
     if (!openDept) scheduleClose()
@@ -360,86 +311,38 @@ export function MarketplaceMegaMenu({
                       </Link>
                     </div>
 
-                    {/* Subcategory columns — hover/click a subcategory shows
-                        ITS products inside the panel (never navigates); every
-                        leaf is listed (nothing hidden or cut off). */}
-                    {previewSub ? (
-                      <div>
-                        <div className="mb-3 flex items-center justify-between gap-3">
-                          <button
-                            type="button"
-                            onClick={() => { setPreviewSub(null); setPreviewProducts([]) }}
-                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#FF6B00] hover:text-[#e86000]"
-                          >
-                            <ChevronLeft className="h-3.5 w-3.5" /> Back to {deptNode?.name} categories
-                          </button>
-                          <Link
-                            href={`/marketplace/category/${previewSub.slug}`}
-                            onClick={navigateAway}
-                            className="inline-flex items-center gap-1 rounded-lg bg-[#0F172A] px-3 py-1.5 text-xs font-bold text-white hover:bg-black transition-colors"
-                          >
-                            View all {previewSub.name} <ChevronRight className="h-3 w-3" />
-                          </Link>
-                        </div>
-                        <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                          Products in {previewSub.name}
-                        </p>
-                        {previewProducts.length === 0 ? (
-                          <p className="text-[12px] text-slate-400 italic">Loading products…</p>
-                        ) : (
-                          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                            {previewProducts.map((p) => (
-                              <Link
-                                key={p.id}
-                                href={/^[0-9a-f-]{36}$/i.test(p.id) ? `/marketplace/product/${p.id}` : `/marketplace/category/${previewSub.slug}`}
-                                onClick={navigateAway}
-                                className="group/p min-w-0 rounded-xl border border-[#E2E8F0] bg-white p-2 transition-colors hover:border-[#FF6B00]/40"
-                              >
-                                <span className="block aspect-square w-full overflow-hidden rounded-lg bg-[#F8FAFC]">
-                                  {p.image ? (
-                                    // eslint-disable-next-line @next/next/no-img-element
-                                    <img src={p.image} alt="" loading="lazy" className="h-full w-full object-contain" />
-                                  ) : null}
-                                </span>
-                                <span className="mt-1.5 block line-clamp-2 text-[11px] font-medium leading-tight text-slate-700">
-                                  {p.name}
-                                </span>
-                                <span className="mt-0.5 block text-[12px] font-extrabold text-[#0F172A]">
-                                  {p.price != null ? <MarketPrice usd={p.price} /> : null}
-                                </span>
-                              </Link>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    ) : (
+                    {/* Subcategory columns - one column per sub, leaf links beneath
+                        (the "Accessories | Women Collections | Men Collections" pattern) */}
                     <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-8 gap-y-6">
                       {(deptNode?.subs || []).map((s2) => (
                         <div key={s2.slug} className="min-w-0">
-                          <div
-                            role="button"
-                            tabIndex={0}
-                            onClick={() => previewSubProducts({ dept: deptNode?.slug ?? "", slug: s2.slug, name: s2.name }, 0)}
-                            onMouseEnter={() => previewSubProducts({ dept: deptNode?.slug ?? "", slug: s2.slug, name: s2.name })}
-                            onKeyDown={(e) => { if (e.key === "Enter") previewSubProducts({ dept: deptNode?.slug ?? "", slug: s2.slug, name: s2.name }, 0) }}
-                            className="group/s flex cursor-pointer items-center gap-1.5 mb-2.5"
+                          <Link
+                            href={`/marketplace/category/${s2.slug}`}
+                            onClick={navigateAway}
+                            className="block text-[12px] font-extrabold uppercase tracking-wider text-[#111827] hover:text-[#FF6B00] transition-colors mb-2.5"
                           >
-                            <span className="text-[12px] font-extrabold uppercase tracking-wider text-[#111827] group-hover/s:text-[#FF6B00] transition-colors">
-                              {s2.name}
-                            </span>
-                            <ChevronRight className="h-3.5 w-3.5 text-slate-300 transition-transform group-hover/s:translate-x-0.5 group-hover/s:text-[#FF6B00]" />
-                          </div>
-                          <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
-                            {(s2.items || []).map((it) => (
+                            {s2.name}
+                          </Link>
+                          <div className="space-y-1.5">
+                            {(s2.items || []).slice(0, 8).map((it) => (
                               <Link
                                 key={it.slug}
-                                href={`/marketplace/category/${it.slug}`}
+                                href={`/marketplace/category/${deptNode?.slug ?? ""}/${s2.slug}#leaf-${it.slug}`}
                                 onClick={navigateAway}
-                                className="block text-[13px] text-slate-600 hover:text-[#FF6B00] leading-snug transition-colors"
+                                className="block text-[13px] text-slate-600 hover:text-[#FF6B00] leading-snug transition-colors truncate"
                               >
                                 {it.name}
                               </Link>
                             ))}
+                            {(s2.items?.length || 0) > 8 && (
+                              <Link
+                                href={`/marketplace/category/${s2.slug}`}
+                                onClick={navigateAway}
+                                className="block text-[12px] font-semibold text-[#FF6B00] hover:underline pt-0.5"
+                              >
+                                +{(s2.items?.length || 0) - 8} more
+                              </Link>
+                            )}
                             {(s2.items?.length || 0) === 0 && (
                               <p className="text-[11px] text-slate-400 italic">Coming soon</p>
                             )}
@@ -447,7 +350,6 @@ export function MarketplaceMegaMenu({
                         </div>
                       ))}
                     </div>
-                    )}
 
                     {/* Promo image row */}
                     <div className="mt-6 grid grid-cols-2 lg:grid-cols-3 gap-3">

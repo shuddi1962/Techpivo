@@ -4,7 +4,7 @@ import { notFound } from "next/navigation"
 import type { MarketDepartment } from "@/lib/marketplace-categories"
 import { fetchMarketplaceTree } from "@/lib/marketplace-category-db"
 import { deptBannerOf, linkOf } from "@/lib/marketplace-banners"
-import { fetchCategoryWindow, fetchMarketBanners, fetchMarketMerch } from "@/lib/marketplace-products"
+import { fetchStoreProducts, fetchMarketBanners, fetchMarketMerch } from "@/lib/marketplace-products"
 import { ProductListing } from "@/components/marketplace/product-listing"
 import { StorePageShell } from "@/components/marketplace/store-shell"
 
@@ -67,14 +67,15 @@ export default async function MarketplaceCategoryCatchAllPage({ params }: { para
   const found = resolveCategoryByPath(params.slug, departments)
   if (!found) notFound()
 
-  const scope =
+  const slugs =
     found.kind === "dept"
-      ? { categorySlug: found.dept.slug }
+      ? [found.dept.slug, ...found.dept.subs.map((s) => s.slug)]
       : found.kind === "sub"
-        ? { subcategorySlug: found.sub.slug }
-        : { leafSlug: found.leaf.slug }
+        ? [found.sub.slug]
+        : []
+  const leafSlugs = found.kind === "leaf" ? [found.leaf.slug] : undefined
   const [products, banners, merchState] = await Promise.all([
-    fetchCategoryWindow({ ...scope, limit: 150 }),
+    fetchStoreProducts({ slugs, leafSlugs, limit: 150 }),
     fetchMarketBanners(),
     fetchMarketMerch(),
   ])

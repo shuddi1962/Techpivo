@@ -1,6 +1,5 @@
 import type { Metadata } from "next"
-import { fetchMixedWindow, fetchMarketBanners, fetchMarketMerch } from "@/lib/marketplace-products"
-import { fetchMarketplaceTree } from "@/lib/marketplace-category-db"
+import { fetchStoreProducts, fetchMarketBanners, fetchMarketMerch } from "@/lib/marketplace-products"
 import { pageBannerOf } from "@/lib/marketplace-banners"
 import { ProductListing } from "@/components/marketplace/product-listing"
 import { StorePageShell, CollectionHero } from "@/components/marketplace/store-shell"
@@ -13,14 +12,11 @@ export const metadata: Metadata = {
 }
 
 export default async function MarketplaceShopPage() {
-  // Balanced feed: a slice from EVERY department, re-dealt every 10 minutes —
-  // the shop page never collapses into a single category's items.
-  const [tree, banners, merchState] = await Promise.all([
-    fetchMarketplaceTree(),
+  const [products, banners, merchState] = await Promise.all([
+    fetchStoreProducts({ limit: 150 }),
     fetchMarketBanners(),
     fetchMarketMerch(),
   ])
-  const products = await fetchMixedWindow(tree.map((d) => d.slug), 12)
   return (
     <StorePageShell trail={[{ label: "Shop" }]}>
       <CollectionHero

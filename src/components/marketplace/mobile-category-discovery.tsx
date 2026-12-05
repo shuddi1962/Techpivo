@@ -54,6 +54,7 @@ export function MobileCategoryDiscovery({
       <div className="flex min-h-[420px]">
         {/* Left rail - departments (Featured + every department) */}
         <div className="w-[112px] shrink-0 border-r border-[#E2E8F0] bg-[#F8FAFC] overflow-y-auto max-h-[520px]">
+
           {MARKET_DEPARTMENTS.map((d) => (
             <button
               key={d.slug}

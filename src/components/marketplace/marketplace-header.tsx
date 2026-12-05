@@ -413,7 +413,7 @@ const [showBackToTop, setShowBackToTop] = useState(false)
                   <ChevronDown className="h-3.5 w-3.5 text-white" />
                 </button>
                 {currencyOpen && (
-                  <div role="listbox" className="absolute right-0 top-full mt-2 z-[70] w-56 rounded-xl border border-[#E2E8F0] bg-white py-2 shadow-2xl">
+                  <div role="listbox" className="fixed top-[44px] left-0 z-[9999] w-48 rounded-xl border border-[#E2E8F0] bg-white py-2 shadow-2xl">
                     {MARKET_CURRENCIES.map((code) => (
                       <button
                         key={code}
@@ -593,7 +593,7 @@ const [showBackToTop, setShowBackToTop] = useState(false)
 
           {/* Top-level navigation links — Home, Shop, Deals, etc. */}
           {/* Scrollable on tablet so links never overlap or clip at md widths */}
-          <div className="min-w-0 md:overflow-x-auto no-scrollbar">
+          <div className="min-w-0 md:overflow-x-auto">
             {NAV.filter((item) => item.label !== "Christmas Specials").map((item, i) => (
               <Link
                 key={item.label}

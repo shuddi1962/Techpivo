@@ -623,14 +623,11 @@ export function MarketplaceHome() {
     p.category.toLowerCase().includes(q) ||
     (descById.get(p.id) || "").includes(q)
   const deptOf = useMemo(() => {
-    // STRICT: a product belongs to a department only via its own stored
-    // category_slug (the DB guarantees category_slug = parent of its
-    // subcategory). A product can never show under a department that is not
-    // its own.
     const m = new Map<string, string>()
     dbProducts.forEach((d) => {
-      if (!d.category_slug) return
-      const dept = departments.find((dep) => dep.slug === d.category_slug)
+      const slug = d.category_slug || d.subcategory_slug
+      if (!slug) return
+      const dept = departments.find((dep) => dep.slug === slug || (dep.subs || []).some((s) => s.slug === slug))
       if (dept) m.set(d.id, dept.slug)
     })
     return m
@@ -1103,7 +1100,7 @@ export function MarketplaceHome() {
                 <button
                   key={b.id}
                   onClick={() => setTab(b.id)}
-                  className={`text-xs font-semibold px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap shrink-0 ${tab === b.id ? "text-white bg-[#DC2626]" : "text-slate-500 hover:text-[#0F172A]"}`}
+                  className={`text-xs font-semibold px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap shrink-0 ${tab === b.id ? "text-white bg-[#DC2626]" : "text-slate-500 hover:text-[#0F172H200]"}`}
                 >
                   {b.label}
                 </button>
@@ -1136,12 +1133,9 @@ export function MarketplaceHome() {
               ))}
             </div>
           ) : shown.length > 0 ? (
-            /* Mobile: touch-slide rail (snap). Desktop: grid. */
-            <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 pt-1 no-scrollbar sm:grid sm:grid-cols-3 sm:overflow-visible lg:grid-cols-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 pt-1">
               {shown.map((p) => (
-                <div key={p.id} className="w-[46%] shrink-0 snap-start sm:w-auto">
-                  <ProductCard {...cardProps(p)} />
-                </div>
+                <ProductCard key={p.id} {...cardProps(p)} />
               ))}
             </div>
           ) : liveProducts.length === 0 ? (
@@ -1388,7 +1382,7 @@ export function MarketplaceHome() {
         </section>
         ) : (
         <section
-          className="rounded-2xl overflow-hidden p-6 md:p-8 text-white relative"
+          className="rounded-2xl overflow-hidden p-6 md:p-8 text-[#0F172A] relative"
           style={{ background: "linear-gradient(120deg, #F59E0B 0%, #F97316 55%, #EF4444 100%)" }}
         >
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
