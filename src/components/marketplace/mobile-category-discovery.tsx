@@ -22,7 +22,7 @@ export function MobileCategoryDiscovery({
   className,
   covers,
 }: { className?: string } & MobileCategoryDiscoveryProps) {
-  const [active, setActive] = useState<string>("__featured__")
+  const [active, setActive] = useState<string>(MARKET_DEPARTMENTS[0]?.slug || "")
 
   const deptTiles = useMemo(
     () =>
@@ -46,26 +46,14 @@ export function MobileCategoryDiscovery({
     }))
   }, [activeDept, covers])
 
-  const tiles = activeDept ? subTiles : deptTiles
-  const heading = activeDept ? activeDept.name : "Shop by category"
+  const tiles = subTiles.length > 0 ? subTiles : deptTiles
+  const heading = activeDept ? `All ${activeDept.name} categories` : "Shop by category"
 
   return (
     <section className={cn("bg-white mb-4 overflow-hidden", className)}>
       <div className="flex min-h-[420px]">
         {/* Left rail - departments (Featured + every department) */}
         <div className="w-[112px] shrink-0 border-r border-[#E2E8F0] bg-[#F8FAFC] overflow-y-auto max-h-[520px]">
-          <button
-            type="button"
-            onClick={() => setActive("__featured__")}
-            className={cn(
-              "w-full px-3 py-3 text-left text-[12px] leading-tight transition-colors border-l-[3px]",
-              active === "__featured__"
-                ? "border-l-[#FF6B00] bg-white font-bold text-[#0F172A]"
-                : "border-l-transparent font-medium text-slate-600"
-            )}
-          >
-            Featured
-          </button>
           {MARKET_DEPARTMENTS.map((d) => (
             <button
               key={d.slug}

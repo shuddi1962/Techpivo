@@ -96,22 +96,29 @@ function CollectionTile({ item, mobile }: { item: CollectionItem; mobile?: boole
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   // Never crash on a missing images array (old/foreign CollectionItems).
   const images = (Array.isArray(item.images) ? item.images : []).filter(Boolean)
+  const subs = Array.isArray(item.subs) ? item.subs : []
   const cover = item.image || images[0] || ""
 
-  // Auto-rotate through the department's product photos every 4 seconds.
+  // Auto-rotate through the department's product photos (and its
+  // subcategory names) every 4 seconds. No dot indicators — the tile
+  // simply keeps re-dealing its own content.
   useEffect(() => {
-    if (images.length <= 1) return
+    if (images.length <= 1 && subs.length <= 3) return
     timerRef.current = setInterval(() => {
-      setIdx((i) => (i + 1) % images.length)
+      setIdx((i) => i + 1)
     }, 4000)
     return () => {
       if (timerRef.current) clearInterval(timerRef.current)
     }
-  }, [images])
+  }, [images, subs.length])
 
   const cls = mobile ? "shrink-0 w-48 group flex flex-col items-center gap-2" : "min-w-0 group flex flex-col items-start gap-3"
-  const imgCls = "h-full w-full object-contain transition-transform duration-500 group-hover:scale-105"
+  const imgCls = "h-full w-full object-contain transition-transform duration-500 group-hover:scale-110"
   const tileAspect = mobile ? "aspect-square w-full p-3" : "aspect-[1/1] w-full p-4"
+
+  // Rotating subcategory chips (3 at a time) so the tile always shows a
+  // different slice of the department's subcategories.
+  const subWindow = subs.length > 0 ? Array.from({ length: Math.min(3, subs.length) }, (_, i) => subs[(idx + i) % subs.length]) : []
 
   return (
     <div className={cls}>
@@ -125,23 +132,11 @@ function CollectionTile({ item, mobile }: { item: CollectionItem; mobile?: boole
             {images.length > 0 ? (
               <span className="relative block h-full w-full">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={marketImage(images[idx])} alt="" loading="lazy" decoding="async" className={imgCls} />
+                <img src={marketImage(images[idx % images.length])} alt="" loading="lazy" decoding="async" className={imgCls} />
               </span>
             ) : (
               <div className="h-full w-full flex items-center justify-center rounded-xl" style={{ background: "linear-gradient(135deg,#0F172A,#334155)" }}>
                 <span className="text-2xl font-extrabold text-white/90">{(item.name || "?").charAt(0)}</span>
-              </div>
-            )}
-            {images.length > 1 && (
-              <div className="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 flex gap-1">
-                {images.map((_, i) => (
-                  <button
-                    key={i}
-                    onClick={() => setIdx(i)}
-                    aria-label={`Image ${i + 1}`}
-                    className={`h-1.5 w-1.5 rounded-full transition-colors ${i === idx ? "bg-[#0F172A]" : "bg-white/60"}`}
-                  />
-                ))}
               </div>
             )}
             <span className="absolute bottom-3 right-3 z-20 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-[#0F172A] shadow-md opacity-0 group-hover:opacity-100 transition-opacity duration-300">
@@ -158,6 +153,21 @@ function CollectionTile({ item, mobile }: { item: CollectionItem; mobile?: boole
             {item.name}
           </Link>
         </div>
+        {subWindow.length > 0 && (
+          <div className="mt-1 flex flex-wrap items-center justify-center gap-1">
+            {subWindow.map((s, i) => (
+              <Link
+                key={`${s.slug}-${i}`}
+                href={`/marketplace/category/${item.slug}/${s.slug}`}
+                onClick={(e) => e.stopPropagation()}
+                className="max-w-full truncate rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 text-[10px] font-medium text-slate-500 transition-colors hover:border-[#F59E0B] hover:text-[#B45309]"
+                title={s.name}
+              >
+                {s.name}
+              </Link>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   )

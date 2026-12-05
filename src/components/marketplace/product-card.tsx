@@ -141,6 +141,7 @@ export function ProductCard({
       {/* stretched link — the whole card (image + name + price) opens the product page */}
       <Link
         href={href}
+        prefetch
         aria-label={p.product_name}
         className="absolute inset-0 z-0 rounded-2xl focus:outline-none"
       />

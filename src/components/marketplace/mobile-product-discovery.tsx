@@ -66,7 +66,11 @@ export function MobileProductDiscovery({
     const load = async () => {
       setLoading(true)
       try {
-        const data = await fetchStoreProducts({ slugs, limit: 60 })
+        const data = await fetchStoreProducts(
+          subSlug
+            ? { subcategorySlug: subSlug, limit: 60 }
+            : { categorySlug: deptSlug ?? undefined, limit: 60 }
+        )
         if (!cancelled) setProducts(data)
       } catch {
         // keep empty

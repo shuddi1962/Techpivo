@@ -4,7 +4,7 @@ import { notFound } from "next/navigation"
 import type { MarketDepartment } from "@/lib/marketplace-categories"
 import { fetchMarketplaceTree } from "@/lib/marketplace-category-db"
 import { deptBannerOf, linkOf } from "@/lib/marketplace-banners"
-import { fetchStoreProducts, fetchMarketBanners, fetchMarketMerch } from "@/lib/marketplace-products"
+import { fetchCategoryWindow, fetchMarketBanners, fetchMarketMerch } from "@/lib/marketplace-products"
 import { ProductListing } from "@/components/marketplace/product-listing"
 import { RotatingHeroShots } from "@/components/marketplace/rotating-hero-shots"
 import { StorePageShell } from "@/components/marketplace/store-shell"
@@ -62,16 +62,17 @@ export default async function MarketplaceCategoryPage({ params }: { params: { sl
   if (!found) notFound()
 
   // A leaf page shows exactly that leaf; a subcategory page shows the whole
-  // subcategory; a department page shows everything inside it.
-  const slugs =
+  // subcategory; a department page shows everything inside it. STRICT
+  // scoping — a product can never appear under a category that is not its
+  // own. The window rotates every 10 minutes (see fetchCategoryWindow).
+  const scope =
     found.kind === "dept"
-      ? [found.dept.slug, ...found.dept.subs.map((s) => s.slug)]
+      ? { categorySlug: found.dept.slug }
       : found.kind === "sub"
-        ? [found.sub.slug]
-        : []
-  const leafSlugs = found.kind === "leaf" ? [found.leaf.slug] : undefined
+        ? { subcategorySlug: found.sub.slug }
+        : { leafSlug: found.leaf.slug }
   const [products, banners, merchState] = await Promise.all([
-    fetchStoreProducts({ slugs, leafSlugs, limit: 150 }),
+    fetchCategoryWindow({ ...scope, limit: 150 }),
     fetchMarketBanners(),
     fetchMarketMerch(),
   ])
