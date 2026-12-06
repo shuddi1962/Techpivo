@@ -92,8 +92,8 @@ export function MarketplaceProfitTab() {
     setNotice("")
     try {
       const [catsRes, prodsRes] = await Promise.all([
-        fetch("/admin/marketplace/api?section=profit-categories").then((r) => r.json()),
-        fetch("/admin/marketplace/api?section=profit-products").then((r) => r.json()),
+        fetch("/admin/marketplace/api?section=profit-categories", { cache: "no-store" }).then((r) => r.json()),
+        fetch("/admin/marketplace/api?section=profit-products", { cache: "no-store" }).then((r) => r.json()),
       ])
       if (catsRes?.error) throw new Error(catsRes.error)
       if (prodsRes?.error) throw new Error(prodsRes.error)
