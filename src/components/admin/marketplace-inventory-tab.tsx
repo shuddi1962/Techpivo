@@ -143,7 +143,18 @@ export function MarketplaceInventoryTab() {
   }
 
   const startAdd = () => {
-    setEditing(null)
+    const empty: InventoryProduct = {
+      id: "", name: "", sku: "", category_slug: "", subcategory_slug: "",
+      description: null, short_description: null,
+      fulilment_type: "", seller_id: "", cost_usd: null, shipping_cost_usd: 0,
+      sale_price_usd: null, compare_at_price_usd: null, stock_quantity: 0,
+      low_stock_threshold: 5, weight_grams: null, length_cm: null,
+      width_cm: null, height_cm: null, main_image_url: null,
+      gallery_images: [] as string[], video_url: null, is_active: true,
+      is_featured: false, is_digital: false, shipping_restrictions: null,
+      cj_pid: null, cj_vid: null, created_at: "", updated_at: "",
+    }
+    setEditing(empty)
     setForm({
       name: "", sku: "", category_slug: "", subcategory_slug: "",
       cost_usd: "", shipping_cost_usd: "", sale_price_usd: "", compare_at_price_usd: "",

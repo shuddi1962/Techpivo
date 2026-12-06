@@ -72,8 +72,8 @@ export function MarketplaceCurrencyTab() {
     setNotice("")
     try {
       const [rRes, sRes] = await Promise.all([
-        fetch("/admin/marketplace/api?section=exchange-rates").then((r) => r.json()),
-        fetch("/admin/marketplace/api?section=market-settings").then((r) => r.json()),
+        fetch("/admin/marketplace/api?section=exchange-rates", { cache: "no-store" }).then((r) => r.json()),
+        fetch("/admin/marketplace/api?section=market-settings", { cache: "no-store" }).then((r) => r.json()),
       ])
       if (rRes?.error) throw new Error(rRes.error)
       setRates(Array.isArray(rRes?.rates) ? rRes.rates : [])
