@@ -146,7 +146,7 @@ export function MarketplaceShippingTab() {
 
   // ---------- zone actions ----------
   const startAddZone = () => {
-    setEditingZone(null)
+    setEditingZone({ id: "", name: "", countries: [], is_active: true, created_at: "" })
     setZoneForm({ name: "", countries: [], is_active: true })
   }
 
@@ -217,7 +217,7 @@ export function MarketplaceShippingTab() {
 
   // ---------- rate actions ----------
   const startAddRate = (zoneId: string) => {
-    setEditingRate(null)
+    setEditingRate({ id: "", zone_id: zoneId, method_name: "", method_type: "standard", fee_usd: 0, min_order_usd: 0, eta: "", is_active: true, sort_order: 0, created_at: "" })
     setRateForm({ zone_id: zoneId, method_name: "", method_type: "standard", fee_usd: "", min_order_usd: "0", eta: "", is_active: true, sort_order: "0" })
   }
 

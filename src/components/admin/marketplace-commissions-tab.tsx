@@ -98,7 +98,7 @@ export function MarketplaceCommissionsTab() {
 
   // ---------- commission actions ----------
   const startAdd = () => {
-    setEditing(null)
+    setEditing({ id: "", seller_id: "", category_slug: "", subcategory_slug: "", commission_percent: 0, min_commission_usd: 0, created_at: "", updated_at: "" })
     setForm({ seller_id: "", category_slug: "", subcategory_slug: "", commission_percent: "", min_commission_usd: "0" })
   }
 

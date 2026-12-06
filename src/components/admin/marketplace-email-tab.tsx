@@ -111,7 +111,7 @@ export function MarketplaceEmailTab() {
 
   // ---------- template actions ----------
   const startAddTemplate = () => {
-    setEditingTemplate(null)
+    setEditingTemplate({ id: "", name: "", event_type: "", subject: "", html_content: "", is_active: true, created_at: "", updated_at: "" })
     setTemplateForm({ name: "", event_type: "", subject: "", html_content: "", is_active: true })
   }
 

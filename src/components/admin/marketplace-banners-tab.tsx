@@ -2281,31 +2281,16 @@ export function MarketplaceBannersTab() {
                     No mobile banners yet. Add one below — it appears on the mobile homepage carousel.
                   </p>
                 )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    pickUpload("mobile-banner:new")
-                    const id = nextBannerId()
-                    setMobileSettings((s) => ({
-                      ...s,
-                      banners: [
-                        ...s.banners,
-                        {
-                          id,
-                          name: `Mobile banner ${s.banners.length + 1}`,
-                          image: "",
-                          link: "",
-                          enabled: true,
-                          order: s.banners.length,
-                        },
-                      ],
-                    }))
-                    flash("New banner added — upload an image, set its link, then Save mobile banners")
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 hover:border-[#F59E0B] hover:text-[#0F172A]"
-                >
-                  <Plus className="h-3 w-3" /> Add mobile banner
-                </button>
+    <button
+      type="button"
+      onClick={() => {
+        pickUpload("mobile-banner:new")
+        flash("Select an image file to add a new mobile banner — it will be added once you pick it.")
+      }}
+      className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 hover:border-[#F59E0B] hover:text-[#0F172A]"
+    >
+      <Plus className="h-3 w-3" /> Add mobile banner
+    </button>
               </div>
               <div className="space-y-2">
                 {mobileSettings.banners.map((b) => (
