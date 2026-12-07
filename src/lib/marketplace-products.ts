@@ -52,6 +52,10 @@ function sanitize(p: RawProduct, rating: number, reviews: number): StoreProduct 
 
 export async function fetchStoreProducts(opts?: {
   slugs?: string[]
+  /** Exact department slug — matches category_slug only (prevents leaks). */
+  categorySlug?: string
+  /** Exact subcategory slug — matches subcategory_slug only. */
+  subcategorySlug?: string
   /** CJ leaf categories (third level) — the finest grain in the store. */
   leafSlugs?: string[]
   order?: "newest" | "popular"
@@ -62,16 +66,28 @@ export async function fetchStoreProducts(opts?: {
   try {
     const supabase = createPublicClient()
     let q = supabase.from("affiliate_products").select(COLS).eq("is_active", true)
-  if (opts?.slugs && opts.slugs.length > 0) {
-    const list = opts.slugs.join(",")
-    q = q.or(`category_slug.in.(${list}),subcategory_slug.in.(${list})`)
-  }
-  if (opts?.leafSlugs && opts.leafSlugs.length > 0) {
-    q = q.in("leaf_slug", opts.leafSlugs.slice(0, 100))
-  }
-  if (opts?.order === "popular") q = q.order("clicks", { ascending: false, nullsFirst: false })
-  else q = q.order("created_at", { ascending: false })
-  q = q.limit(Math.min(opts?.limit ?? 100, 200))
+
+    // Department-level: match category_slug exactly to the dept slug.
+    if (opts?.categorySlug) {
+      q = q.eq("category_slug", opts.categorySlug)
+    }
+    // Subcategory-level: match subcategory_slug exactly.
+    if (opts?.subcategorySlug) {
+      q = q.eq("subcategory_slug", opts.subcategorySlug)
+    }
+    // Legacy slugs array (backward compat): match either field but only
+    // against explicitly passed slugs — callers must ensure slugs belong
+    // to the same department subtree to avoid cross-department leaks.
+    if (opts?.slugs && opts.slugs.length > 0) {
+      const list = opts.slugs.join(",")
+      q = q.or(`category_slug.in.(${list}),subcategory_slug.in.(${list})`)
+    }
+    if (opts?.leafSlugs && opts.leafSlugs.length > 0) {
+      q = q.in("leaf_slug", opts.leafSlugs.slice(0, 100))
+    }
+    if (opts?.order === "popular") q = q.order("clicks", { ascending: false, nullsFirst: false })
+    else q = q.order("created_at", { ascending: false })
+    q = q.limit(Math.min(opts?.limit ?? 100, 200))
 
   const [prodRes, revRes] = await Promise.all([
     fetchWithTimeout(Promise.resolve(q), timeout) as Promise<{ data: RawProduct[] | null; error: { message: string } | null } | null>,

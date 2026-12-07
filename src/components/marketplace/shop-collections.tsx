@@ -121,22 +121,18 @@ function CollectionTile({ item, mobile }: { item: CollectionItem; mobile?: boole
           aria-label={`View ${item.name} collection`}
           className="block min-w-0"
         >
-          <span className={`block relative ${tileAspect} overflow-hidden rounded-xl bg-[#F1F5F9] p-4 transition-all duration-300 group-hover:bg-[#E8EEF4] group-hover:-translate-y-1 group-hover:shadow-md`}>
-            {images.length > 0 ? (
-              <span className="relative block h-full w-full">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={marketImage(images[idx])} alt="" loading="lazy" decoding="async" className={imgCls} />
-              </span>
-            ) : (
-              <div className="h-full w-full flex items-center justify-center rounded-xl" style={{ background: "linear-gradient(135deg,#0F172A,#334155)" }}>
-                <span className="text-2xl font-extrabold text-white/90">{(item.name || "?").charAt(0)}</span>
-              </div>
-            )}
-
-            <span className="absolute bottom-3 right-3 z-20 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-[#0F172A] shadow-md opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-              <ShoppingBag className="h-4 w-4" />
+            <span className={`block relative ${tileAspect} overflow-hidden rounded-xl bg-[#F1F5F9] p-4 transition-all duration-300 group-hover:bg-[#E8EEF4] group-hover:-translate-y-1 group-hover:shadow-md`}>
+              {images.length > 0 ? (
+                <span className="relative block h-full w-full">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={marketImage(images[idx])} alt="" loading="lazy" decoding="async" className={imgCls} />
+                </span>
+              ) : (
+                <div className="h-full w-full flex items-center justify-center rounded-xl" style={{ background: "linear-gradient(135deg,#0F172A,#334155)" }}>
+                  <span className="text-2xl font-extrabold text-white/90">{(item.name || "?").charAt(0)}</span>
+                </div>
+              )}
             </span>
-          </span>
         </Link>
         <div className="mt-2 flex justify-center">
           <Link

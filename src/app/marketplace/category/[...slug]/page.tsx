@@ -75,7 +75,13 @@ export default async function MarketplaceCategoryCatchAllPage({ params }: { para
         : []
   const leafSlugs = found.kind === "leaf" ? [found.leaf.slug] : undefined
   const [products, banners, merchState] = await Promise.all([
-    fetchStoreProducts({ slugs, leafSlugs, limit: 150 }),
+    fetchStoreProducts({
+      categorySlug: found.kind === "dept" ? found.dept.slug : undefined,
+      subcategorySlug: found.kind === "sub" ? found.sub.slug : undefined,
+      slugs,
+      leafSlugs,
+      limit: 150,
+    }),
     fetchMarketBanners(),
     fetchMarketMerch(),
   ])

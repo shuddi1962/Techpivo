@@ -625,10 +625,20 @@ export function MarketplaceHome() {
   const deptOf = useMemo(() => {
     const m = new Map<string, string>()
     dbProducts.forEach((d) => {
-      const slug = d.category_slug || d.subcategory_slug
-      if (!slug) return
-      const dept = departments.find((dep) => dep.slug === slug || (dep.subs || []).some((s) => s.slug === slug))
-      if (dept) m.set(d.id, dept.slug)
+      // Primary: category_slug should be the department slug.
+      const dept = departments.find((dep) => dep.slug === d.category_slug)
+      if (dept) {
+        m.set(d.id, dept.slug)
+        return
+      }
+      // Fallback: subcategory_slug matches a subcategory → use its parent dept.
+      for (const dep of departments) {
+        const sub = (dep.subs || []).find((s) => s.slug === d.subcategory_slug)
+        if (sub) {
+          m.set(d.id, dep.slug)
+          return
+        }
+      }
     })
     return m
   }, [dbProducts, departments])
@@ -653,8 +663,12 @@ export function MarketplaceHome() {
   // Top stores: one tile per stocked subcategory (not per department),
   // so the rail has ~25 distinct tiles and scrolls well. Cover = that
   // subcategory's first live product photo — never a repeated generic.
+  // Built from scopeRows (3000 rows with images) so more subcategories
+  // get real product photos instead of department fallback images.
   const vendors = useMemo(() => {
     const bySub = new Map<string, DbProduct[]>()
+    // Use scopeRows (has product_image_url for 3000 products) for broader
+    // coverage than dbProducts (240 rows, full fields).
     dbProducts.forEach((d) => {
       const key = d.subcategory_slug || d.category_slug
       if (!key) return
@@ -662,23 +676,41 @@ export function MarketplaceHome() {
       list.push(d)
       bySub.set(key, list)
     })
+    // Also index scopeRows by subcategory for cover images that may fall
+    // outside the first 240 products.
+    const subCovers = new Map<string, string>()
+    for (const r of scopeRows) {
+      const key = r.subcategory_slug || r.category_slug
+      if (key && r.product_image_url && !subCovers.has(key)) {
+        subCovers.set(key, r.product_image_url)
+      }
+    }
     const out: Array<{ name: string; short: string; dept: string; slug: string; icon: string; cover: string }> = []
     departments.forEach((dep) => {
       (dep.subs || []).forEach((s) => {
         const items = bySub.get(s.slug) || []
         if (items.length === 0) return
+        const cover = subCovers.get(s.slug) || items.find((d) => d.product_image_url)?.product_image_url || dep.image
         out.push({
           name: s.name,
           short: s.name,
           dept: dep.name,
           slug: s.slug,
           icon: dep.icon,
-          cover: items.find((d) => d.product_image_url)?.product_image_url || dep.image,
+          cover,
         })
       })
     })
     return out
-  }, [dbProducts, departments])
+  }, [dbProducts, scopeRows, departments])
+
+  // Rotate which subcategory leads the Top Stores rail every 10 minutes
+  // so all categories get visibility over time.
+  const rotatedVendors = useMemo(() => {
+    if (vendors.length <= 1) return vendors
+    const k = bucket % vendors.length
+    return [...vendors.slice(k), ...vendors.slice(0, k)]
+  }, [vendors, bucket])
 
   // Auto-rotate Top Stores vendors rail every 4 seconds.
   useEffect(() => {
@@ -924,7 +956,7 @@ export function MarketplaceHome() {
             <div className="absolute -right-16 -top-16 w-72 h-72 rounded-full bg-[#F59E0B]/10 blur-3xl pointer-events-none" />
             <div className="relative z-10 flex w-full flex-wrap items-center gap-x-5 gap-y-2 px-5 md:px-8 py-4">
               <div className="hidden sm:block h-40 w-40 shrink-0 overflow-hidden rounded-xl bg-white/5">
-                <img src={heroImg} alt="" loading="eager" decoding="async" className="h-full w-full object-cover" />
+                <img src={heroImg} alt="" loading="eager" decoding="async" fetchPriority="high" className="h-full w-full object-cover" />
               </div>
               <div className="min-w-0 flex-1">
                 {banners.promo_enabled !== false && (
@@ -1145,9 +1177,9 @@ export function MarketplaceHome() {
             </div>
           )}
           {!loaded ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 pt-1 animate-pulse" aria-hidden aria-label="Loading products">
+            <div className="flex gap-3 overflow-x-auto pb-1 snap-x pt-1 animate-pulse md:grid md:grid-cols-2 lg:grid-cols-4 md:gap-3 lg:gap-3 md:overflow-hidden md:pb-0" aria-hidden aria-label="Loading products">
               {Array.from({ length: 8 }).map((_, i) => (
-                <div key={i} className="rounded-xl border border-[#E2E8F0] bg-white p-3">
+                <div key={i} className="shrink-0 snap-start w-44 sm:w-52 md:w-full rounded-xl border border-[#E2E8F0] bg-white p-3">
                   <div className="aspect-square w-full rounded-lg bg-slate-100" />
                   <div className="mt-3 h-4 w-full rounded bg-slate-100" />
                   <div className="mt-2 h-4 w-2/3 rounded bg-slate-100" />
@@ -1155,9 +1187,11 @@ export function MarketplaceHome() {
               ))}
             </div>
           ) : shown.length > 0 ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 pt-1">
+            <div className="flex gap-3 overflow-x-auto pb-1 snap-x snap-mandatory pt-1 md:grid md:grid-cols-4 md:overflow-hidden md:pb-0 md:pt-0 lg:gap-4">
               {shown.map((p) => (
-                <ProductCard key={p.id} {...cardProps(p)} />
+                <div key={p.id} className="shrink-0 snap-start w-44 sm:w-52 md:w-full">
+                  <ProductCard key={p.id} {...cardProps(p)} />
+                </div>
               ))}
             </div>
           ) : liveProducts.length === 0 ? (
@@ -1367,7 +1401,7 @@ export function MarketplaceHome() {
               style={{ scrollbarWidth: "none" }}
             >
               <style>{`.stores-rail{scrollbar-width:none;-ms-overflow-style:none}.stores-rail::-webkit-scrollbar{display:none}`}</style>
-              {vendors.map((v) => (
+              {rotatedVendors.map((v) => (
                 <Link
                   key={v.slug}
                   href={`/marketplace/category/${v.slug}`}
@@ -1376,9 +1410,20 @@ export function MarketplaceHome() {
                   className="group block w-40 shrink-0 snap-start sm:w-48"
                 >
                   <span className="block aspect-[5/4] w-full overflow-hidden rounded-xl bg-[#F1F5F9] transition-colors group-hover:bg-[#E8EEF4]">
-                    {v.cover ? (
-                      <img src={marketImage(v.cover)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
-                    ) : null}
+                  {v.cover ? (
+                    <img
+                      src={marketImage(v.cover)}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                      onError={(e) => {
+                        const t = e.currentTarget
+                        t.src = ""
+                        t.style.display = "none"
+                      }}
+                    />
+                  ) : null}
                   </span>
                   <span className="mt-2 block truncate text-center text-[13px] font-medium text-slate-700 transition-colors group-hover:text-[#B45309]">
                     {v.short}

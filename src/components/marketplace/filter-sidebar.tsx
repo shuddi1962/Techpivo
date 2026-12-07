@@ -7,6 +7,8 @@ import { marketImage } from "@/lib/marketplace-images"
 import { priceOf, discountOf, type StoreProduct } from "@/lib/marketplace-catalog"
 import { brandsInCatalog, detectBrand } from "@/lib/marketplace-brands"
 import { MarketPrice } from "./market-price"
+import { useMarketplaceTree } from "@/components/marketplace/market-category-store"
+import type { MarketDepartment } from "@/lib/marketplace-categories"
 
 export interface FilterValue {
   q: string
@@ -19,6 +21,8 @@ export interface FilterValue {
   brands: string[]
   inStock: boolean
   onSale: boolean
+  category: string
+  subcategory: string
 }
 
 export const EMPTY_FILTERS: FilterValue = {
@@ -32,6 +36,8 @@ export const EMPTY_FILTERS: FilterValue = {
   brands: [],
   inStock: false,
   onSale: false,
+  category: "",
+  subcategory: "",
 }
 
 export const COLOR_OPTIONS: Array<{ name: string; hex: string; keys: string[] }> = [
@@ -101,6 +107,9 @@ export function applyFilters(products: StoreProduct[], f: FilterValue): StorePro
     }
     if (f.inStock && !(p.stock == null || Number(p.stock) > 0)) return false
     if (f.onSale && discountOf(p) <= 0) return false
+    // Category / subcategory filter — exact match on stored category slugs.
+    if (f.category && p.category_slug !== f.category) return false
+    if (f.subcategory && p.subcategory_slug !== f.subcategory) return false
     return true
   })
 }
@@ -110,6 +119,8 @@ export function countActiveFilters(f: FilterValue): number {
   if (f.q.trim()) n++
   if (f.minPrice || f.maxPrice) n++
   if (f.minRating > 0) n++
+  if (f.category) n++
+  if (f.subcategory) n++
   n += f.colors.length + f.sizes.length + f.features.length + f.brands.length
   if (f.inStock) n++
   if (f.onSale) n++
@@ -148,6 +159,9 @@ export function FilterSidebar({
     set({ [key]: value[key].includes(item) ? value[key].filter((x) => x !== item) : [...value[key], item] } as Partial<FilterValue>)
   const active = countActiveFilters(value)
   const presetActive = (min: string, max: string) => value.minPrice === min && value.maxPrice === max
+  const departments = useMarketplaceTree()
+  // Build subcategory options for the currently selected department.
+  const deptSubs = departments.find((d) => d.slug === value.category)?.subs || []
   // Live suggestions: matching product names pop up as you type (instant,
   // from the already-loaded list — no extra request). Picking one jumps
   // straight to its product page.
@@ -397,6 +411,56 @@ export function FilterSidebar({
               )
             })}
           </div>
+        </Section>
+        )}
+
+        <Section title="Category">
+          <div className="flex flex-wrap gap-2">
+            {departments.map((d) => {
+              const on = value.category === d.slug
+              return (
+                <button
+                  key={d.slug}
+                  type="button"
+                  title={d.name}
+                  aria-label={`Filter by category ${d.name}`}
+                  aria-pressed={on}
+                  onClick={() => set({ category: on ? "" : d.slug, subcategory: "" })}
+                  className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${on ? "border-[#0F172A] bg-[#0F172A] text-white" : "border-[#E2E8F0] text-slate-600 hover:border-[#0F172A]"}`}
+                >
+                  {d.name}
+                </button>
+              )
+            })}
+          </div>
+          {value.category && (
+            <p className="mt-2 text-xs text-slate-500">{departments.find((d) => d.slug === value.category)?.name}</p>
+          )}
+        </Section>
+
+        {deptSubs.length > 0 && (
+        <Section title="Subcategory">
+          <div className="flex flex-wrap gap-2">
+            {deptSubs.map((s) => {
+              const on = value.subcategory === s.slug
+              return (
+                <button
+                  key={s.slug}
+                  type="button"
+                  title={s.name}
+                  aria-label={`Filter by subcategory ${s.name}`}
+                  aria-pressed={on}
+                  onClick={() => set({ subcategory: on ? "" : s.slug })}
+                  className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${on ? "border-[#F59E0B] bg-[#FFF1F2] text-[#B45309]" : "border-[#E2E8F0] text-slate-600 hover:border-[#F59E0B]"}`}
+                >
+                  {s.name}
+                </button>
+              )
+            })}
+          </div>
+          {value.subcategory && (
+            <p className="mt-2 text-xs text-slate-500">{deptSubs.find((s) => s.slug === value.subcategory)?.name}</p>
+          )}
         </Section>
         )}
 

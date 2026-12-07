@@ -31,7 +31,6 @@ const NAV: Array<{ label: string; href: string; external?: boolean }> = [
   { label: "Home", href: "/marketplace" },
   { label: "Shop", href: "/marketplace/shop" },
   { label: "Deals of the Day", href: "/marketplace/deals" },
-  { label: "Christmas Specials", href: "/marketplace/deals", external: false },
   { label: "Best Sellers", href: "/marketplace/best-sellers" },
   { label: "Top Stores", href: "/marketplace/top-stores" },
   { label: "New Arrivals", href: "/marketplace/new-arrivals" },
@@ -594,7 +593,7 @@ const [showBackToTop, setShowBackToTop] = useState(false)
           {/* Top-level navigation links — Home, Shop, Deals, etc. */}
           {/* Scrollable on tablet so links never overlap or clip at md widths */}
           <div className="min-w-0 md:overflow-x-auto">
-            {NAV.filter((item) => item.label !== "Christmas Specials").map((item, i) => (
+            {NAV.map((item, i) => (
               <Link
                 key={item.label}
                 href={item.href}
