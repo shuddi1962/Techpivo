@@ -264,11 +264,8 @@ export function MarketplaceMegaMenu({
                             <Icon size={13} />
                           </span>
                         )}
-                        <span className={`text-sm truncate leading-none ${active ? "font-semibold" : "font-medium"}`}>
+                        <span className={`text-sm truncate leading-none font-semibold`}>
                           {d.name}
-                        </span>
-                        <span className="ml-auto text-[10px] font-medium" style={{ color: active ? "#FF6B00" : "#94a3b8" }}>
-                          {(d.subs || []).length}
                         </span>
                       </div>
                     )
