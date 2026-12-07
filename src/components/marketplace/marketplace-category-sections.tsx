@@ -316,7 +316,7 @@ export function CategoryShoppingSection({
           <div
             ref={subRailRef}
             className="flex items-center gap-2 overflow-x-auto pb-1 snap-x shrink-0 min-w-0"
-            style={{ scrollbarWidth: "none", "-ms-overflow-style": "none" }}
+            style={{ scrollbarWidth: "none", msOverflowStyle: "none" } as React.CSSProperties}
           >
             <style>{`.sub-rail-${dept.slug}::-webkit-scrollbar{display:none}`}</style>
             <button
@@ -370,19 +370,27 @@ export function CategoryShoppingSection({
       {/* MAIN ROW — promo banner LEFT · product carousel RIGHT */}
       <div className="px-5 py-4 flex flex-col lg:flex-row gap-5 items-stretch">
         {/* Left: category promotional banner (~20-21% width) */}
-        <div className="flex-none lg:w-[21%] relative overflow-hidden rounded-xl bg-[#F1F5F9] min-h-[180px] lg:min-h-[220px]">
+        <div className="flex-none lg:w-[21%] relative overflow-hidden rounded-xl min-h-[180px] lg:min-h-[220px]" style={{ background: "linear-gradient(135deg, #0F172A 0%, #1e293b 100%)" }}>
           <Link
             href={sideLink || `/marketplace/category/${dept.slug}`}
             aria-label={`Shop ${dept.name}`}
             className="block h-full w-full"
           >
-            <img
-              src={marketImage(promoImage)}
-              alt={dept.name}
-              loading="lazy"
-              decoding="async"
-              className="absolute inset-0 h-full w-full object-cover"
-            />
+            {promoImage ? (
+              <img
+                src={marketImage(promoImage)}
+                alt={dept.name}
+                loading="lazy"
+                decoding="async"
+                className="absolute inset-0 h-full w-full object-cover"
+                onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none" }}
+              />
+            ) : null}
+            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+            <div className="absolute bottom-0 left-0 right-0 p-3">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[#FF6B00]">Shop</p>
+              <p className="text-sm font-bold text-white leading-tight">{dept.name}</p>
+            </div>
           </Link>
         </div>
 

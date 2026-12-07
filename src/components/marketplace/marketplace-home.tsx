@@ -1036,6 +1036,49 @@ export function MarketplaceHome() {
           </div>
         </div>
         </section>
+
+        {/* All Your Essentials — promotional banner. On mobile this sits
+            directly after the hero carousel; on desktop after the hero grid. */}
+        {!bannersReady ? (
+        <section aria-hidden className="relative aspect-[16/5] overflow-hidden rounded-2xl bg-white shadow-sm animate-pulse">
+          <div className="h-full w-full bg-slate-100" />
+        </section>
+        ) : banners.promo_enabled !== false && (
+        promoStripSlides.length > 0 ? (
+        <section className="relative aspect-[16/5] overflow-hidden rounded-2xl shadow-sm">
+          <div className="relative block h-full w-full">
+            <BannerSlider slides={promoStripSlides} alt="TechPivo Home Essentials promo" {...promoStripProps} />
+          </div>
+        </section>
+        ) : (
+        <section
+          className="rounded-2xl overflow-hidden p-6 md:p-8 text-[#0F172A] relative"
+          style={{ background: "linear-gradient(120deg, #F59E0B 0%, #F97316 55%, #EF4444 100%)" }}
+        >
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+            <div className="md:col-span-3 flex items-center justify-center">
+              <div className="w-32 h-32 rounded-full border-4 border-white flex flex-col items-center justify-center bg-black/15 text-white">
+                <span className="text-3xl font-extrabold leading-none">50%</span>
+                <span className="text-[11px] font-bold uppercase">OFF PROMO</span>
+              </div>
+            </div>
+            <div className="md:col-span-6 text-center md:text-left space-y-1.5">
+              <span className="bg-[#0F172A] text-white text-[11px] font-bold uppercase px-2 py-0.5 rounded">Major Appliance Drop</span>
+              <h3 className="text-2xl font-bold tracking-tight text-white">TechPivo Home Essentials — Washer & Smart Devices</h3>
+              <p className="text-white/85">Top-brand high-efficiency smart home devices at seasonal prices.</p>
+            </div>
+            <div className="md:col-span-3 flex items-center justify-center md:justify-end">
+              <Link
+                href="/marketplace/category/home-appliances"
+                className="bg-[#0F172A] hover:bg-black text-white text-sm font-bold px-6 py-3 rounded-lg transition-colors shadow-lg"
+              >
+                Shop Appliances
+              </Link>
+            </div>
+          </div>
+          </section>
+        ))}
+
         {/* Mobile category discovery — mobile only. 16 items in a 4-col grid.
             Replaces the desktop Shop by Collection on phones. Category images
             rotate through real products from each department. */}
@@ -1436,45 +1479,6 @@ export function MarketplaceHome() {
             </div>
           </section>
         )}
-        {!bannersReady ? (
-        <section aria-hidden className="relative aspect-[16/5] overflow-hidden rounded-2xl bg-white shadow-sm animate-pulse">
-          <div className="h-full w-full bg-slate-100" />
-        </section>
-        ) : banners.promo_enabled !== false && (
-        promoStripSlides.length > 0 ? (
-        <section className="relative aspect-[16/5] overflow-hidden rounded-2xl shadow-sm">
-          <div className="relative block h-full w-full">
-            <BannerSlider slides={promoStripSlides} alt="TechPivo Home Essentials promo" {...promoStripProps} />
-          </div>
-        </section>
-        ) : (
-        <section
-          className="rounded-2xl overflow-hidden p-6 md:p-8 text-[#0F172A] relative"
-          style={{ background: "linear-gradient(120deg, #F59E0B 0%, #F97316 55%, #EF4444 100%)" }}
-        >
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
-            <div className="md:col-span-3 flex items-center justify-center">
-              <div className="w-32 h-32 rounded-full border-4 border-white flex flex-col items-center justify-center bg-black/15 text-white">
-                <span className="text-3xl font-extrabold leading-none">50%</span>
-                <span className="text-[11px] font-bold uppercase">OFF PROMO</span>
-              </div>
-            </div>
-            <div className="md:col-span-6 text-center md:text-left space-y-1.5">
-              <span className="bg-[#0F172A] text-white text-[11px] font-bold uppercase px-2 py-0.5 rounded">Major Appliance Drop</span>
-              <h3 className="text-2xl font-bold tracking-tight text-white">TechPivo Home Essentials — Washer & Smart Devices</h3>
-              <p className="text-white/85">Top-brand high-efficiency smart home devices at seasonal prices.</p>
-            </div>
-            <div className="md:col-span-3 flex items-center justify-center md:justify-end">
-              <Link
-                href="/marketplace/category/home-appliances"
-                className="bg-[#0F172A] hover:bg-black text-white text-sm font-bold px-6 py-3 rounded-lg transition-colors shadow-lg"
-              >
-                Shop Appliances
-              </Link>
-            </div>
-          </div>
-          </section>
-        ))}
 
         {/* brands — live catalog brands only, with loading skeleton */}
         {!loaded ? (

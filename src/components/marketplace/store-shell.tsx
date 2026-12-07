@@ -80,7 +80,7 @@ export function CollectionHero({
   return (
     <section className="overflow-hidden rounded-2xl p-6 sm:p-8 text-white" style={{ background: bg }}>
       <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#F59E0B]">{kicker}</p>
-      <h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">{title}</h1>
+      <h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl text-white">{title}</h1>
       <p className="mt-1 max-w-2xl text-sm text-white/80">{copy}</p>
     </section>
   )

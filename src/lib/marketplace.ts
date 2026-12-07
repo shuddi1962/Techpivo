@@ -39,6 +39,9 @@ export interface DemoProduct {
   stockLeft?: number
   stockTotal?: number
   shortDescription?: string
+  category_slug?: string | null
+  subcategory_slug?: string | null
+  leaf_slug?: string | null
 }
 
 const px = (id: number, w = 800) =>

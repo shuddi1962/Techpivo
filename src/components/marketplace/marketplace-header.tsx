@@ -394,7 +394,6 @@ const [showBackToTop, setShowBackToTop] = useState(false)
         <div className="mx-auto w-full max-w-[1440px] px-3 sm:px-6 lg:px-10 flex items-center justify-between h-12 text-[11px] sm:text-xs gap-4">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="marketplace-badge-pill shrink-0" style={{ backgroundColor: promoBanners?.promo_badge_bg || "#FF3B30" }}>
-              <span className="mp-dot" aria-hidden="true" />
                 {promoBanners?.promo_badge_text || "Christmas Deal"}
             </span>
             <p className="marketplace-promo-text text-white/95 hidden md:block truncate">{promoBanners?.promo_message || "Christmas Sale! Order by Dec 18 for Christmas delivery - up to 50% off tech"}</p>
