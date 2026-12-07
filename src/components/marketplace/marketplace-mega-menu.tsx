@@ -240,8 +240,8 @@ export function MarketplaceMegaMenu({
               )}
             </div>
 
-            <div className="flex flex-col lg:flex-row gap-0 h-full max-h-[88vh]">
-              <div className="border-r border-[#E2E8F0] bg-white flex flex-col shrink-0 min-w-[240px] max-w-[320px]">
+            <div className="flex flex-col lg:flex-row gap-0 h-full max-h-screen">
+              <div className="border-r border-[#E2E8F0] bg-white flex flex-col shrink-0 min-w-[280px] max-w-[400px]">
                 <div className="px-4 py-2 border-b border-[#E2E8F0]">
                   <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
                     Browse by department

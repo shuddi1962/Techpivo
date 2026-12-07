@@ -126,7 +126,7 @@ export default async function MarketplaceCategoryCatchAllPage({ params }: { para
                 <Link href={dest} aria-label={title} className="block">{img}</Link>
               ) : img
             })()}
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0F172A]/95 via-[#0F172A]/40 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#0F172A]/95 via-[#0F172A]/60 to-[#0F172A]/80" />
             <div className="relative z-20 p-4 sm:p-6">
               <div className="mb-3 flex flex-wrap gap-1">
                 {found.kind === "dept" && (
