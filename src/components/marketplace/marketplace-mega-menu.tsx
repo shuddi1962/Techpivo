@@ -264,7 +264,7 @@ export function MarketplaceMegaMenu({
                             <Icon size={13} />
                           </span>
                         )}
-                        <span className={`text-sm truncate leading-none font-semibold`}>
+                        <span className={`text-sm leading-none font-semibold`}>
                           {d.name}
                         </span>
                       </div>
@@ -326,7 +326,7 @@ export function MarketplaceMegaMenu({
                                 key={it.slug}
                                 href={`/marketplace/category/${deptNode?.slug ?? ""}/${s2.slug}/${it.slug}`}
                                 onClick={navigateAway}
-                                className="block text-[13px] text-slate-600 hover:text-[#FF6B00] leading-snug transition-colors truncate"
+                                className="block text-[13px] text-slate-600 hover:text-[#FF6B00] leading-snug transition-colors"
                               >
                                 {it.name}
                                 <span className="ml-1 text-[10px] text-slate-400">→</span>
