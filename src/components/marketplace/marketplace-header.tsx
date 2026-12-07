@@ -591,7 +591,7 @@ const [showBackToTop, setShowBackToTop] = useState(false)
 
           {/* Top-level navigation links — Home, Shop, Deals, etc. */}
           {/* Scrollable on tablet so links never overlap or clip at md widths */}
-          <div className="min-w-0 md:overflow-x-auto">
+          <div className="min-w-0 md:overflow-x-auto" style={{ scrollbarWidth: "none", msOverflowStyle: "none" } as React.CSSProperties}>
             {NAV.map((item, i) => (
               <Link
                 key={item.label}

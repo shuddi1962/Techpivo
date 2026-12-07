@@ -5,6 +5,7 @@ import { fetchMarketplaceTree } from "@/lib/marketplace-category-db"
 import { fetchStoreProducts, fetchMarketBanners } from "@/lib/marketplace-products"
 import { pageBannerOf } from "@/lib/marketplace-banners"
 import { StorePageShell, CollectionHero } from "@/components/marketplace/store-shell"
+import { createPublicClient } from "@/lib/supabase/server"
 
 export const dynamic = "force-dynamic"
 
@@ -14,9 +15,16 @@ export const metadata: Metadata = {
 }
 
 export default async function MarketplaceTopStoresPage() {
-  const [products, banners] = await Promise.all([
-    fetchStoreProducts({ limit: 150 }),
+  const [products, banners, coverRows] = await Promise.all([
+    fetchStoreProducts({ limit: 200 }),
     fetchMarketBanners(),
+    createPublicClient()
+      .from("affiliate_products")
+      .select("category_slug,subcategory_slug,product_image_url")
+      .eq("is_active", true)
+      .not("product_image_url", "is", null)
+      .limit(3000)
+      .then(({ data }) => (data ?? []) as Array<{ category_slug: string | null; subcategory_slug: string | null; product_image_url: string | null }>),
   ])
 
   // Real product photos per store — never generic stock. A store card
@@ -30,7 +38,11 @@ export default async function MarketplaceTopStoresPage() {
     const hit = products.find((p) =>
       inDept(deptSlug, subSlugs, p.category_slug, p.subcategory_slug) && p.product_image_url
     )
-    return hit?.product_image_url || ""
+    if (hit?.product_image_url) return hit.product_image_url
+    const coverHit = coverRows.find((r) =>
+      inDept(deptSlug, subSlugs, r.category_slug, r.subcategory_slug) && r.product_image_url
+    )
+    return coverHit?.product_image_url || ""
   }
 
   return (

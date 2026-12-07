@@ -349,11 +349,14 @@ body::-webkit-scrollbar,
 @media (min-width: 1024px) {
   .marketplace-mega-dropdown {
     width: min(1120px, 100%) !important;
-    left: 50% !important;
-    transform: translatex(-50%) !important;
+    left: 0 !important;
+    transform: none !important;
     right: auto !important;
   }
 }
+
+/* Hide scrollbar on nav links while keeping scrollability */
+.min-w-0.md\:overflow-x-auto::-webkit-scrollbar { display: none; }
 
 /* Product detail mobile — image buttons never overflow */
 @media (max-width: 767px) {
@@ -2032,6 +2035,18 @@ body::-webkit-scrollbar,
   letter-spacing: -0.02em;
   line-height: 1.25;
   color: #0F172A;
+}
+/* Hero/banner headings on dark backgrounds must stay white — the global
+   heading colour above must never darken text inside dark hero bands. */
+.marketplace-body section[style*="background"] h1,
+.marketplace-body section[style*="background"] h2,
+.marketplace-body section[style*="background"] h3,
+.marketplace-body h1.text-white,
+.marketplace-body h2.text-white,
+.marketplace-body h3.text-white,
+.marketplace-body .text-white h1,
+.marketplace-body .text-white h2 {
+  color: #fff !important;
 }
 .marketplace-body .market-subhead {
   font-weight: 600;
