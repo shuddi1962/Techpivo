@@ -962,11 +962,11 @@ export function MarketplaceHome() {
                 {banners.promo_enabled !== false && (
                   <span className="text-[#EF4444] text-[11px] font-bold tracking-wide uppercase">{MARKETPLACE_HERO.kicker}</span>
                 )}
-                <h1 className="text-xl md:text-2xl font-extrabold tracking-tight leading-tight">
+                <h1 className="text-white text-xl md:text-2xl font-extrabold tracking-tight leading-tight">
                   {MARKETPLACE_HERO.titleA} <span className="text-[#F59E0B]">{MARKETPLACE_HERO.titleB}</span>
                 </h1>
               </div>
-              <span className="text-xl font-extrabold whitespace-nowrap">{MARKETPLACE_HERO.price}</span>
+              <span className="text-white text-xl font-extrabold whitespace-nowrap">{MARKETPLACE_HERO.price}</span>
               <Link href="#trending" className="bg-[#F59E0B] hover:bg-[#D97706] text-[#0F172A] text-[13px] font-bold px-4 py-2.5 rounded-lg transition-colors inline-flex items-center gap-1.5 shrink-0">
                 Shop the Drop <ArrowRight className="h-4 w-4" />
               </Link>

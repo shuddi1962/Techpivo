@@ -219,7 +219,7 @@ export function MarketplaceMegaMenu({
           ref={menuRef}
           onMouseEnter={clearCloseTimer}
           onMouseLeave={scheduleClose}
-          className="marketplace-mega-dropdown absolute top-full left-0 border-t-2 border-[#FF6B00] rounded-b-2xl shadow-2xl z-[60] flex animate-slide-down min-w-[800px] max-w-[1360px] w-full"
+          className="marketplace-mega-dropdown absolute top-full left-0 border-t-2 border-[#FF6B00] rounded-b-2xl shadow-2xl z-[60] flex animate-slide-down min-w-[800px] max-w-[1360px] w-full bg-white"
           style={{ borderTopColor: "#FF6B00" }}
         >
           <div className="w-full px-4 sm:px-6 lg:px-8 max-w-[1360px] mx-auto">
