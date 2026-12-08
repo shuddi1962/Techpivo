@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
+import { marketImage } from "@/lib/marketplace-images"
 
 interface HeroShot { id: string; name: string; url: string }
 
@@ -28,7 +29,7 @@ export function RotatingHeroShots({ shots }: { shots: HeroShot[] }) {
           className="block shrink-0 h-20 w-20 overflow-hidden rounded-xl border border-white/20 bg-white/5 snap-start transition-transform hover:scale-105 sm:h-24 sm:w-24"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={p.url} alt="" loading="lazy" decoding="async" className={`h-full w-full object-cover ${i === idx ? "opacity-100" : "opacity-70"}`} />
+          <img src={marketImage(p.url)} alt="" loading="lazy" decoding="async" className={`h-full w-full object-cover ${i === idx ? "opacity-100" : "opacity-70"}`} />
         </Link>
       ))}
     </div>

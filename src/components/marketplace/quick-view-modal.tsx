@@ -193,7 +193,7 @@ function QuickViewBody({ productId, onClose }: { productId: string; onClose: () 
           {reviews > 0 ? `${rating.toFixed(1)} · ${reviews} review${reviews === 1 ? "" : "s"}` : "No reviews yet"}
         </span>
         <span className="mt-2 flex items-baseline gap-2">
-          <MarketPrice usd={price} className="text-[26px] font-extrabold tracking-tight text-[#0B0F19]" />
+          <MarketPrice usd={price} className="text-[26px] font-bold tracking-tight text-[#0B0F19]" />
           {showSale && oldPrice && <MarketPrice usd={oldPrice} className="text-sm font-medium text-[#94A3B8] line-through" />}
         </span>
         <p className={`mt-1.5 flex items-center gap-1.5 text-xs font-semibold ${outOfStock ? "text-[#94A3B8]" : "text-[#0B0F19]"}`}>

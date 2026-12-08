@@ -74,6 +74,7 @@ export function CategoryProductCard({
             loading="lazy"
             decoding="async"
             className="h-full w-full object-contain transition-transform duration-500 group-hover:scale-105"
+            onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none" }}
           />
         ) : (
           <span className="flex h-full w-full items-center justify-center" aria-hidden>
@@ -81,7 +82,7 @@ export function CategoryProductCard({
           </span>
         )}
         {showSale && (
-          <span className="absolute left-1.5 top-1.5 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-[#F59E0B] text-[9px] font-extrabold text-[#0F172A] shadow-sm">
+          <span className="absolute left-1.5 top-1.5 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-[#F59E0B] text-[9px] font-bold text-[#0F172A] shadow-sm">
             -{discount}%
           </span>
         )}
@@ -123,7 +124,7 @@ export function CategoryProductCard({
             <button
               type="button"
               onClick={() => onAdd(p)}
-              className={`flex w-full items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold shadow-[0_8px_24px_rgba(15,23,42,0.3)] backdrop-blur-sm transition-colors active:scale-[0.99] ${added[p.id] ? "bg-[#0B0F19]/95 text-white" : "bg-[#0F172A]/95 text-white hover:bg-[#F59E0B] hover:text-[#0F172A]"}`}
+              className={`flex w-full items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold shadow-[0_8px_24px_rgba(15,23,42,0.3)] backdrop-blur-sm transition-colors active:scale-[0.99] ${added[p.id] ? "bg-[#0B0F19]/95 text-white" : "bg-[#0F172A]/95 text-white hover:bg-[#F59E0B] hover:text-[#0F172A]"}`}
             >
               {added[p.id] ? (
                 <>
@@ -141,7 +142,7 @@ export function CategoryProductCard({
           <button
             type="button"
             onClick={() => onAdd(p)}
-            className={`flex w-full items-center justify-center gap-1 rounded-lg py-2 text-[11px] font-bold transition-colors active:scale-[0.99] ${added[p.id] ? "bg-[#0B0F19] text-white" : "bg-[#F6F7F9] text-[#0F172A] active:bg-[#F59E0B]"}`}
+            className={`flex w-full items-center justify-center gap-1 rounded-lg py-2 text-[11px] font-semibold transition-colors active:scale-[0.99] ${added[p.id] ? "bg-[#0B0F19] text-white" : "bg-[#F6F7F9] text-[#0F172A] active:bg-[#F59E0B]"}`}
           >
             {added[p.id] ? (
               <>
@@ -156,7 +157,7 @@ export function CategoryProductCard({
         </div>
       </div>
       <div className="mt-1 flex flex-col gap-1 px-2">
-        <p title={p.name} className="line-clamp-2 text-[12px] font-semibold leading-tight text-[#0F172A] transition-colors group-hover:text-[#B45309]">
+        <p title={p.name} className="line-clamp-2 text-[12px] font-medium leading-tight text-[#0F172A] transition-colors group-hover:text-[#B45309]">
           {cleanProductTitle(p.name)}
         </p>
         {ratingDisplay != null ? (
@@ -173,7 +174,7 @@ export function CategoryProductCard({
           </div>
         ) : null}
         <div className="flex items-baseline gap-1">
-          <MarketPrice usd={p.price} className="text-[13px] font-extrabold tabular-nums text-[#0F172A]" />
+          <MarketPrice usd={p.price} className="text-[13px] font-semibold tabular-nums text-[#0F172A]" />
           {showSale && oldPrice && (
             <MarketPrice usd={oldPrice} className="text-[10px] tabular-nums text-slate-400 line-through" />
           )}
@@ -310,7 +311,7 @@ export function CategoryShoppingSection({
               </span>
             </div>
           )}
-          <h2 className="text-lg font-bold text-[#0F172A] leading-tight truncate min-w-0">{dept.name}</h2>
+          <h2 className="text-lg font-semibold text-[#0F172A] leading-tight truncate min-w-0">{dept.name}</h2>
         </div>
         <div className="flex-1 min-w-0">
           <div
@@ -388,8 +389,8 @@ export function CategoryShoppingSection({
             ) : null}
             <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
             <div className="absolute bottom-0 left-0 right-0 p-3">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-[#FF6B00]">Shop</p>
-              <p className="text-sm font-bold text-white leading-tight">{dept.name}</p>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#FF6B00]">Shop</p>
+              <p className="text-sm font-semibold text-white leading-tight">{dept.name}</p>
             </div>
           </Link>
         </div>

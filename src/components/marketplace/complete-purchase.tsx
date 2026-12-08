@@ -62,11 +62,11 @@ function UpsellRow({ x, on, toggle }: { x: UpsellItem; on: boolean; toggle: (x: 
               {x.recommend_reason}
             </span>
           )}
-          <span className="mt-0.5 line-clamp-2 block text-[13px] font-semibold leading-snug text-[#0B0F19]">
+          <span className="mt-0.5 line-clamp-2 block text-[13px] font-medium leading-snug text-[#0B0F19]">
             {x.product_name}
           </span>
           <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <MarketPrice usd={unit} className="text-[15px] font-extrabold tracking-tight text-[#0B0F19]" />
+            <MarketPrice usd={unit} className="text-[15px] font-semibold tracking-tight text-[#0B0F19]" />
             {showSale && oldPrice && <span className="text-[11px] font-medium text-[#94A3B8] line-through"><MarketPrice usd={oldPrice} /></span>}
             {showSale && <span className="rounded-full bg-[#FEF3C7] px-1.5 py-px text-[10px] font-bold text-[#B45309]">−{discount}%</span>}
           </span>

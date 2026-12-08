@@ -191,7 +191,7 @@ export function ProductDetailMobile({
     if (p.product_image_url) imgs.push(p.product_image_url)
     for (const v of variants) if (v.image && !imgs.includes(v.image)) imgs.push(v.image)
     for (const img of detail.images || []) if (!imgs.includes(img)) imgs.push(img)
-    return imgs
+    return imgs.map((s) => marketImage(s))
   }, [p.product_image_url, variants, detail.images])
   const gallery: Array<{ type: "image" | "video"; src: string }> = [
     ...(detail.video ? [{ type: "video" as const, src: detail.video }] : []),

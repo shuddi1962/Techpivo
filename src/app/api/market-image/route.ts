@@ -8,6 +8,20 @@ export const dynamic = "force-dynamic"
 // hosts are allowed through, everything else 404s.
 const ALLOW = [/\.cjdropshipping\.com$/i, /(^|\.)images\.pexels\.com$/i]
 
+// Neutral branded placeholder served when the upstream CDN fails — the img
+// box keeps its shape instead of showing the browser's broken-image glyph.
+const PLACEHOLDER_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400"><rect width="400" height="400" fill="#F1F5F9"/><g fill="none" stroke="#CBD5E1" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"><rect x="110" y="130" width="180" height="140" rx="14"/><circle cx="165" cy="185" r="18"/><path d="M120 250l55-50 35 30 30-25 40 45"/></g></svg>`
+
+function placeholder(): NextResponse {
+  return new NextResponse(PLACEHOLDER_SVG, {
+    status: 200,
+    headers: {
+      "Content-Type": "image/svg+xml",
+      "Cache-Control": "public, max-age=3600",
+    },
+  })
+}
+
 function decodeRef(t: string): string | null {
   try {
     const b64 = t.replace(/-/g, "+").replace(/_/g, "/")
@@ -39,11 +53,11 @@ export async function GET(req: NextRequest) {
       signal: AbortSignal.timeout(15000),
     })
     if (!upstream.ok || !upstream.body) {
-      return new NextResponse("Upstream error", { status: 404 })
+      return placeholder()
     }
     const ct = upstream.headers.get("content-type") || "image/jpeg"
     if (!ct.startsWith("image/")) {
-      return new NextResponse("Not an image", { status: 404 })
+      return placeholder()
     }
     return new NextResponse(upstream.body, {
       headers: {
@@ -52,6 +66,6 @@ export async function GET(req: NextRequest) {
       },
     })
   } catch {
-    return new NextResponse("Fetch failed", { status: 404 })
+    return placeholder()
   }
 }

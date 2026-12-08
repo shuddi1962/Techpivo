@@ -125,7 +125,7 @@ function CollectionTile({ item, mobile }: { item: CollectionItem; mobile?: boole
               {images.length > 0 ? (
                 <span className="relative block h-full w-full">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={marketImage(images[idx])} alt="" loading="lazy" decoding="async" className={imgCls} />
+                  <img src={marketImage(images[idx])} alt="" loading="lazy" decoding="async" className={imgCls} onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none" }} />
                 </span>
               ) : (
                 <div className="h-full w-full flex items-center justify-center rounded-xl" style={{ background: "linear-gradient(135deg,#0F172A,#334155)" }}>

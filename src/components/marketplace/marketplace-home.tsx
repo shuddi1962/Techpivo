@@ -76,14 +76,14 @@ function ProductCard({ p, onAdd, wished, onWish, added, href }: { p: DemoProduct
     <div className="group relative flex flex-col overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_16px_40px_-16px_rgba(15,23,42,0.25)] focus-within:ring-2 focus-within:ring-[#F59E0B]">
       <div className="relative aspect-square w-full overflow-hidden bg-[#F8FAFC]">
         {p.image ? (
-          <img src={marketImage(p.image)} alt={p.name} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110" />
+          <img src={marketImage(p.image)} alt={p.name} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none" }} />
         ) : (
           <span className="flex h-full w-full items-center justify-center" aria-hidden>
             <Package className="h-12 w-12 text-slate-200" />
           </span>
         )}
         {showSale && (
-          <span className="absolute left-3 top-3 z-10 rounded-full bg-[#DC2626] px-2.5 py-1 text-[11px] font-extrabold tracking-wide text-white shadow-sm">-{discount}%</span>
+          <span className="absolute left-3 top-3 z-10 rounded-full bg-[#DC2626] px-2.5 py-1 text-[11px] font-bold tracking-wide text-white shadow-sm">-{discount}%</span>
         )}
         {/* top-right icon stack — wishlist / quick view / compare (desktop hover only; hidden on mobile & tablet) */}
         <div className="absolute right-3 top-3 z-10 flex flex-col gap-2.5 opacity-0 translate-y-1 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 md:block">
@@ -128,7 +128,7 @@ function ProductCard({ p, onAdd, wished, onWish, added, href }: { p: DemoProduct
           <button
             type="button"
             onClick={onAdd}
-            className={`flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold shadow-[0_8px_24px_rgba(15,23,42,0.3)] backdrop-blur-sm transition-colors active:scale-[0.99] ${added ? "bg-[#0B0F19]/95 text-white" : "bg-white/95 text-[#0F172A] hover:bg-[#F59E0B]"}`}
+            className={`flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold shadow-[0_8px_24px_rgba(15,23,42,0.3)] backdrop-blur-sm transition-colors active:scale-[0.99] ${added ? "bg-[#0B0F19]/95 text-white" : "bg-white/95 text-[#0F172A] hover:bg-[#F59E0B]"}`}
           >
             {added ? <><Check className="h-4 w-4" strokeWidth={3} /> Added to bag</> : <><ShoppingCart className="h-4 w-4" /> Add to Bag</>}
           </button>
@@ -136,9 +136,9 @@ function ProductCard({ p, onAdd, wished, onWish, added, href }: { p: DemoProduct
         )}
       </div>
       <div className="flex flex-1 flex-col gap-1 p-3">
-        <h5 className="line-clamp-2 text-[13px] font-semibold leading-tight text-[#0F172A] transition-colors group-hover:text-[#B45309]">{cleanProductTitle(p.name)}</h5>
+        <h5 className="line-clamp-2 text-[13px] font-medium leading-tight text-[#0F172A] transition-colors group-hover:text-[#B45309]">{cleanProductTitle(p.name)}</h5>
         <div className="flex items-baseline gap-1.5">
-          <MarketPrice usd={p.price} className={`text-[15px] font-extrabold tabular-nums ${showSale ? "text-[#DC2626]" : "text-[#0F172A]"}`} />
+          <MarketPrice usd={p.price} className={`text-[15px] font-semibold tabular-nums ${showSale ? "text-[#DC2626]" : "text-[#0F172A]"}`} />
           {oldPrice && showSale && <MarketPrice usd={oldPrice} className="text-[11px] tabular-nums text-slate-400 line-through" />}
         </div>
         {showSale && saleEnd.trim() && (
@@ -149,7 +149,7 @@ function ProductCard({ p, onAdd, wished, onWish, added, href }: { p: DemoProduct
         <button
           type="button"
           onClick={onAdd}
-          className={`flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-[13px] font-bold transition-colors active:scale-[0.99] ${added ? "bg-[#0B0F19] text-white" : "bg-[#F6F7F9] text-[#0F172A] active:bg-[#F59E0B]"}`}
+          className={`flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-[13px] font-semibold transition-colors active:scale-[0.99] ${added ? "bg-[#0B0F19] text-white" : "bg-[#F6F7F9] text-[#0F172A] active:bg-[#F59E0B]"}`}
         >
           {added ? <><Check className="h-4 w-4" strokeWidth={3} /> Added</> : <><ShoppingCart className="h-4 w-4" /> Add</>}
         </button>
@@ -317,6 +317,10 @@ interface RevStat { sum: number; n: number }
 
 export function MarketplaceHome() {
   const [dbProducts, setDbProducts] = useState<DbProduct[]>([])
+  // Strict-scoped per-department top-ups: the single catalog window below can
+  // miss a department entirely (it holds 240 of 22k+ rows), leaving its
+  // homepage section empty. These rows merge into the display pool.
+  const [extraProducts, setExtraProducts] = useState<DbProduct[]>([])
   const [scopeRows, setScopeRows] = useState<ScopeRow[]>([])
   const [revStats, setRevStats] = useState<Record<string, RevStat>>({})
   const [tab, setTab] = useState<"new" | "featured" | "best">("new")
@@ -531,6 +535,56 @@ export function MarketplaceHome() {
     }
   }, [])
 
+  // Per-department top-up: guarantee every department that HAS products gets
+  // a batch in the homepage pool (strict category_slug scoping — no leaks).
+  // The main 240-row window below is only 1% of the catalog and can miss a
+  // department entirely as data shifts.
+  const toppedUpRef = useRef<Set<string>>(new Set())
+  useEffect(() => {
+    if (!loaded || departments.length === 0) return
+    const counts = new Map<string, number>()
+    for (const d of dbProducts) {
+      if (d.category_slug && departments.some((dep) => dep.slug === d.category_slug)) {
+        counts.set(d.category_slug, (counts.get(d.category_slug) || 0) + 1)
+      }
+    }
+    const needy = departments.filter(
+      (dep) => (counts.get(dep.slug) || 0) < 8 && !toppedUpRef.current.has(dep.slug)
+    )
+    if (needy.length === 0) return
+    const supabase = createClient()
+    for (const dep of needy) {
+      toppedUpRef.current.add(dep.slug)
+      void fetchWithTimeout(
+        supabase
+          .from("affiliate_products")
+          .select("id,product_name,product_description,product_image_url,original_price,sale_price,program_key,is_featured,clicks,created_at,category_slug,subcategory_slug")
+          .eq("is_active", true)
+          .eq("category_slug", dep.slug)
+          .order("is_featured", { ascending: false })
+          .order("id", { ascending: true })
+          .limit(24),
+        10000
+      ).then((result) => {
+        const rows = (result?.data ?? null) as DbProduct[] | null
+        if (!rows || rows.length === 0) return
+        setExtraProducts((prev) => {
+          const seen = new Set(prev.map((p) => p.id))
+          const add = rows.filter((r) => !seen.has(r.id))
+          return add.length ? [...prev, ...add] : prev
+        })
+      }).catch(() => {})
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, departments, dbProducts])
+
+  // Display pool = main window + per-department top-ups (deduped by id).
+  const pool: DbProduct[] = useMemo(() => {
+    if (extraProducts.length === 0) return dbProducts
+    const seen = new Set(dbProducts.map((p) => p.id))
+    return [...dbProducts, ...extraProducts.filter((p) => !seen.has(p.id))]
+  }, [dbProducts, extraProducts])
+
   // Live catalog only — no demo products. Ratings/reviews come from real
   // marketplace_reviews rows; unrated products show as New.
 
@@ -538,13 +592,14 @@ export function MarketplaceHome() {
 
   const liveProducts: DemoProduct[] = useMemo(
     () =>
-      dbProducts.map((d) => {
+      pool.map((d) => {
         const st = revStats[d.id]
         const salePct = salePctOf(merch, d.id)
         return {
           id: d.id,
           name: cleanSupplierText(d.product_name) || d.product_name,
           category: d.subcategory_slug ?? "",
+          subcategory_slug: d.subcategory_slug ?? null,
           price: Number(d.sale_price ?? d.original_price ?? 0),
           oldPrice: d.original_price && Number(d.original_price) > Number(d.sale_price ?? d.original_price ?? 0)
             ? Number(d.original_price)
@@ -557,13 +612,13 @@ export function MarketplaceHome() {
           shortDescription: shortProductDescription(d.product_description || d.product_name || ""),
         }
       }),
-    [dbProducts, revStats, merch]
+    [pool, revStats, merch]
   )
 
   const grid: DemoProduct[] = liveProducts
 
   const clicksById = new Map<string, number>(
-    dbProducts.map((d) => [d.id, Number(d.clicks) || 0])
+    pool.map((d) => [d.id, Number(d.clicks) || 0])
   )
   const usedIds = new Set<string>()
   const flashItems = takeTimeRotated(
@@ -576,8 +631,8 @@ export function MarketplaceHome() {
   )
   const featured = takeTimeRotated(grid.filter((p) => p.badge === "Featured"), bucket, 8, usedIds)
   const createdById = useMemo(
-    () => new Map(dbProducts.map((d) => [d.id, d.created_at || ""])),
-    [dbProducts]
+    () => new Map(pool.map((d) => [d.id, d.created_at || ""])),
+    [pool]
   )
   const newArrivals = takeTimeRotated(
     [...grid].sort(
@@ -614,8 +669,8 @@ export function MarketplaceHome() {
 
   const q = query.trim().toLowerCase()
   const descById = useMemo(
-    () => new Map(dbProducts.map((d) => [d.id, `${d.product_name} ${d.product_description || ""}`.toLowerCase()])),
-    [dbProducts]
+    () => new Map(pool.map((d) => [d.id, `${d.product_name} ${d.product_description || ""}`.toLowerCase()])),
+    [pool]
   )
   const matchQuery = (p: DemoProduct) =>
     !q ||
@@ -624,7 +679,7 @@ export function MarketplaceHome() {
     (descById.get(p.id) || "").includes(q)
   const deptOf = useMemo(() => {
     const m = new Map<string, string>()
-    dbProducts.forEach((d) => {
+    pool.forEach((d) => {
       // Primary: category_slug should be the department slug.
       const dept = departments.find((dep) => dep.slug === d.category_slug)
       if (dept) {
@@ -641,7 +696,7 @@ export function MarketplaceHome() {
       }
     })
     return m
-  }, [dbProducts, departments])
+  }, [pool, departments])
   const shown = tabShown.filter((p) => matchQuery(p))
   const filtering = q.length > 0
   const tabEmpty = !filtering && tab !== "new" && tabShown.length === 0
@@ -669,7 +724,7 @@ export function MarketplaceHome() {
     const bySub = new Map<string, DbProduct[]>()
     // Use scopeRows (has product_image_url for 3000 products) for broader
     // coverage than dbProducts (240 rows, full fields).
-    dbProducts.forEach((d) => {
+    pool.forEach((d) => {
       const key = d.subcategory_slug || d.category_slug
       if (!key) return
       const list = bySub.get(key) || []
@@ -702,7 +757,7 @@ export function MarketplaceHome() {
       })
     })
     return out
-  }, [dbProducts, scopeRows, departments])
+  }, [pool, scopeRows, departments])
 
   // Rotate which subcategory leads the Top Stores rail every 10 minutes
   // so all categories get visibility over time.
@@ -755,15 +810,15 @@ export function MarketplaceHome() {
       set(r.subcategory_slug, r.product_image_url)
       set(r.leaf_slug, r.product_image_url)
     }
-    if (m.size === 0) {
-      dbProducts.forEach((d) => {
-        const slug = deptOf.get(d.id)
-        if (!slug || m.has(slug) || !d.product_image_url) return
-        m.set(slug, d.product_image_url)
-      })
-    }
+    // Top up any slug the scopeRows window missed (PostgREST caps every
+    // query at 1000 rows) — fill gaps, never replace existing photos.
+    pool.forEach((d) => {
+      if (!d.product_image_url) return
+      set(d.category_slug, d.product_image_url)
+      set(d.subcategory_slug, d.product_image_url)
+    })
     return m
-  }, [scopeRows, dbProducts, deptOf])
+  }, [scopeRows, pool])
 
   const heroImg = banners.hero_image || MARKETPLACE_HERO.image
   // Banner slides per slot: cover first, then extra admin uploads, each
@@ -854,10 +909,10 @@ export function MarketplaceHome() {
   const recentRows = useMemo(
     () =>
       recentIds
-        .map((id) => dbProducts.find((d) => d.id === id))
+        .map((id) => pool.find((d) => d.id === id))
         .filter((d): d is DbProduct => !!d)
         .slice(0, 4),
-    [recentIds, dbProducts]
+    [recentIds, pool]
   )
 
   const addToCart = (p: DemoProduct) => {
@@ -1036,48 +1091,6 @@ export function MarketplaceHome() {
           </div>
         </div>
         </section>
-
-        {/* All Your Essentials — promotional banner. On mobile this sits
-            directly after the hero carousel; on desktop after the hero grid. */}
-        {!bannersReady ? (
-        <section aria-hidden className="relative aspect-[16/5] overflow-hidden rounded-2xl bg-white shadow-sm animate-pulse">
-          <div className="h-full w-full bg-slate-100" />
-        </section>
-        ) : banners.promo_enabled !== false && (
-        promoStripSlides.length > 0 ? (
-        <section className="relative aspect-[16/5] overflow-hidden rounded-2xl shadow-sm">
-          <div className="relative block h-full w-full">
-            <BannerSlider slides={promoStripSlides} alt="TechPivo Home Essentials promo" {...promoStripProps} />
-          </div>
-        </section>
-        ) : (
-        <section
-          className="rounded-2xl overflow-hidden p-6 md:p-8 text-[#0F172A] relative"
-          style={{ background: "linear-gradient(120deg, #F59E0B 0%, #F97316 55%, #EF4444 100%)" }}
-        >
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
-            <div className="md:col-span-3 flex items-center justify-center">
-              <div className="w-32 h-32 rounded-full border-4 border-white flex flex-col items-center justify-center bg-black/15 text-white">
-                <span className="text-3xl font-extrabold leading-none">50%</span>
-                <span className="text-[11px] font-bold uppercase">OFF PROMO</span>
-              </div>
-            </div>
-            <div className="md:col-span-6 text-center md:text-left space-y-1.5">
-              <span className="bg-[#0F172A] text-white text-[11px] font-bold uppercase px-2 py-0.5 rounded">Major Appliance Drop</span>
-              <h3 className="text-2xl font-bold tracking-tight text-white">TechPivo Home Essentials — Washer & Smart Devices</h3>
-              <p className="text-white/85">Top-brand high-efficiency smart home devices at seasonal prices.</p>
-            </div>
-            <div className="md:col-span-3 flex items-center justify-center md:justify-end">
-              <Link
-                href="/marketplace/category/home-appliances"
-                className="bg-[#0F172A] hover:bg-black text-white text-sm font-bold px-6 py-3 rounded-lg transition-colors shadow-lg"
-              >
-                Shop Appliances
-              </Link>
-            </div>
-          </div>
-          </section>
-        ))}
 
         {/* Mobile category discovery — mobile only. 16 items in a 4-col grid.
             Replaces the desktop Shop by Collection on phones. Category images
@@ -1480,6 +1493,48 @@ export function MarketplaceHome() {
           </section>
         )}
 
+        {/* All Your Essentials — promotional banner (original position:
+            between Top Stores and Brands). */}
+        {!bannersReady ? (
+        <section aria-hidden className="relative aspect-[16/5] overflow-hidden rounded-2xl bg-white shadow-sm animate-pulse">
+          <div className="h-full w-full bg-slate-100" />
+        </section>
+        ) : banners.promo_enabled !== false && (
+        promoStripSlides.length > 0 ? (
+        <section className="relative aspect-[16/5] overflow-hidden rounded-2xl shadow-sm">
+          <div className="relative block h-full w-full">
+            <BannerSlider slides={promoStripSlides} alt="TechPivo Home Essentials promo" {...promoStripProps} />
+          </div>
+        </section>
+        ) : (
+        <section
+          className="rounded-2xl overflow-hidden p-6 md:p-8 text-[#0F172A] relative"
+          style={{ background: "linear-gradient(120deg, #F59E0B 0%, #F97316 55%, #EF4444 100%)" }}
+        >
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+            <div className="md:col-span-3 flex items-center justify-center">
+              <div className="w-32 h-32 rounded-full border-4 border-white flex flex-col items-center justify-center bg-black/15 text-white">
+                <span className="text-3xl font-extrabold leading-none">50%</span>
+                <span className="text-[11px] font-bold uppercase">OFF PROMO</span>
+              </div>
+            </div>
+            <div className="md:col-span-6 text-center md:text-left space-y-1.5">
+              <span className="bg-[#0F172A] text-white text-[11px] font-bold uppercase px-2 py-0.5 rounded">Major Appliance Drop</span>
+              <h3 className="text-2xl font-bold tracking-tight text-white">TechPivo Home Essentials — Washer & Smart Devices</h3>
+              <p className="text-white/85">Top-brand high-efficiency smart home devices at seasonal prices.</p>
+            </div>
+            <div className="md:col-span-3 flex items-center justify-center md:justify-end">
+              <Link
+                href="/marketplace/category/home-appliances"
+                className="bg-[#0F172A] hover:bg-black text-white text-sm font-bold px-6 py-3 rounded-lg transition-colors shadow-lg"
+              >
+                Shop Appliances
+              </Link>
+            </div>
+          </div>
+          </section>
+        ))}
+
         {/* brands — live catalog brands only, with loading skeleton */}
         {!loaded ? (
           <section aria-label="Loading brands" className="bg-white rounded-2xl p-5 shadow-sm animate-pulse" aria-hidden>
@@ -1492,7 +1547,7 @@ export function MarketplaceHome() {
           </section>
         ) : (
           <ErrorBoundary fallback={<section aria-label="Loading brands" className="bg-white rounded-2xl p-5 shadow-sm animate-pulse" aria-hidden><div className="mb-4 h-6 w-40 rounded bg-slate-100" /><div className="flex gap-3 overflow-hidden">{Array.from({ length: 7 }).map((_, i) => (<div key={i} className="h-[92px] w-36 shrink-0 rounded-xl bg-slate-100" />))}</div></section>}>
-            <BrandRail products={dbProducts} />
+            <BrandRail products={pool} />
           </ErrorBoundary>
         )}
 

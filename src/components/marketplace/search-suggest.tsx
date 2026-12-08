@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useEffect, useState } from "react"
 import { ArrowRight, Search } from "lucide-react"
 import { MarketPrice } from "./market-price"
+import { marketImage } from "@/lib/marketplace-images"
 
 export interface SuggestItem {
   id: string
@@ -114,14 +115,14 @@ export function SuggestDropdown({
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#E2E8F0] bg-white">
                   {it.image ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={it.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                    <img src={marketImage(it.image)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                   ) : (
                     <Search className="h-4 w-4 text-slate-300" />
                   )}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold text-[#0F172A]">{it.name}</span>
-                  <MarketPrice usd={it.price} className="block text-xs font-bold text-[#EF4444]" />
+                  <span className="block truncate text-sm font-medium text-[#0F172A]">{it.name}</span>
+                  <MarketPrice usd={it.price} className="block text-xs font-semibold text-[#EF4444]" />
                 </span>
               </Link>
             </li>

@@ -407,15 +407,15 @@ export function ProductDetail({
     const items: GalleryItem[] = []
     if (detailEff.video) items.push({ type: "video", src: detailEff.video })
     const imgs = [p.product_image_url || "", ...(variants.map((v) => v.image).filter(Boolean) as string[]), ...detailEff.images]
-    for (const src of [...new Set(imgs.filter(Boolean))]) items.push({ type: "image", src })
+    for (const src of [...new Set(imgs.filter(Boolean))]) items.push({ type: "image", src: marketImage(src) })
     return items.slice(0, 10)
   })()
 
-  const [activeMedia, setActiveMedia] = useState<GalleryItem>({ type: "image", src: p.product_image_url || "" })
+  const [activeMedia, setActiveMedia] = useState<GalleryItem>({ type: "image", src: marketImage(p.product_image_url || "") })
   const [zoomOpen, setZoomOpen] = useState(false)
 
   useEffect(() => {
-    if (selected?.image) setActiveMedia({ type: "image", src: selected.image })
+    if (selected?.image) setActiveMedia({ type: "image", src: marketImage(selected.image) })
   }, [selected?.image])
 
   useEffect(() => {
@@ -643,7 +643,7 @@ export function ProductDetail({
                               >
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img
-                                  src={opt.image}
+                                  src={marketImage(opt.image)}
                                   alt={v}
                                   loading="lazy"
                                   decoding="async"

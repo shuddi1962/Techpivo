@@ -64,7 +64,7 @@ export function ProductCard({
           </span>
         )}
         {showSale && (
-          <span className="absolute left-3 top-3 z-10 rounded-full bg-[#DC2626] px-2.5 py-1 text-[11px] font-extrabold tracking-wide text-white shadow-sm">
+          <span className="absolute left-3 top-3 z-10 rounded-full bg-[#DC2626] px-2.5 py-1 text-[11px] font-bold tracking-wide text-white shadow-sm">
             -{discount}%
           </span>
         )}
@@ -105,7 +105,7 @@ export function ProductCard({
           <button
             type="button"
             onClick={onAdd}
-            className={`flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold shadow-[0_8px_24px_rgba(15,23,42,0.3)] backdrop-blur-sm transition-colors active:scale-[0.99] ${added ? "bg-[#0B0F19]/95 text-white" : "bg-white/95 text-[#0F172A] hover:bg-[#F59E0B]"}`}
+            className={`flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold shadow-[0_8px_24px_rgba(15,23,42,0.3)] backdrop-blur-sm transition-colors active:scale-[0.99] ${added ? "bg-[#0B0F19]/95 text-white" : "bg-white/95 text-[#0F172A] hover:bg-[#F59E0B]"}`}
           >
             {added ? <><Check className="h-4 w-4" strokeWidth={3} /> Added to bag</> : <><ShoppingCart className="h-4 w-4" /> Add to Bag</>}
           </button>
@@ -118,7 +118,7 @@ export function ProductCard({
         <div className="flex items-baseline gap-1.5">
           <MarketPrice
             usd={price}
-            className={`text-[17px] font-extrabold tabular-nums ${showSale ? "text-[#DC2626]" : "text-[#0F172A]"}`}
+            className={`text-[17px] font-semibold tabular-nums ${showSale ? "text-[#DC2626]" : "text-[#0F172A]"}`}
           />
           {showSale && oldPrice && (
             <MarketPrice usd={oldPrice} className="text-[12px] tabular-nums text-slate-400 line-through" />
@@ -133,7 +133,7 @@ export function ProductCard({
         <button
           type="button"
           onClick={onAdd}
-          className={`flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-[13px] font-bold transition-colors active:scale-[0.99] ${added ? "bg-[#0B0F19] text-white" : "bg-[#F6F7F9] text-[#0F172A] active:bg-[#F59E0B]"}`}
+          className={`flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-[13px] font-semibold transition-colors active:scale-[0.99] ${added ? "bg-[#0B0F19] text-white" : "bg-[#F6F7F9] text-[#0F172A] active:bg-[#F59E0B]"}`}
         >
           {added ? <><Check className="h-4 w-4" strokeWidth={3} /> Added</> : <><ShoppingCart className="h-4 w-4" /> Add</>}
         </button>

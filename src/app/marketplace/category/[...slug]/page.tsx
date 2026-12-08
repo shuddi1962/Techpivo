@@ -5,6 +5,7 @@ import type { MarketDepartment } from "@/lib/marketplace-categories"
 import { fetchMarketplaceTree } from "@/lib/marketplace-category-db"
 import { deptBannerOf, linkOf } from "@/lib/marketplace-banners"
 import { fetchStoreProducts, fetchMarketBanners, fetchMarketMerch } from "@/lib/marketplace-products"
+import { marketImage } from "@/lib/marketplace-images"
 import { ProductListing } from "@/components/marketplace/product-listing"
 import { StorePageShell } from "@/components/marketplace/store-shell"
 
@@ -187,7 +188,7 @@ export default async function MarketplaceCategoryCatchAllPage({ params }: { para
                     aria-label={`View ${p.name}`}
                     className="block h-20 w-20 overflow-hidden rounded-xl border border-white/20 bg-white/5 transition-transform hover:scale-105 sm:h-24 sm:w-24"
                   >
-                    <img src={p.url} alt="" loading="eager" decoding="async" className="h-full w-full object-cover" />
+                    <img src={marketImage(p.url)} alt="" loading="eager" decoding="async" className="h-full w-full object-cover" />
                   </Link>
                 ))}
               </div>

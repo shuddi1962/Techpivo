@@ -44,7 +44,7 @@ function ShowcaseCard({ p, onAdd, added, wished, onWish }: { p: DemoProduct } & 
           ) : null}
         </div>
         {showSale && (
-          <span className="absolute left-1.5 top-1.5 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-[#F59E0B] text-[11px] font-extrabold text-[#0F172A] shadow-sm">
+          <span className="absolute left-1.5 top-1.5 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-[#F59E0B] text-[11px] font-bold text-[#0F172A] shadow-sm">
             -{discount}%
           </span>
         )}
@@ -88,7 +88,7 @@ function ShowcaseCard({ p, onAdd, added, wished, onWish }: { p: DemoProduct } & 
           <button
             type="button"
             onClick={() => onAdd(p)}
-            className={`flex w-full items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-bold shadow-[0_8px_24px_rgba(15,23,42,0.3)] backdrop-blur-sm transition-colors active:scale-[0.99] ${added[p.id] ? "bg-[#0B0F19]/95 text-white" : "bg-[#0F172A]/95 text-white hover:bg-[#F59E0B] hover:text-[#0F172A]"}`}
+            className={`flex w-full items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-semibold shadow-[0_8px_24px_rgba(15,23,42,0.3)] backdrop-blur-sm transition-colors active:scale-[0.99] ${added[p.id] ? "bg-[#0B0F19]/95 text-white" : "bg-[#0F172A]/95 text-white hover:bg-[#F59E0B] hover:text-[#0F172A]"}`}
           >
             {added[p.id] ? <><Check className="h-3.5 w-3.5" strokeWidth={3} /> Added</> : <><ShoppingCart className="h-3.5 w-3.5" /> Add to Cart</>}
           </button>
@@ -96,9 +96,9 @@ function ShowcaseCard({ p, onAdd, added, wished, onWish }: { p: DemoProduct } & 
         )}
       </div>
       <div className="mt-2 flex flex-1 flex-col gap-1">
-        <p title={p.name} className="truncate text-[13px] font-semibold text-[#0F172A] transition-colors group-hover:text-[#B45309]">{p.name}</p>
+        <p title={p.name} className="truncate text-[13px] font-medium text-[#0F172A] transition-colors group-hover:text-[#B45309]">{p.name}</p>
         <div className="flex items-baseline gap-1.5">
-          <MarketPrice usd={p.price} className="text-[15px] font-extrabold tabular-nums text-[#0F172A]" />
+          <MarketPrice usd={p.price} className="text-[15px] font-semibold tabular-nums text-[#0F172A]" />
           {showSale && oldPrice && (
             <MarketPrice usd={oldPrice} className="text-xs tabular-nums text-slate-400 line-through" />
           )}
@@ -111,7 +111,7 @@ function ShowcaseCard({ p, onAdd, added, wished, onWish }: { p: DemoProduct } & 
           type="button"
           onClick={() => onAdd(p)}
           aria-label={added[p.id] ? "Added to cart" : `Add ${p.name} to cart`}
-          className={`relative z-10 mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-colors active:scale-[0.99] md:hidden ${added[p.id] ? "bg-[#0B0F19] text-white" : "bg-[#F6F7F9] text-[#0F172A] active:bg-[#F59E0B]"}`}
+          className={`relative z-10 mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-colors active:scale-[0.99] md:hidden ${added[p.id] ? "bg-[#0B0F19] text-white" : "bg-[#F6F7F9] text-[#0F172A] active:bg-[#F59E0B]"}`}
         >
           {added[p.id] ? <><Check className="h-3.5 w-3.5" strokeWidth={3} /> Added</> : <><ShoppingCart className="h-3.5 w-3.5" /> Add to Cart</>}
         </button>
@@ -190,7 +190,7 @@ export function CategoryShowcase({
       {/* header: title + yellow underline, shop-all, arrows */}
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <div className="mr-auto">
-          <h2 className="text-lg font-extrabold uppercase tracking-tight text-[#0F172A]">{title}</h2>
+          <h2 className="text-lg font-semibold uppercase tracking-tight text-[#0F172A]">{title}</h2>
           <span className="mt-1 block h-1 w-12 rounded-full bg-[#F59E0B]" aria-hidden />
         </div>
         <div className="flex items-center gap-2">

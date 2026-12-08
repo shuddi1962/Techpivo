@@ -212,6 +212,7 @@ function CarouselProducts({
                     loading="lazy"
                     decoding="async"
                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none" }}
                   />
                 ) : (
                   <div className="h-full w-full flex items-center justify-center text-slate-200">
@@ -229,7 +230,7 @@ function CarouselProducts({
                 <Link
                   href={href || "/marketplace"}
                   aria-label={p.product_name}
-                  className="block line-clamp-2 text-[12px] font-semibold leading-tight text-[#0F172A] transition-colors hover:text-[#EF4444]"
+                  className="block line-clamp-2 text-[12px] font-medium leading-tight text-[#0F172A] transition-colors hover:text-[#EF4444]"
                   onClick={() => trackClick(p.id, "click")}
                 >
                   {cleanProductTitle(p.product_name)}
@@ -252,7 +253,7 @@ function CarouselProducts({
                       className="text-[10px] tabular-nums text-slate-400 line-through"
                     />
                   )}
-                  <span className="text-[16px] font-black tabular-nums" style={{ color: String(campaignSettings?.priceColor ?? accent) }}>
+                  <span className="text-[16px] font-bold tabular-nums" style={{ color: String(campaignSettings?.priceColor ?? accent) }}>
                     {formatPrice(sale)}
                   </span>
                   {currency === "NGN" && (
@@ -400,7 +401,9 @@ export function SeasonalSalesSection() {
           sale_price: number | null
           stock: number | null
         }>
-        const available = rows.filter((r) => Number(r.stock ?? 0) > 0)
+        // NULL stock = "not tracked" (the CJ catalog never fills it) and must
+        // count as available — only an explicit 0 (or negative) means sold out.
+        const available = rows.filter((r) => r.stock == null || Number(r.stock) > 0)
         setProducts(available as DbProductRow[])
       })
     supabase

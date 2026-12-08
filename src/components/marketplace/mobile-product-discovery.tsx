@@ -246,13 +246,13 @@ export function MobileProductDiscovery({
                     </button>
                   </div>
                   <div className="px-2.5 pb-2">
-                    <h4 className="truncate text-[12px] font-semibold leading-snug text-[#0F172A] mb-1">
+                    <h4 className="truncate text-[12px] font-medium leading-snug text-[#0F172A] mb-1">
                       {p.product_name}
                     </h4>
                     <div className="flex items-baseline gap-1">
                       <MarketPrice
                         usd={price}
-                        className={`text-[13px] font-extrabold tabular-nums ${showSale ? "text-[#DC2626]" : "text-[#0F172A]"}`}
+                        className={`text-[13px] font-semibold tabular-nums ${showSale ? "text-[#DC2626]" : "text-[#0F172A]"}`}
                       />
                       {showSale && oldPrice && (
                         <MarketPrice
@@ -269,7 +269,7 @@ export function MobileProductDiscovery({
                         e.preventDefault()
                         addToCart(p)
                       }}
-                      className={`flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-[12px] font-bold transition-colors active:scale-95 ${
+                      className={`flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-[12px] font-semibold transition-colors active:scale-95 ${
                         added
                           ? "bg-[#0B0F19] text-white"
                           : "bg-[#F6F7F9] text-[#0F172A] active:bg-[#F59E0B]"

@@ -153,7 +153,7 @@ function CompareTable({ ids }: { ids: string[] }) {
         const old = p.original_price && p.sale_price ? Number(p.original_price) : null
         return (
           <span className="inline-flex flex-wrap items-baseline gap-1.5">
-            <MarketPrice usd={price} className="text-lg font-extrabold tabular-nums text-[#0F172A]" />
+            <MarketPrice usd={price} className="text-lg font-semibold tabular-nums text-[#0F172A]" />
             {old && old > price && <MarketPrice usd={old} className="text-xs tabular-nums text-slate-400 line-through" />}
           </span>
         )
@@ -201,13 +201,13 @@ function CompareTable({ ids }: { ids: string[] }) {
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
-                <Link href={`/marketplace/product/${p.id}`} className="mt-2 line-clamp-2 block text-sm font-bold text-[#0F172A] hover:text-[#B45309]">
+                <Link href={`/marketplace/product/${p.id}`} className="mt-2 line-clamp-2 block text-sm font-semibold text-[#0F172A] hover:text-[#B45309]">
                   {cleanSupplierText(p.product_name) || p.product_name}
                 </Link>
                 <button
                   type="button"
                   onClick={() => add(p.id)}
-                  className={`mt-2 flex w-full max-w-[220px] items-center justify-center gap-1.5 rounded-xl py-2.5 text-[13px] font-bold transition-all active:scale-[0.99] ${added[p.id] ? "bg-[#0B0F19] text-white" : "bg-[#F59E0B] text-[#0F172A] hover:bg-[#D97706]"}`}
+                  className={`mt-2 flex w-full max-w-[220px] items-center justify-center gap-1.5 rounded-xl py-2.5 text-[13px] font-semibold transition-all active:scale-[0.99] ${added[p.id] ? "bg-[#0B0F19] text-white" : "bg-[#F59E0B] text-[#0F172A] hover:bg-[#D97706]"}`}
                 >
                   {added[p.id] ? <><Check className="h-4 w-4" strokeWidth={3} /> Added</> : <><ShoppingCart className="h-4 w-4" /> Add to Bag</>}
                 </button>

@@ -57,7 +57,7 @@ function PanelCard({ p, onAdd, added, wished, onWish }: { p: DemoProduct } & Pan
           </div>
         )}
         {showSale && (
-          <span className="absolute left-3 top-3 z-10 inline-flex items-center gap-1 rounded-full bg-[#DC2626] px-2.5 py-1 text-[11px] font-extrabold tracking-wide text-white shadow-sm">
+          <span className="absolute left-3 top-3 z-10 inline-flex items-center gap-1 rounded-full bg-[#DC2626] px-2.5 py-1 text-[11px] font-bold tracking-wide text-white shadow-sm">
             <ChevronUp className="h-3.5 w-3.5" /> -{discount}%
           </span>
         )}
@@ -101,7 +101,7 @@ function PanelCard({ p, onAdd, added, wished, onWish }: { p: DemoProduct } & Pan
             <button
               type="button"
               onClick={() => onAdd(p)}
-              className={`flex w-full items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-bold shadow-[0_8px_24px_rgba(15,23,42,0.3)] backdrop-blur-sm transition-colors active:scale-[0.99] ${added[p.id] ? "bg-[#0B0F19]/95 text-white" : "bg-white/95 text-[#0F172A] hover:bg-[#F59E0B]"}`}
+              className={`flex w-full items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-semibold shadow-[0_8px_24px_rgba(15,23,42,0.3)] backdrop-blur-sm transition-colors active:scale-[0.99] ${added[p.id] ? "bg-[#0B0F19]/95 text-white" : "bg-white/95 text-[#0F172A] hover:bg-[#F59E0B]"}`}
             >
               {added[p.id] ? "Added to bag" : "Add to cart"}
             </button>
@@ -109,11 +109,11 @@ function PanelCard({ p, onAdd, added, wished, onWish }: { p: DemoProduct } & Pan
         )}
       </div>
       <div className="p-3 flex-1 flex-col gap-1">
-        <p title={p.name} className="line-clamp-2 text-[13px] font-semibold leading-snug text-[#0F172A] transition-colors group-hover:text-[#B45309]">
+        <p title={p.name} className="line-clamp-2 text-[13px] font-medium leading-snug text-[#0F172A] transition-colors group-hover:text-[#B45309]">
           {p.name}
         </p>
         <div className="flex items-baseline gap-1.5 mt-0.5">
-          <MarketPrice usd={p.price} className="text-[15px] font-extrabold tabular-nums text-[#0F172A]" />
+          <MarketPrice usd={p.price} className="text-[15px] font-semibold tabular-nums text-[#0F172A]" />
           {showSale && oldPrice && (
             <MarketPrice usd={oldPrice} className="text-xs tabular-nums text-slate-400 line-through" />
           )}
@@ -162,7 +162,7 @@ function PanelHero({ p, onAdd, added, wished, onWish }: { p: DemoProduct } & Pan
           </div>
         )}
         {showSale && (
-          <span className="absolute left-4 top-4 z-10 inline-flex items-center gap-1 rounded-full bg-[#DC2626] px-3 py-1.5 text-[12px] font-extrabold tracking-wide text-white shadow-md">
+          <span className="absolute left-4 top-4 z-10 inline-flex items-center gap-1 rounded-full bg-[#DC2626] px-3 py-1.5 text-[12px] font-bold tracking-wide text-white shadow-md">
             <ChevronUp className="h-4 w-4" /> -{discount}%
           </span>
         )}
@@ -204,7 +204,7 @@ function PanelHero({ p, onAdd, added, wished, onWish }: { p: DemoProduct } & Pan
             <button
               type="button"
               onClick={() => onAdd(p)}
-              className={`flex w-full items-center justify-center gap-1.5 rounded-xl py-3 text-sm font-bold shadow-[0_8px_24px_rgba(15,23,42,0.3)] backdrop-blur-sm transition-colors active:scale-[0.99] ${added[p.id] ? "bg-[#0B0F19]/95 text-white" : "bg-white/95 text-[#0F172A] hover:bg-[#F59E0B]"}`}
+              className={`flex w-full items-center justify-center gap-1.5 rounded-xl py-3 text-sm font-semibold shadow-[0_8px_24px_rgba(15,23,42,0.3)] backdrop-blur-sm transition-colors active:scale-[0.99] ${added[p.id] ? "bg-[#0B0F19]/95 text-white" : "bg-white/95 text-[#0F172A] hover:bg-[#F59E0B]"}`}
             >
               {added[p.id] ? "Added to bag" : "Add to cart"}
             </button>
@@ -212,11 +212,11 @@ function PanelHero({ p, onAdd, added, wished, onWish }: { p: DemoProduct } & Pan
         )}
       </div>
       <div className="p-4 flex-1 flex-col gap-1.5">
-        <p title={p.name} className="line-clamp-2 text-[14px] font-semibold leading-snug text-[#0F172A] transition-colors group-hover:text-[#B45309]">
+        <p title={p.name} className="line-clamp-2 text-[14px] font-medium leading-snug text-[#0F172A] transition-colors group-hover:text-[#B45309]">
           {p.name}
         </p>
         <div className="flex items-baseline gap-1.5 mt-0.5">
-          <MarketPrice usd={p.price} className="text-[18px] font-extrabold tabular-nums text-[#0F172A]" />
+          <MarketPrice usd={p.price} className="text-[18px] font-semibold tabular-nums text-[#0F172A]" />
           {showSale && p.oldPrice && p.oldPrice > p.price && (
             <MarketPrice usd={p.oldPrice} className="text-sm tabular-nums text-slate-400 line-through" />
           )}

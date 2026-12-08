@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react"
 import { fetchMarketplaceTree } from "@/lib/marketplace-category-db"
 import { fetchStoreProducts, fetchMarketBanners } from "@/lib/marketplace-products"
 import { pageBannerOf } from "@/lib/marketplace-banners"
+import { marketImage } from "@/lib/marketplace-images"
 import { StorePageShell, CollectionHero } from "@/components/marketplace/store-shell"
 import { createPublicClient } from "@/lib/supabase/server"
 
@@ -15,35 +16,52 @@ export const metadata: Metadata = {
 }
 
 export default async function MarketplaceTopStoresPage() {
-  const [products, banners, coverRows] = await Promise.all([
+  const [products, banners, tree] = await Promise.all([
     fetchStoreProducts({ limit: 200 }),
     fetchMarketBanners(),
-    createPublicClient()
-      .from("affiliate_products")
-      .select("category_slug,subcategory_slug,product_image_url")
-      .eq("is_active", true)
-      .not("product_image_url", "is", null)
-      .limit(3000)
-      .then(({ data }) => (data ?? []) as Array<{ category_slug: string | null; subcategory_slug: string | null; product_image_url: string | null }>),
+    fetchMarketplaceTree(),
   ])
 
-  // Real product photos per store — never generic stock. A store card
-  // shows its own live catalog photo; a store with no live products yet
-  // gets a branded gradient placeholder instead.
+  // Real product photos per store — never generic stock. One precise cover
+  // query per department: the shared 1000-row catalog windows (PostgREST
+  // caps every query) are biased toward the earliest imports and left whole
+  // departments without a photo.
+  const supabase = createPublicClient()
   const inDept = (deptSlug: string, subSlugs: string[], cat: string | null, sub: string | null) =>
     (cat !== null && (cat === deptSlug || subSlugs.includes(cat))) ||
     (sub !== null && (sub === deptSlug || subSlugs.includes(sub)))
-  const coverOf = (deptSlug: string, subs: Array<{ slug: string }>): string => {
-    const subSlugs = subs.map((s) => s.slug)
-    const hit = products.find((p) =>
-      inDept(deptSlug, subSlugs, p.category_slug, p.subcategory_slug) && p.product_image_url
-    )
-    if (hit?.product_image_url) return hit.product_image_url
-    const coverHit = coverRows.find((r) =>
-      inDept(deptSlug, subSlugs, r.category_slug, r.subcategory_slug) && r.product_image_url
-    )
-    return coverHit?.product_image_url || ""
+  const coverOf = async (dept: { slug: string; subs: Array<{ slug: string }> }): Promise<string> => {
+    try {
+      const subSlugs = (dept.subs || []).map((s) => s.slug)
+      const or =
+        subSlugs.length > 0
+          ? `category_slug.eq.${dept.slug},subcategory_slug.in.(${subSlugs.join(",")})`
+          : `category_slug.eq.${dept.slug}`
+      const { data } = await supabase
+        .from("affiliate_products")
+        .select("product_image_url")
+        .eq("is_active", true)
+        .not("product_image_url", "is", null)
+        .neq("product_image_url", "")
+        .or(or)
+        .limit(1)
+      const img = data?.[0]?.product_image_url
+      if (img) return img
+      const hit = products.find(
+        (p) => inDept(dept.slug, subSlugs, p.category_slug, p.subcategory_slug) && p.product_image_url
+      )
+      return hit?.product_image_url || ""
+    } catch {
+      return ""
+    }
   }
+  const covers = new Map<string, string>()
+  await Promise.all(
+    tree.map(async (d) => {
+      const cover = await coverOf(d)
+      if (cover) covers.set(d.slug, cover)
+    })
+  )
 
   return (
     <StorePageShell trail={[{ label: "Top Stores" }]}>
@@ -56,8 +74,8 @@ export default async function MarketplaceTopStoresPage() {
         links={banners.links}
       />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {(await fetchMarketplaceTree()).map((d) => {
-          const cover = coverOf(d.slug, d.subs)
+        {tree.map((d) => {
+          const cover = covers.get(d.slug) || ""
           return (
           <Link
             key={d.slug}
@@ -68,15 +86,21 @@ export default async function MarketplaceTopStoresPage() {
               {cover ? (
                 <>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={cover} alt={d.name} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                  <img
+                    src={marketImage(cover)}
+                    alt={d.name}
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
                 </>
               ) : (
                 <div className="flex h-full w-full items-center justify-center" style={{ background: "linear-gradient(120deg, #23272E 0%, #14171C 100%)" }}>
-                  <span className="text-4xl font-extrabold text-white/20">{d.name.charAt(0)}</span>
+                  <span className="text-4xl font-bold text-white/20">{d.name.charAt(0)}</span>
                 </div>
               )}
-              <h2 className="absolute bottom-3 left-4 right-4 text-xl font-extrabold text-white">{d.name}</h2>
+              <h2 className="absolute bottom-3 left-4 right-4 text-xl font-bold text-white">{d.name}</h2>
             </div>
             <div className="flex flex-wrap gap-1.5 p-4">
               {d.subs.slice(0, 4).map((s) => (

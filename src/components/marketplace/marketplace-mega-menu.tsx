@@ -190,8 +190,7 @@ export function MarketplaceMegaMenu({
   }
 
   const activeColor = isPrimary ? menuBg : menuText
-  const [showAllDepts, setShowAllDepts] = useState(false)
-  const visibleDepts = showAllDepts ? departments : departments.slice(0, 10)
+  // All departments are always listed — no "See More" truncation.
 
   return (
     <div
@@ -219,10 +218,10 @@ export function MarketplaceMegaMenu({
           ref={menuRef}
           onMouseEnter={clearCloseTimer}
           onMouseLeave={scheduleClose}
-          className="marketplace-mega-dropdown absolute top-full left-0 border-t-2 border-[#FF6B00] rounded-b-2xl shadow-2xl z-[60] flex animate-slide-down min-w-[800px] max-w-[1360px] w-full bg-white"
+          className="marketplace-mega-dropdown absolute top-full left-0 border-t-2 border-[#FF6B00] rounded-b-2xl shadow-2xl z-[60] flex animate-slide-down w-[min(1420px,calc(100vw_-_2rem))] min-w-[820px] max-h-[calc(100vh_-_7rem)] overflow-hidden bg-white"
           style={{ borderTopColor: "#FF6B00" }}
         >
-          <div className="w-full px-4 sm:px-6 lg:px-8 max-w-[1360px] mx-auto">
+          <div className="w-full px-4 sm:px-6 lg:px-8 flex flex-col min-h-0">
             <div className="border-b border-[#E2E8F0] bg-[#F8FAFC] px-6 py-3 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <LayoutGrid className="h-4 w-4 text-[#FF6B00]" />
@@ -240,15 +239,15 @@ export function MarketplaceMegaMenu({
               )}
             </div>
 
-            <div className="flex flex-col lg:flex-row gap-0 h-full max-h-screen">
-              <div className="border-r border-[#E2E8F0] bg-white flex flex-col shrink-0 min-w-[280px] max-w-[400px]">
+            <div className="flex flex-col lg:flex-row gap-0 flex-1 min-h-0">
+              <div className="border-r border-[#E2E8F0] bg-white flex flex-col shrink-0 min-w-[280px] max-w-[340px]">
                 <div className="px-4 py-2 border-b border-[#E2E8F0]">
                   <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
                     Browse by department
                   </span>
                 </div>
                 <div className="flex-1 overflow-y-auto space-y-0.5 px-1">
-                  {visibleDepts.map((d) => {
+                  {departments.map((d) => {
                     const active = activeDept === d.slug
                     const Icon = resolveDeptIcon(d)
                     return (
@@ -271,15 +270,6 @@ export function MarketplaceMegaMenu({
                     )
                   })}
                 </div>
-                {departments.length > 10 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowAllDepts((v) => !v)}
-                    className="mx-2 mb-2 mt-1 flex items-center justify-center gap-1 rounded-xl border border-[#E2E8F0] px-3 py-2 text-xs font-semibold text-slate-600 hover:border-[#FF6B00]/40 hover:text-[#FF6B00] transition-colors"
-                  >
-                    {showAllDepts ? "Show Less" : `See More +`}
-                  </button>
-                )}
               </div>
 
               <div className="flex-1 flex flex-col min-w-0">
@@ -310,7 +300,7 @@ export function MarketplaceMegaMenu({
 
                     {/* Subcategory columns - one column per sub, all leaf links beneath
                         (nothing is cut out; every leaf links to its own product page) */}
-                    <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-6 gap-y-5">
+                    <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-x-6 gap-y-5">
                       {(deptNode?.subs || []).map((s2) => (
                         <div key={s2.slug} className="min-w-0">
                           <Link
