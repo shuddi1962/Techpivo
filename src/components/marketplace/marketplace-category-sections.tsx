@@ -5,9 +5,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { rotationBucket, takeTimeRotated } from "@/lib/marketplace-rotation"
 import {
   ArrowLeftRight, ChevronLeft, ChevronRight, Eye, Heart,
-  Package as PkgIcon, ShoppingCart, Cpu, Smartphone, Laptop,
+  Package, ShoppingCart, Cpu, Smartphone, Laptop,
   Wrench, Shirt, Baby, Hammer, Book, ShoppingBag, Clock, Sparkles, Monitor,
-  Globe, CreditCard,
+  Globe, CreditCard, Car, Home, Trophy,
 } from "lucide-react"
 import type { MarketDepartment } from "@/lib/marketplace-categories"
 import type { DemoProduct } from "@/lib/marketplace"
@@ -22,7 +22,7 @@ import { ErrorBoundary } from "./error-boundary"
 
 const DEPT_ICON_MAP: Record<string, any> = {
   Cpu, Smartphone, Laptop, Wrench, Shirt, Baby, Hammer, Book, ShoppingBag,
-  Clock, Sparkles, Monitor, PkgIcon, Globe, CreditCard,
+  Clock, Sparkles, Monitor, Package, Globe, CreditCard, Car, Home, Trophy,
 }
 
 function resolveDeptIcon(iconName: string | null | undefined) {
@@ -78,7 +78,7 @@ export function CategoryProductCard({
           />
         ) : (
           <span className="flex h-full w-full items-center justify-center" aria-hidden>
-            <PkgIcon className="h-8 w-8 text-slate-200" />
+            <Package className="h-8 w-8 text-slate-200" />
           </span>
         )}
         {showSale && (

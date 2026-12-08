@@ -23,7 +23,7 @@ interface CurrentProduct {
 // Explicit complement pairs: viewing sub -> complementary subs + reason.
 // Keys/values are subcategory slugs from marketplace-categories.ts.
 const COMPLEMENT: Record<string, Array<{ subs: string[]; reason: string }>> = {
-  "laptops-tablets": [
+  "laptop-tablets": [
     { subs: ["tablet-laptop-accessories", "storage-devices", "networking"], reason: "Pairs well with your laptop" },
     { subs: ["office-electronics"], reason: "Complete your setup" },
   ],
@@ -53,16 +53,16 @@ const COMPLEMENT: Record<string, Array<{ subs: string[]; reason: string }>> = {
     { subs: ["camera-photo", "portable-audio-video"], reason: "Frequently paired" },
   ],
   "storage-devices": [
-    { subs: ["laptops-tablets", "camera-photo"], reason: "Expand your storage" },
+    { subs: ["laptop-tablets", "camera-photo"], reason: "Expand your storage" },
   ],
   "networking": [
-    { subs: ["laptops-tablets", "office-electronics"], reason: "Complete your network" },
+    { subs: ["laptop-tablets", "office-electronics"], reason: "Complete your network" },
   ],
   "office-electronics": [
-    { subs: ["laptops-tablets", "tablet-laptop-accessories"], reason: "For your workspace" },
+    { subs: ["laptop-tablets", "tablet-laptop-accessories"], reason: "For your workspace" },
   ],
   "tablet-laptop-accessories": [
-    { subs: ["laptops-tablets", "storage-devices"], reason: "Made for your laptop" },
+    { subs: ["laptop-tablets", "storage-devices"], reason: "Made for your laptop" },
   ],
   "car-electronics": [
     { subs: ["interior-accessories", "exterior-accessories"], reason: "Complete your car setup" },

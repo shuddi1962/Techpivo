@@ -33,6 +33,7 @@ import { SaleCountdown, useSaleEnd } from "./sale-countdown"
 import { isNewPick, isBestsellerPick, showSaleBadge, salePctOf } from "@/lib/marketplace-merch"
 import { useMarketMerch, useSaleBadge, useProductDiscount } from "./market-flags"
 import { FeaturePanels } from "./feature-panels"
+import { FlashSalesBand, OccasionTilesRail, DealBands } from "./home-deal-sections"
 import { MobileCategoryDiscovery } from "./mobile-category-discovery"
 import { MobileHeroCarousel } from "./mobile-hero-carousel"
 import { ErrorBoundary } from "./error-boundary"
@@ -442,7 +443,7 @@ export function MarketplaceHome() {
       void fetchWithTimeout(
         supabase
           .from("affiliate_products")
-          .select("id,product_name,product_description,product_image_url,original_price,sale_price,program_key,is_featured,clicks,created_at,category_slug,subcategory_slug")
+          .select("id,product_name,product_description,product_image_url,original_price,sale_price,program_key,is_featured,stock,clicks,created_at,category_slug,subcategory_slug")
           .eq("is_active", true)
           .order("is_featured", { ascending: false })
           .order("id", { ascending: true })
@@ -558,7 +559,7 @@ export function MarketplaceHome() {
       void fetchWithTimeout(
         supabase
           .from("affiliate_products")
-          .select("id,product_name,product_description,product_image_url,original_price,sale_price,program_key,is_featured,clicks,created_at,category_slug,subcategory_slug")
+          .select("id,product_name,product_description,product_image_url,original_price,sale_price,program_key,is_featured,stock,clicks,created_at,category_slug,subcategory_slug")
           .eq("is_active", true)
           .eq("category_slug", dep.slug)
           .order("is_featured", { ascending: false })
@@ -609,6 +610,7 @@ export function MarketplaceHome() {
           reviews: st?.n ?? 0,
           image: d.product_image_url || "",
           badge: d.is_featured ? "Featured" : undefined,
+          stockLeft: d.stock != null && Number(d.stock) > 0 ? Math.min(20, Math.max(1, Math.round(Number(d.stock)))) : undefined,
           shortDescription: shortProductDescription(d.product_description || d.product_name || ""),
         }
       }),
@@ -1096,6 +1098,21 @@ export function MarketplaceHome() {
             Replaces the desktop Shop by Collection on phones. Category images
             rotate through real products from each department. */}
         <MobileCategoryDiscovery className="md:hidden" covers={deptCover} />
+
+        {/* Flash Sales band - crimson takeover with live deal cards */}
+        <ErrorBoundary fallback={<div />}>
+          <FlashSalesBand products={grid} />
+        </ErrorBoundary>
+
+        {/* Shop by occasion - holiday / gifting tiles carousel */}
+        <ErrorBoundary fallback={<div />}>
+          <OccasionTilesRail products={grid} />
+        </ErrorBoundary>
+
+        {/* Lightning Deals + Clearance Deals twin panels */}
+        <ErrorBoundary fallback={<div />}>
+          <DealBands products={grid} />
+        </ErrorBoundary>
 
         {/* Shop by collections — desktop only, hidden on phones */}
         {!loaded ? (

@@ -114,6 +114,10 @@ export type SliderSlotKey = (typeof SLIDER_SLOT_KEYS)[number]
 
 export interface MarketBanners {
   hero_image: string
+  /** Ultra-wide festival strip at the very top of the store header
+      (e.g. "Naija Shopping Festival"). Admin - Banners - "Festival strip".
+      Shown in full (never cropped), linked via the links map. */
+  festival_image: string
   promo_image: string
   promo_deals_image: string
   promo_new_image: string
@@ -240,6 +244,7 @@ export interface MarketBanners {
 
 export const EMPTY_BANNERS: MarketBanners = {
   hero_image: "",
+  festival_image: "",
   promo_image: "",
   promo_deals_image: "",
   promo_new_image: "",
@@ -324,6 +329,12 @@ export const EMPTY_BANNERS: MarketBanners = {
 // Slots with a slidesKey accept MULTIPLE images (cover + extra slides),
 // each with its own link, sliding with that slot's OWN settings.
 export const BANNER_SLOTS = [
+  {
+    id: "festival_image",
+    label: "Top header strip - festival banner",
+    dims: "2400 x 120 px (ultra-wide strip - min 1600 x 80)",
+    hint: "Slim full-width strip pinned to the very top of the store header (above the promo bar) - ideal for seasonal takeovers like the Naija Shopping Festival. Design all words into the image; it shows in FULL (never cropped) and links to the destination set under the upload. Leave empty to hide it.",
+  },
   {
     id: "hero_image",
     slidesKey: "hero_slides",
@@ -582,6 +593,7 @@ export function parseBanners(raw: unknown): MarketBanners {
   const strip1_slides = slideArr(r.strip1_slides)
   const strip2_slides = slideArr(r.strip2_slides)
   const hero_image = str(r.hero_image).trim()
+  const festival_image = str(r.festival_image).trim().slice(0, 500)
   const promo_image = str(r.promo_image).trim()
   const promo_deals_image = str(r.promo_deals_image).trim()
   const promo_new_image = str(r.promo_new_image).trim()
@@ -596,7 +608,7 @@ export function parseBanners(raw: unknown): MarketBanners {
   const track_image = str(r.track_image).trim()
   // Keep only links that point at an image still in use (kills orphans).
   const live = new Set<string>([
-    hero_image, promo_image, promo_deals_image, promo_new_image,
+    hero_image, festival_image, promo_image, promo_deals_image, promo_new_image,
     strip1_image, strip2_image, category_default,
     shop_image, deals_image, best_sellers_image,
     new_arrivals_image, top_stores_image, track_image,
@@ -619,6 +631,7 @@ export function parseBanners(raw: unknown): MarketBanners {
   }
   return {
     hero_image,
+    festival_image,
     promo_image,
     promo_deals_image,
     promo_new_image,

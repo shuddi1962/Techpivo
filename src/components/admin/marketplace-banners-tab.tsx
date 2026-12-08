@@ -1093,7 +1093,7 @@ function CampaignEditor({
   )
 }
 
-const HOME_SLOT_IDS = ["hero_image", "promo_image", "promo_deals_image", "promo_new_image", "strip1_image", "strip2_image"]
+const HOME_SLOT_IDS = ["festival_image", "hero_image", "promo_image", "promo_deals_image", "promo_new_image", "strip1_image", "strip2_image"]
 const PAGE_SLOT_IDS = ["category_default", "shop_image", "deals_image", "best_sellers_image", "new_arrivals_image", "top_stores_image", "track_image"]
 
 function slidesKeyOf(slotId: string): SliderSlotKey | null {

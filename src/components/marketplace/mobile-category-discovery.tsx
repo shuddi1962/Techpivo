@@ -1,7 +1,8 @@
 "use client"
 
 import Link from "next/link"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { ShoppingBag, Truck } from "lucide-react"
 import { MARKET_DEPARTMENTS } from "@/lib/marketplace-categories"
 import { marketImage } from "@/lib/marketplace-images"
 import { cn } from "@/lib/utils"
@@ -12,99 +13,132 @@ interface MobileCategoryDiscoveryProps {
 }
 
 /**
- * Mobile-only category browser - the Temu-style two-pane browse screen:
- * a vertical department rail on the left and a "Shop by category" circle
- * grid on the right showing the selected department's subcategories (or
- * every department under "Featured"). Real product photos only - a tile
- * without a photo shows a letter chip, never stock imagery.
+ * Mobile-only "All Your Essentials in One Place" category grid (the Jumia
+ * home layout): a 4-column grid of circular category tiles with labels,
+ * plus "Shop All" and "Send Package" shortcuts. Real product photos only -
+ * a tile without a photo shows a navy letter chip, never stock imagery.
+ * Missing covers are filled from the batched category-covers endpoint in
+ * one request (not a per-tile fan-out).
  */
 export function MobileCategoryDiscovery({
   className,
   covers,
 }: { className?: string } & MobileCategoryDiscoveryProps) {
-  const [active, setActive] = useState<string>(MARKET_DEPARTMENTS[0]?.slug || "")
+  const [extra, setExtra] = useState<Map<string, string>>(new Map())
+  const attemptedRef = useRef(false)
 
-  const deptTiles = useMemo(
-    () =>
-      MARKET_DEPARTMENTS.map((d) => ({
-        name: d.name,
-        slug: d.slug,
-        href: `/marketplace/category/${d.slug}`,
-        image: covers?.get(d.slug) || "",
-      })),
-    [covers]
-  )
-
-  const activeDept = MARKET_DEPARTMENTS.find((d) => d.slug === active)
-  const subTiles = useMemo(() => {
-    if (!activeDept) return []
-    return (activeDept.subs || []).map((s) => ({
-      name: s.name,
-      slug: s.slug,
-      href: `/marketplace/category/${s.slug}`,
-      image: covers?.get(s.slug) || covers?.get(activeDept.slug) || "",
+  const tiles = useMemo((): Array<{ name: string; href: string; image: string; letter: string; special?: "catalog" | "truck" }> => {
+    const depts = MARKET_DEPARTMENTS.map((d) => ({
+      name: d.name,
+      href: `/marketplace/category/${d.slug}`,
+      image: covers?.get(d.slug) || extra.get(d.slug) || "",
+      letter: d.name.charAt(0),
     }))
-  }, [activeDept, covers])
+    return [
+      { name: "Shop All", href: "/marketplace/shop", image: "", letter: "", special: "catalog" as const },
+      ...depts.slice(0, 13),
+      { name: "Send Package", href: "/marketplace/track", image: "", letter: "", special: "truck" as const },
+    ]
+  }, [covers, extra])
 
-  const tiles = subTiles.length > 0 ? subTiles : deptTiles
-  const heading = activeDept ? `All ${activeDept.name} categories` : "Shop by category"
+  // Fill any tile still missing artwork with ONE batched request.
+  useEffect(() => {
+    if (attemptedRef.current) return
+    const missing = tiles.filter((t) => !t.image && !t.special).map((t) => t.href.split("/").pop() || "")
+    if (missing.length === 0) return
+    attemptedRef.current = true
+    let alive = true
+    const load = async () => {
+      try {
+        const res = await fetch(`/api/marketplace/category-covers?slugs=${encodeURIComponent(missing.join(","))}`, {
+          cache: "no-store",
+        })
+        const data = await res.json().catch(() => null)
+        const map: Record<string, string[]> = data?.covers && typeof data.covers === "object" ? data.covers : {}
+        if (!alive) return
+        setExtra((prev) => {
+          const next = new Map(prev)
+          for (const slug of missing) {
+            const img = map[slug]?.[0]
+            if (img && !next.has(slug)) next.set(slug, img)
+          }
+          return next
+        })
+      } catch {
+        // letter chips stay
+      }
+    }
+    void load()
+    return () => {
+      alive = false
+    }
+  }, [tiles])
 
   return (
-    <section className={cn("bg-white mb-4 overflow-hidden", className)}>
-      <div className="flex min-h-[420px]">
-        {/* Left rail - departments (Featured + every department) */}
-        <div className="w-[112px] shrink-0 border-r border-[#E2E8F0] bg-[#F8FAFC] overflow-y-auto max-h-[520px]">
-
-          {MARKET_DEPARTMENTS.map((d) => (
-            <button
-              key={d.slug}
-              type="button"
-              onClick={() => setActive(d.slug)}
-              className={cn(
-                "w-full px-3 py-3 text-left text-[12px] leading-tight transition-colors border-l-[3px]",
-                active === d.slug
-                  ? "border-l-[#FF6B00] bg-white font-bold text-[#0F172A]"
-                  : "border-l-transparent font-medium text-slate-600"
+    <section className={cn("bg-white rounded-2xl px-3 pt-4 pb-5 mb-4 shadow-sm", className)}>
+      <h2 className="text-[17px] font-extrabold text-[#0F172A] mb-3.5 px-1">
+        All Your Essentials in One Place
+      </h2>
+      <div className="grid grid-cols-4 gap-x-2 gap-y-4">
+        {tiles.map((t) => (
+          <Link
+            key={t.name}
+            href={t.href}
+            className="flex flex-col items-center gap-1.5 min-w-0"
+          >
+            <div className="relative w-full aspect-square overflow-hidden rounded-full">
+              {t.special === "catalog" ? (
+                <span
+                  className="flex h-full w-full items-center justify-center text-white"
+                  style={{ background: "linear-gradient(135deg,#111827,#1F2937)" }}
+                  aria-hidden
+                >
+                  <ShoppingBag className="h-7 w-7" />
+                </span>
+              ) : t.special === "truck" ? (
+                <span
+                  className="flex h-full w-full items-center justify-center text-white"
+                  style={{ background: "linear-gradient(135deg,#FF8A00,#FF6B00)" }}
+                  aria-hidden
+                >
+                  <Truck className="h-7 w-7" />
+                </span>
+              ) : t.image ? (
+                <>
+                  <span
+                    className="absolute inset-0 flex items-center justify-center text-white text-xl font-extrabold"
+                    style={{ background: "linear-gradient(135deg,#0F172A,#334155)" }}
+                    aria-hidden
+                  >
+                    {t.letter}
+                  </span>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={marketImage(t.image)}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    className="relative h-full w-full object-cover"
+                    onError={(e) => {
+                      e.currentTarget.style.display = "none"
+                    }}
+                  />
+                </>
+              ) : (
+                <span
+                  className="flex h-full w-full items-center justify-center text-white text-xl font-extrabold"
+                  style={{ background: "linear-gradient(135deg,#0F172A,#334155)" }}
+                  aria-hidden
+                >
+                  {t.letter}
+                </span>
               )}
-            >
-              {d.name}
-            </button>
-          ))}
-        </div>
-
-        {/* Right content - circular category tiles */}
-        <div className="flex-1 min-w-0 px-3 py-4">
-          <h2 className="text-[15px] font-bold text-[#0F172A] mb-3 px-1">{heading}</h2>
-          <div className="grid grid-cols-3 gap-2.5">
-            {tiles.map((c) => (
-              <Link
-                key={c.slug}
-                href={c.href}
-                aria-label={`Shop ${c.name}`}
-                className="flex flex-col items-center gap-1.5"
-              >
-                <span className="relative block w-16 h-16 shrink-0 overflow-hidden rounded-full bg-[#F1F5F9] border border-[#E2E8F0] shadow-sm">
-                  {c.image ? (
-                    <img
-                      src={marketImage(c.image)}
-                      alt=""
-                      loading="lazy"
-                      decoding="async"
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-slate-300">
-                      <span className="text-xs font-medium">{c.name.charAt(0)}</span>
-                    </div>
-                  )}
-                </span>
-                <span className="text-[11px] font-medium text-[#0F172A] leading-tight text-center line-clamp-2 max-w-[80px]">
-                  {c.name}
-                </span>
-              </Link>
-            ))}
-          </div>
-        </div>
+            </div>
+            <span className="text-[10.5px] leading-tight font-medium text-[#0F172A] text-center line-clamp-2">
+              {t.name}
+            </span>
+          </Link>
+        ))}
       </div>
     </section>
   )

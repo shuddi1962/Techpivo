@@ -18,7 +18,7 @@ import { MobilePromoNotice } from "./mobile-promo-notice"
 import { MobileAnnouncement } from "./mobile-announcement"
 import { MobileCategoryNav } from "./mobile-category-nav"
 import { MARKETPLACE_BRAND } from "@/lib/marketplace"
-import type { MarketBanners } from "@/lib/marketplace-banners"
+import { linkOf, type MarketBanners } from "@/lib/marketplace-banners"
 import { useMarketCart } from "@/lib/marketplace-cart"
 import { useCompareIds } from "@/lib/marketplace-compare"
 import { SuggestDropdown, useRemoteSuggest } from "./search-suggest"
@@ -389,6 +389,23 @@ const [showBackToTop, setShowBackToTop] = useState(false)
       {/* Keeps the department menu in sync with Admin → Categories */}
       <MarketCategorySync />
       <MarketCommerce />
+      {/* Festival strip - ultra-wide takeover banner pinned to the very top
+          (Admin > Banners > "Top header strip - festival banner"). Shows the
+          uploaded artwork in FULL (never cropped) and links to its destination. */}
+      {(promoBanners?.festival_image || "").trim() && promoBanners ? (
+        <Link
+          href={linkOf(promoBanners, promoBanners.festival_image) || "/marketplace/deals"}
+          className="block w-full bg-white"
+          aria-label="Store festival offer"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={promoBanners.festival_image}
+            alt="Store festival offer"
+            className="block w-full h-auto max-h-[120px] object-cover"
+          />
+        </Link>
+      ) : null}
       {/* utility bar — blue Limited Deal / Black Friday banner (desktop only) */}
       <div className="marketplace-promo-bar mp-bleed hidden md:block relative z-[60] w-full text-white shadow-lg border-b border-white/25" style={{ backgroundImage: `linear-gradient(90deg, ${promoBanners?.promo_bar_from || "#1668DC"}, ${promoBanners?.promo_bar_to || "#0F4FB3"})` }}>
         <div className="mx-auto w-full max-w-[1440px] px-3 sm:px-6 lg:px-10 flex items-center justify-between h-12 text-[11px] sm:text-xs gap-4">

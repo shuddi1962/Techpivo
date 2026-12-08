@@ -48,81 +48,60 @@ export function MobileCategoryNav({ onClose }: MobileCategoryNavProps) {
     new Map()
   )
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const intervalRef2 = useRef<ReturnType<typeof setInterval> | null>(null)
   const mountedRef = useRef(false)
 
   const intervalMs = DEFAULT_ROTATION_INTERVAL_MS
 
-  // ---- Load ALL department images on mount ----
+  // ---- Load ALL department + subcategory images in ONE batched request ----
+  // (the old per-slug fan-out was ~95 parallel requests and tiles stayed
+  // empty on phones; one call fills every map instantly.)
   useEffect(() => {
-    const loadDeptImages = async () => {
-      const images = new Map<string, string[]>()
-      const idx = new Map<string, number>()
-
-      await Promise.all(
-        departments.map(async (dept) => {
-          try {
-            const res = await fetch(
-              `/api/marketplace/department-images?slug=${encodeURIComponent(
-                dept.slug
-              )}`,
-              { cache: "no-store" }
-            )
-            const data = await res.json().catch(() => null)
-            const imgs = Array.isArray(data?.images) ? data.images : []
-            if (imgs.length > 0) {
-              images.set(dept.slug, imgs)
-              idx.set(dept.slug, 0)
-            }
-          } catch {
-            // silently skip
-          }
-        })
-      )
-
-      if (mountedRef.current) {
-        setDeptImages(images)
-        setDeptRotation(idx)
-      }
-    }
-    void loadDeptImages()
-  }, [departments])
-
-  // ---- Load ALL subcategory images for ALL departments on mount ----
-  // so clicking any department shows images instantly (no delay).
-  useEffect(() => {
-    const loadAllSubImages = async () => {
-      const images = new Map<string, string[]>()
-      const idx = new Map<string, number>()
-
-      await Promise.all(
-        departments.flatMap((dept) =>
-          (dept.subs || []).map(async (sub) => {
-            try {
-              const res = await fetch(
-                `/api/marketplace/subcategory-images?slug=${encodeURIComponent(
-                  sub.slug
-                )}`,
-                { cache: "no-store" }
-              )
-              const data = await res.json().catch(() => null)
-              const imgs = Array.isArray(data?.images) ? data.images : []
-              if (imgs.length > 0) {
-                images.set(sub.slug, imgs)
-                idx.set(sub.slug, 0)
-              }
-            } catch {
-              // silently skip
-            }
-          })
+    if (departments.length === 0) return
+    const deptSlugs = departments.map((d) => d.slug)
+    const subSlugs = departments.flatMap((d) => (d.subs || []).map((s) => s.slug))
+    const all = [...deptSlugs, ...subSlugs]
+    if (all.length === 0) return
+    let alive = true
+    const load = async () => {
+      try {
+        const res = await fetch(
+          `/api/marketplace/category-covers?slugs=${encodeURIComponent(all.join(","))}`,
+          { cache: "no-store" }
         )
-      )
-
-      if (mountedRef.current) {
-        setSubImages(images)
-        setSubRotation(idx)
+        const data = await res.json().catch(() => null)
+        const covers: Record<string, string[]> = data?.covers && typeof data.covers === "object" ? data.covers : {}
+        if (!alive) return
+        const deptImgs = new Map<string, string[]>()
+        const deptIdx = new Map<string, number>()
+        const subImgs = new Map<string, string[]>()
+        const subIdx = new Map<string, number>()
+        for (const slug of deptSlugs) {
+          const imgs = covers[slug]
+          if (Array.isArray(imgs) && imgs.length > 0) {
+            deptImgs.set(slug, imgs)
+            deptIdx.set(slug, 0)
+          }
+        }
+        for (const slug of subSlugs) {
+          const imgs = covers[slug]
+          if (Array.isArray(imgs) && imgs.length > 0) {
+            subImgs.set(slug, imgs)
+            subIdx.set(slug, 0)
+          }
+        }
+        setDeptImages(deptImgs)
+        setDeptRotation(deptIdx)
+        setSubImages(subImgs)
+        setSubRotation(subIdx)
+      } catch {
+        // tiles fall back to letter chips
       }
     }
-    void loadAllSubImages()
+    void load()
+    return () => {
+      alive = false
+    }
   }, [departments])
 
   // ---- Auto-rotate department images every intervalMs ----
@@ -152,7 +131,7 @@ export function MobileCategoryNav({ onClose }: MobileCategoryNavProps) {
   useEffect(() => {
     if (!mountedRef.current || subImages.size === 0) return
 
-    intervalRef.current = setInterval(() => {
+    intervalRef2.current = setInterval(() => {
       setSubRotation((prev) => {
         const next = new Map(prev)
         let changed = false
@@ -167,7 +146,7 @@ export function MobileCategoryNav({ onClose }: MobileCategoryNavProps) {
     }, intervalMs)
 
     return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current)
+      if (intervalRef2.current) clearInterval(intervalRef2.current)
     }
   }, [subImages, intervalMs])
 
@@ -177,6 +156,7 @@ export function MobileCategoryNav({ onClose }: MobileCategoryNavProps) {
     return () => {
       mountedRef.current = false
       if (intervalRef.current) clearInterval(intervalRef.current)
+      if (intervalRef2.current) clearInterval(intervalRef2.current)
     }
   }, [])
 
@@ -249,8 +229,12 @@ export function MobileCategoryNav({ onClose }: MobileCategoryNavProps) {
                         className="w-full h-full object-cover"
                       />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center text-slate-300">
-                        <span className="text-[9px]">
+                      <div
+                        className="w-full h-full flex items-center justify-center text-white font-extrabold"
+                        style={{ background: "linear-gradient(135deg,#0F172A,#334155)" }}
+                        aria-hidden
+                      >
+                        <span className="text-[11px]">
                           {dept.name.charAt(0)}
                         </span>
                       </div>
@@ -305,17 +289,35 @@ export function MobileCategoryNav({ onClose }: MobileCategoryNavProps) {
                       >
                         {img ? (
                           <div className="relative w-full aspect-square overflow-hidden rounded-xl bg-white border border-[#E2E8F0] group">
+                            <span
+                              className="absolute inset-0 flex items-center justify-center text-white text-xl font-extrabold"
+                              style={{ background: "linear-gradient(135deg,#0F172A,#334155)" }}
+                              aria-hidden
+                            >
+                              {sub.name.charAt(0)}
+                            </span>
                             <img
                               src={marketImage(img)}
                               alt=""
                               loading="lazy"
                               decoding="async"
-                              className={`w-full h-full object-cover transition-opacity duration-500 ${
+                              className={`relative w-full h-full object-cover transition-opacity duration-500 ${
                                 hasRotating ? "group-hover:opacity-90" : ""
                               }`}
+                              onError={(e) => {
+                                e.currentTarget.style.display = "none"
+                              }}
                             />
                           </div>
-                        ) : null}
+                        ) : (
+                          <div
+                            className="w-full aspect-square overflow-hidden rounded-xl flex items-center justify-center text-white text-xl font-extrabold"
+                            style={{ background: "linear-gradient(135deg,#0F172A,#334155)" }}
+                            aria-hidden
+                          >
+                            {sub.name.charAt(0)}
+                          </div>
+                        )}
                         <span className="text-[11px] font-medium text-[#0F172A] leading-tight text-center line-clamp-2">
                           {sub.name}
                         </span>
