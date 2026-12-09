@@ -37,11 +37,15 @@ export function productDiscount(
 ): Discount {
   const merchPct = salePctOf(merch, productId)
   const productPct = p.sale_pct != null && Number.isFinite(p.sale_pct) && p.sale_pct > 0 && p.sale_pct < 100 ? Math.round(p.sale_pct) : null
+  const optedIn = merch?.[productId]?.sale === true || merchPct > 0 || productPct != null
   const pct = productPct ?? merchPct
-  if (Number.isFinite(pct) && pct > 0 && pct < 100) {
+  // Only compute a discount from the price difference when the product is
+  // explicitly opted in — otherwise every oldPrice > sale_price row would
+  // flash a badge the admin never approved.
+  if (optedIn && Number.isFinite(pct) && pct > 0 && pct < 100) {
     return { pct, oldPrice: computeOldPrice(p.price, pct) ?? null }
   }
-  if (p.oldPrice && p.oldPrice > p.price) {
+  if (optedIn && p.oldPrice && p.oldPrice > p.price) {
     return { pct: Math.round((1 - p.price / p.oldPrice) * 100), oldPrice: p.oldPrice }
   }
   return { pct: 0, oldPrice: null }

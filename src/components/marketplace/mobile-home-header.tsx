@@ -1,9 +1,10 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Search } from "lucide-react"
 import { useMarketCart } from "@/lib/marketplace-cart"
 import { cn } from "@/lib/utils"
+import { SuggestDropdown, useRemoteSuggest } from "./search-suggest"
 
 const WISH_KEY = "tp_market_wish_v1"
 
@@ -19,10 +20,9 @@ function readWishCount(): number {
 }
 
 /**
- * Mobile search bar - the first row of the hero banner section (same
- * horizontal insets as the hero carousel below it, tight gap between the
- * two so they read as one section under the header). Renders a search
- * input with an orange Search button flush at the right edge of the box.
+ * Mobile search bar — live suggestions like desktop. Product names/pop-ups
+ * appear as you type and link straight to each product page; pressing Enter
+ * runs a full search. Renders within the hero banner section.
  */
 export function MobileHomeHeader({
   className,
@@ -33,29 +33,55 @@ export function MobileHomeHeader({
 }) {
   const [query, setQuery] = useState("")
   const [suggestOpen, setSuggestOpen] = useState(false)
+  const { items: suggestItems, loading: suggestLoading } = useRemoteSuggest(query)
+  const searchBoxRef = useRef<HTMLDivElement>(null)
 
   const cartLines = useMarketCart()
   const liveCartCount = cartLines.reduce((s, l) => s + l.qty, 0)
   const liveWishCount = readWishCount()
 
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault()
+  // Open the suggestion panel once enough chars are typed; close on submit.
+  useEffect(() => {
+    if (query.trim().length >= 2 && query.trim() !== "") setSuggestOpen(true)
+    else setSuggestOpen(false)
+  }, [query])
+
+  useEffect(() => {
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as Node
+      if (searchBoxRef.current && !searchBoxRef.current.contains(t)) setSuggestOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSuggestOpen(false)
+    }
+    document.addEventListener("mousedown", onDown)
+    document.addEventListener("keydown", onKey)
+    return () => {
+      document.removeEventListener("mousedown", onDown)
+      document.removeEventListener("keydown", onKey)
+    }
+  }, [])
+
+  const doSearch = (q: string) => {
     setSuggestOpen(false)
-    const q = query.trim()
-    if (!q) return
     if (onSearch) {
       onSearch(q)
       return
     }
-    // Full navigation so every store page (and the homepage's mount-time
-    // ?q= handler) picks the query up - a bare router.push would not
-    // re-run the homepage's search effect.
     window.location.assign(`/marketplace?q=${encodeURIComponent(q)}`)
   }
 
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault()
+    const q = query.trim()
+    if (q) doSearch(q)
+  }
+
+  const onPick = () => setSuggestOpen(false)
+
   return (
     <div className={cn("w-full px-3 sm:px-6 lg:px-10 pt-2 pb-0", className)} style={{ marginTop: 0, marginBottom: 0, paddingTop: 8, paddingBottom: 0 }}>
-      <div className="relative w-full rounded-xl overflow-hidden overflow-x-hidden border border-[#CBD5E1] bg-white">
+      <div ref={searchBoxRef} className="relative w-full rounded-xl overflow-hidden overflow-x-hidden border border-[#CBD5E1] bg-white">
         <form className="relative flex w-full h-11 m-0" onSubmit={submit} role="search">
           <input
             value={query}
@@ -67,6 +93,13 @@ export function MobileHomeHeader({
             <Search className="h-6 w-6 shrink-0" />
           </button>
         </form>
+        <SuggestDropdown
+          items={suggestItems}
+          loading={suggestLoading}
+          query={query}
+          onPick={onPick}
+          onSubmitAll={() => doSearch(query)}
+        />
       </div>
     </div>
   )

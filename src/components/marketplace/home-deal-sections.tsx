@@ -111,7 +111,7 @@ function SwipeRail({
         type="button"
         aria-label={`Scroll ${label} left`}
         onClick={() => scrollBy(-1)}
-        className="absolute -left-2 top-[38%] flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-md opacity-0 group-hover/rail:opacity-100 transition-opacity"
+        className="absolute -left-2 top-[38%] flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-md opacity-40 group-hover/rail:opacity-100 transition-opacity md:opacity-60 md:group-hover/rail:opacity-100"
       >
         <ChevronLeft className="h-5 w-5" />
       </button>
@@ -119,7 +119,7 @@ function SwipeRail({
         type="button"
         aria-label={`Scroll ${label} right`}
         onClick={() => scrollBy(1)}
-        className="absolute -right-2 top-[38%] flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-md opacity-0 group-hover/rail:opacity-100 transition-opacity"
+        className="absolute -right-2 top-[38%] flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-md opacity-40 group-hover/rail:opacity-100 transition-opacity md:opacity-60 md:group-hover/rail:opacity-100"
       >
         <ChevronRight className="h-5 w-5" />
       </button>
@@ -174,7 +174,7 @@ function discountPctOf(p: DemoProduct, pct: number): number {
 
 function FlashCard({ p, onAdd }: { p: DemoProduct; onAdd?: (id: string) => void }) {
   const d = useProductDiscount(p, p.id)
-  const pct = discountPctOf(p, d.pct)
+  const pct = d.pct
   const title = cleanProductTitle(p.name) || p.name
   const handleAdd = (e?: React.MouseEvent) => {
     if (e) e.stopPropagation()
