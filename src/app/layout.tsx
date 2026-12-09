@@ -159,7 +159,29 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           }}
         />
         <meta name="msvalidate.01" content="CBDA61642FC28CFA7E5EEF624A35DECC" />
+        <Script
+          id="meta-pixel"
+          strategy="afterInteractive"
+          dangerouslySetInnerHTML={{
+            __html: `
+              !function(f,b,e,v,n,t,s)
+              {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+              n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+              if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+              n.queue=[];t=b.createElement(e);t.async=!0;
+              t.src=v;s=b.getElementsByTagName(e)[0];
+              s.parentNode.insertBefore(t,s)}(window, document,'script',
+              'https://connect.facebook.net/en_US/fbevents.js');
+              fbq('init', '1138424625855817');
+              fbq('track', 'PageView');
+            `,
+          }}
+        />
       </head>
+      <noscript dangerouslySetInnerHTML={{
+        __html: `<img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=1138424625855817&ev=PageView&noscript=1" />`,
+      }}
+      />
       <body className="min-h-screen bg-background antialiased">
         <noscript>
           <iframe src="https://www.googletagmanager.com/ns.html?id=GTM-5QPM5TQ5" title="Google Tag Manager" height="0" width="0" style={{ display: "none", visibility: "hidden" }} />
