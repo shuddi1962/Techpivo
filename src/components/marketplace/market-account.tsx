@@ -371,14 +371,14 @@ export function MarketAccount() {
               Browse All →
             </Link>
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-4">
             {recent.map((r) => (
               <Link
                 key={r.id}
                 href={`/marketplace/product/${r.id}`}
-                className="group flex flex-col items-center gap-2"
+                className="group flex w-full min-w-0 flex-col items-center gap-2"
               >
-                <span className="block aspect-square overflow-hidden rounded-xl bg-white border border-[#E2E8F0] shadow-sm transition-all duration-200 group-hover:border-[#FF6B00] group-hover:shadow-md">
+                <span className="block aspect-square w-full overflow-hidden rounded-xl bg-white border border-[#E2E8F0] shadow-sm transition-all duration-200 group-hover:border-[#FF6B00] group-hover:shadow-md">
                   {r.product_image_url ? (
                     <img
                       src={marketImage(r.product_image_url)}
@@ -394,7 +394,7 @@ export function MarketAccount() {
                     />
                   ) : null}
                 </span>
-                <span className="block truncate text-[12px] font-semibold text-[#0F172A] group-hover:text-[#FF6B00] transition-colors">{r.product_name}</span>
+                <span className="block w-full min-w-0 line-clamp-2 text-center text-[12px] font-medium leading-snug text-[#0F172A] group-hover:text-[#FF6B00] transition-colors">{r.product_name}</span>
               </Link>
             ))}
           </div>

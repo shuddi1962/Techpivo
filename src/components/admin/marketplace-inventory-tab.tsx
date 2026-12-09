@@ -20,6 +20,7 @@ import {
   MarketTableShell,
 } from "@/components/admin/marketplace-ui"
 import { cn } from "@/lib/utils"
+import { MarketCategorySync, useMarketplaceTree } from "@/components/marketplace/market-category-store"
 
 interface InventoryProduct {
   id: string
@@ -62,6 +63,9 @@ const money = (v: number | null | undefined): string => {
 
 export function MarketplaceInventoryTab() {
   const [products, setProducts] = useState<InventoryProduct[]>([])
+  // Live category tree — category/subcategory are foreign keys into
+  // marketplace_categories, so the form must only offer real slugs.
+  const departments = useMarketplaceTree()
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState("")
@@ -91,6 +95,8 @@ export function MarketplaceInventoryTab() {
   const [categoryFilter, setCategoryFilter] = useState("")
   const [lowStockOnly, setLowStockOnly] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
+  // Subcategory options follow the picked department (real FK-safe slugs).
+  const activeDept = departments.find((d) => d.slug === form.category_slug)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -263,6 +269,7 @@ export function MarketplaceInventoryTab() {
 
   return (
     <div>
+      <MarketCategorySync />
       <MarketPageBar
         icon={Box}
         title="Inventory"
@@ -455,19 +462,30 @@ export function MarketplaceInventoryTab() {
                 className={marketInputCls}
               />
             </MarketField>
-            <MarketField label="Category slug">
-              <input
+            <MarketField label="Category">
+              <select
                 value={form.category_slug}
-                onChange={(e) => setForm({ ...form, category_slug: e.target.value })}
+                onChange={(e) => setForm({ ...form, category_slug: e.target.value, subcategory_slug: "" })}
                 className={marketInputCls}
-              />
+              >
+                <option value="">No category</option>
+                {departments.map((d) => (
+                  <option key={d.slug} value={d.slug}>{d.name}</option>
+                ))}
+              </select>
             </MarketField>
-            <MarketField label="Subcategory slug">
-              <input
+            <MarketField label="Subcategory">
+              <select
                 value={form.subcategory_slug}
                 onChange={(e) => setForm({ ...form, subcategory_slug: e.target.value })}
                 className={marketInputCls}
-              />
+                disabled={!activeDept || activeDept.subs.length === 0}
+              >
+                <option value="">No subcategory</option>
+                {(activeDept?.subs || []).map((s) => (
+                  <option key={s.slug} value={s.slug}>{s.name}</option>
+                ))}
+              </select>
             </MarketField>
             <MarketField label="Cost ($)">
               <input

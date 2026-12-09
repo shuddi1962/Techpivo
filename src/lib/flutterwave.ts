@@ -44,10 +44,15 @@ export function isFlutterwaveTestMode(secret: string | null | undefined) {
   return !!secret && secret.includes("_TEST")
 }
 
-/** Validate a secret against the gateway (read-only call — no money moves). */
-export async function flutterwaveValidateSecret(secret: string): Promise<{ ok: boolean; message: string; mode: "live" | "test" | "unknown" }> {
+/** Validate a secret against the gateway (read-only call — no money moves).
+ *  `reachable` tells the caller whether the gateway actually answered: when
+ *  it did not, the key is format-valid but unverified — it must still be
+ *  saved (with a warning) instead of silently discarded. */
+export async function flutterwaveValidateSecret(
+  secret: string
+): Promise<{ ok: boolean; message: string; mode: "live" | "test" | "unknown"; reachable: boolean }> {
   if (!isFlutterwaveConfigured(secret)) {
-    return { ok: false, message: "That does not look like a Flutterwave secret key (expected FLWSECK…).", mode: "unknown" }
+    return { ok: false, message: "That does not look like a Flutterwave secret key (expected FLWSECK…).", mode: "unknown", reachable: false }
   }
   const mode: "live" | "test" = isFlutterwaveTestMode(secret) ? "test" : "live"
   try {
@@ -56,14 +61,21 @@ export async function flutterwaveValidateSecret(secret: string): Promise<{ ok: b
       signal: AbortSignal.timeout(20000),
     })
     if (res.ok) {
-      return { ok: true, message: `Key verified — ${mode === "test" ? "test mode" : "live mode"} is active.`, mode }
+      return { ok: true, message: `Key verified — ${mode === "test" ? "test mode" : "live mode"} is active.`, mode, reachable: true }
     }
     if (res.status === 401 || res.status === 403) {
-      return { ok: false, message: "The gateway rejected this key (unauthorized). Check you pasted the SECRET key, not the public key.", mode }
+      return { ok: false, message: "The gateway rejected this key (unauthorized). Check you pasted the SECRET key, not the public key.", mode, reachable: true }
     }
-    return { ok: false, message: `Gateway responded HTTP ${res.status} — the key could not be verified.`, mode }
+    return { ok: false, message: `Gateway responded HTTP ${res.status} — the key could not be verified.`, mode, reachable: true }
   } catch {
-    return { ok: false, message: "Could not reach the gateway to verify the key. The key was still saved.", mode }
+    // Gateway unreachable from here (network/egress) — NOT proof the key is
+    // wrong. Save it and let a real transaction prove it out.
+    return {
+      ok: true,
+      message: "Saved. The gateway could not be reached to verify the key just now — place a test order to confirm checkout works.",
+      mode,
+      reachable: false,
+    }
   }
 }
 

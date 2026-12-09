@@ -40,7 +40,10 @@ function toTwoDecimals(n: number | null | undefined): string {
 }
 
 function availabilityFor(stock: number | null | undefined): string {
-  const s = Number(stock ?? 0)
+  // NULL stock = the supplier doesn't report availability = buyable.
+  // Only an explicit 0 (or less) is out of stock.
+  if (stock == null) return "in_stock"
+  const s = Number(stock)
   if (!Number.isFinite(s) || s <= 0) return "out_of_stock"
   return "in_stock"
 }
@@ -103,14 +106,17 @@ export async function GET(request: NextRequest) {
 
   try {
     const res = (await fetchWithTimeout(
-      supabase
-        .from("affiliate_products")
-        .select(
-          "id,product_name,product_description,product_image_url,original_price,sale_price,category_slug,subcategory_slug,leaf_slug,stock,cj_data,cj_pid,cj_sku,created_at"
-        )
-        .eq("is_active", true)
-        .order("created_at", { ascending: false })
-        .range(offset, offset + limit - 1),
+      Promise.resolve(
+        supabase
+          .from("affiliate_products")
+          .select(
+            "id,product_name,product_description,product_image_url,original_price,sale_price,category_slug,subcategory_slug,leaf_slug,stock,cj_data,cj_pid,cj_sku,created_at"
+          )
+          .eq("is_active", true)
+          .or("stock.is.null,stock.gt.0")
+          .order("created_at", { ascending: false })
+          .range(offset, offset + limit - 1)
+      ),
       25000
     )) as {
       data: Array<{

@@ -179,7 +179,10 @@ export function ProductDetailMobile({
         }) || null
       : null
   const price = selected?.price ?? basePrice
-  const inStock = selected?.stock != null ? selected.stock > 0 : (p.stock ?? 0) > 0
+  // NULL stock = the supplier doesn't report availability = buyable (the
+  // CJ catalog never fills stock). Only an explicit 0 (or less) is sold
+  // out — same rule as the desktop PDP and server checkout.
+  const inStock = selected?.stock != null ? selected.stock > 0 : p.stock != null ? p.stock > 0 : true
 
   const rewritten = useMemo(() => rewriteProduct(p.product_name, p.product_description), [p.product_name, p.product_description])
   const brandName = (typeof p.cj_data === "object" && p.cj_data !== null && (p.cj_data as { brand?: string })?.brand)

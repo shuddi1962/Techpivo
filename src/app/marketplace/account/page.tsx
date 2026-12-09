@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function MarketplaceAccountPage() {
   return (
-    <StorePageShell trail={[{ label: "My Account" }]}>
+    <StorePageShell trail={[{ label: "My Account" }]} hideFooter>
       <MarketAccount />
     </StorePageShell>
   )

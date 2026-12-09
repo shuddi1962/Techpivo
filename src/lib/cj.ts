@@ -1110,9 +1110,12 @@ export async function cjSyncCatalog(opts: {
     pageSize: Math.min(opts.limit ?? 10, 50),
     productNameEn: opts.keyword,
   })
-  return (found.list || []).map((cj) =>
-    mapCjToAffiliate(cj, { categorySlug: opts.categorySlug ?? null, subcategorySlug: opts.subcategorySlug ?? null })
-  )
+  // Out-of-stock listings are never imported (store rule).
+  return (found.list || [])
+    .filter((cj) => isCjInStock(cj))
+    .map((cj) =>
+      mapCjToAffiliate(cj, { categorySlug: opts.categorySlug ?? null, subcategorySlug: opts.subcategorySlug ?? null })
+    )
 }
 
 /** Store pricing rule: 20% margin over CJ cost with a $1.50 absolute floor,
@@ -1143,6 +1146,10 @@ export function mapCjToAffiliate(
   const sale = cost > 0 ? withMargin(cost) : null
   const original = cost > 0 && sale ? Math.max(Math.round(cost * MARKET_COMPARE * 100) / 100, Math.round(sale * 1.25 * 100) / 100) : null
   const name = (cj.productNameEn || `CJ Product ${cj.pid}`).slice(0, 200)
+  // Real supplier availability. CJ lists warehouseInventoryNum on most
+  // listings — an explicitly out-of-stock item is NEVER published (see
+  // isCjInStock); unknown availability stays NULL = "not tracked".
+  const inv = typeof cj.inventory === "number" && Number.isFinite(cj.inventory) ? cj.inventory : null
   return {
     program_key: "cjdropshipping",
     product_name: name,
@@ -1164,5 +1171,15 @@ export function mapCjToAffiliate(
     // The supplier SKU — the second (safer) duplicate key: the same CJ
     // product can be reached through different product ids.
     cj_sku: (extra?.cjSku || cj.sku || "").slice(0, 120) || null,
+    stock: inv,
   }
+}
+
+/** Import gate: a product CJ reports as out of stock is never published.
+ *  Unknown availability (no inventory field) passes — the display layer
+ *  treats NULL stock as "not tracked", only an explicit 0 hides a product. */
+export function isCjInStock(cj: unknown): boolean {
+  const inv = (cj as { inventory?: number | null } | null | undefined)?.inventory
+  if (typeof inv !== "number" || !Number.isFinite(inv)) return true
+  return inv > 0
 }

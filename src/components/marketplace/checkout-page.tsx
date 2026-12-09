@@ -7,7 +7,7 @@ import { ArrowLeft, Loader2, Lock, RotateCcw, ShieldCheck, Truck } from "lucide-
 import { createClient } from "@/lib/supabase/client"
 import { marketImage } from "@/lib/marketplace-images"
 import { clearCart, getCart, useMarketCart } from "@/lib/marketplace-cart"
-import { useMarketCurrency } from "@/lib/marketplace-pricing"
+import { useMarketCurrency, useFxRate } from "@/lib/marketplace-pricing"
 import { MarketPrice } from "./market-price"
 import {
   SHIP_COUNTRIES, FREE_SHIP_THRESHOLD_USD,
@@ -29,6 +29,10 @@ interface Row {
 export function CheckoutPage() {
   const router = useRouter()
   const cart = useMarketCart()
+  // The exact display currency + rate the totals below are converted with —
+  // shown next to the USD charge so the shopper knows precisely what they pay.
+  const displayCurrency = useMarketCurrency()
+  const displayRate = useFxRate(displayCurrency)
   const [rows, setRows] = useState<Row[]>([])
   const [loading, setLoading] = useState(true)
   const [paying, setPaying] = useState(false)
@@ -356,7 +360,14 @@ export function CheckoutPage() {
             <span className="text-right">
               <MarketPrice usd={totalUsd} className="block text-2xl font-extrabold text-[#0F172A]" />
               <span className="block text-xs text-slate-500">
-                Payment processed in USD
+                {displayCurrency === "USD" ? (
+                  "Payment processed in USD"
+                ) : (
+                  <>
+                    You pay exactly <span className="font-semibold text-slate-700">${totalUsd.toFixed(2)} USD</span>
+                    {" "}· shown at 1 USD = {displayRate.toLocaleString()} {displayCurrency}
+                  </>
+                )}
               </span>
             </span>
           </div>

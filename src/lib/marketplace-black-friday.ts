@@ -18,7 +18,8 @@ interface CandidateProduct {
   category_slug: string | null
   subcategory_slug: string | null
   is_active: boolean
-  stock_quantity: number
+  /** Live availability on affiliate_products (NULL = not tracked). */
+  stock: number | null
   clicks: number | null
   conversions: number | null
 }
@@ -123,8 +124,9 @@ export async function buildBlackFridayPlan(): Promise<BlackFridayPlan> {
   const rows = ((products || []) as unknown as CandidateProduct[]).filter((p) => {
     const sale = Number(p.sale_price ?? p.original_price ?? 0)
     const cost = Number(p.cost_usd ?? 0)
-    const ship = Number(p.shipping_cost_usd ?? 0)
-    const stock = Number(p.stock_quantity ?? 0)
+    // `stock` is the live availability column (NULL = not tracked = sellable;
+    // only an explicit 0 excludes the product from the campaign).
+    const stock = p.stock == null ? 1 : Number(p.stock)
     return sale > 0 && cost >= 0 && stock > 0
   })
 

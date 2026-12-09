@@ -95,8 +95,6 @@ export function MarketplaceMegaMenu({
   menuBg,
   menuText,
   isPrimary,
-  promoBanners,
-  promoOn,
   onClose,
 }: MarketplaceMegaMenuProps) {
   const [panelOpen, setPanelOpen] = useState(false)
@@ -346,53 +344,6 @@ export function MarketplaceMegaMenu({
             </div>
           </div>
 
-          {/* Promo row - pinned footer, always visible under the panel */}
-          <div className="shrink-0 border-t border-[#E2E8F0] bg-white px-6 py-4">
-            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
-              {promoBanners?.flash_image && promoOn ? (
-                <Link
-                  href={promoBanners.specials_link || "/marketplace#flash-deals"}
-                  onClick={navigateAway}
-                  className="group relative rounded-xl overflow-hidden h-24 lg:h-28 block"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={promoBanners.flash_image}
-                    alt="Christmas Specials"
-                    className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/55 to-transparent flex items-end p-3">
-                    <span className="flex items-center gap-1.5 text-white text-xs font-bold">
-                      <Flame className="h-3.5 w-3.5" />
-                      {promoBanners.flash_title || "Christmas Specials"}
-                    </span>
-                  </div>
-                </Link>
-              ) : null}
-              {departments
-                .filter((d) => d.slug !== activeDept && d.image)
-                .slice(0, promoBanners?.flash_image && promoOn ? 2 : 3)
-                .map((d) => (
-                  <Link
-                    key={`promo-${d.slug}`}
-                    href={`/marketplace/category/${d.slug}`}
-                    onClick={navigateAway}
-                    className="group relative rounded-xl overflow-hidden h-24 lg:h-28 block bg-[#F8FAFC]"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={d.image}
-                      alt={d.name}
-                      loading="lazy"
-                      className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/55 to-transparent flex items-end p-3">
-                      <span className="text-white text-xs font-bold truncate">Shop {d.name}</span>
-                    </div>
-                  </Link>
-                ))}
-            </div>
-          </div>
         </div>
       )}
     </div>

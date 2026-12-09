@@ -90,7 +90,43 @@ export default async function MarketplaceProductPage({ params }: { params: { id:
     12000
   )) as { data: DbProduct | null; error: { message: string } | null } | null
   if (!prodRes || prodRes.error) return notFound()
-  const { data: product, error: productError } = prodRes
+  let product = prodRes.data
+  if (product) {
+    // never expose supplier internals below
+  } else {
+    // TechPivo-owned warehouse product (marketplace_products) — same page,
+    // same buy box. Fall back only when the id is not a CJ catalogue row.
+    const invRes = (await fetchWithTimeout(
+      supabase
+        .from("marketplace_products")
+        .select("id,name,description,main_image_url,compare_at_price_usd,sale_price_usd,category_slug,subcategory_slug,stock_quantity,sku")
+        .eq("id", params.id)
+        .eq("is_active", true)
+        .maybeSingle(),
+      12000
+    )) as { data: Record<string, unknown> | null } | null
+    const inv = invRes?.data
+    if (!inv) notFound()
+    const sale = Number(inv.sale_price_usd ?? 0) || null
+    const compare = Number(inv.compare_at_price_usd ?? 0) || null
+    product = {
+      id: String(inv.id),
+      product_name: String(inv.name || "TechPivo product"),
+      product_description: typeof inv.description === "string" ? inv.description : null,
+      product_image_url: typeof inv.main_image_url === "string" ? inv.main_image_url : null,
+      original_price: compare != null && sale != null && compare > sale ? compare : sale,
+      sale_price: sale,
+      program_key: "TechPivo Market",
+      category_slug: (inv.category_slug as string | null) ?? null,
+      subcategory_slug: (inv.subcategory_slug as string | null) ?? null,
+      stock: Number(inv.stock_quantity ?? 0),
+      clicks: 0,
+      cj_data: null,
+      cj_pid: null,
+      cj_sku: typeof inv.sku === "string" ? inv.sku : null,
+    } as DbProduct
+  }
+  const { error: productError } = prodRes
   if (productError) return notFound()
   if (!product) notFound()
   // Never expose supplier internals to the storefront.

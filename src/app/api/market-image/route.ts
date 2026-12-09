@@ -62,7 +62,9 @@ export async function GET(req: NextRequest) {
     return new NextResponse(upstream.body, {
       headers: {
         "Content-Type": ct,
-        "Cache-Control": "public, max-age=86400, immutable",
+        // Edge-cache every supplier image aggressively: the proxy is the
+        // single biggest first-paint cost on category/product pages.
+        "Cache-Control": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=2592000, immutable",
       },
     })
   } catch {

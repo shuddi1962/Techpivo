@@ -49,14 +49,14 @@ export function ShopCollections({
   const visible = showAll ? ordered : ordered.slice(0, 10)
 
   return (
-    <section aria-label="Shop by collections" className="bg-white rounded-2xl p-5 shadow-sm">
+    <section aria-label="Shop by collections" className="hidden md:block bg-white rounded-2xl p-5 shadow-sm">
       <div className="mb-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#F59E0B]/10 text-[#F59E0B]">
             <ShoppingBag className="h-3.5 w-3.5" />
           </span>
           <div>
-            <h2 className="text-lg font-bold text-[#0F172A]">Shop By Collections</h2>
+            <h2 className="text-lg font-semibold text-[#0F172A]">Shop By Collections</h2>
             <p className="text-[11px] text-slate-500 font-medium">
               {collections.length} categories · shop by department
             </p>
@@ -66,37 +66,27 @@ export function ShopCollections({
           type="button"
           onClick={() => setShowAll((v) => !v)}
           aria-expanded={showAll}
-          className="inline-flex shrink-0 items-center gap-0.5 text-[13px] font-bold uppercase tracking-wide text-[#B45309] hover:text-[#F59E0B] transition-colors"
+          className="inline-flex shrink-0 items-center gap-0.5 text-[13px] font-semibold uppercase tracking-wide text-[#B45309] hover:text-[#F59E0B] transition-colors"
         >
           {showAll ? "See Less" : "See All"} <ChevronRight className="h-4 w-4" />
         </button>
       </div>
 
-      {/* Grid of square collection cards — 2/3/4/5 per row by breakpoint */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+      {/* Grid of square collection cards — 3/4/5 per row by breakpoint */}
+      <div className="grid grid-cols-3 gap-3 md:grid-cols-4 lg:grid-cols-5">
         {visible.map((c) => (
           <CollectionTile key={c.slug} item={c} />
         ))}
-      </div>
-
-      {/* Mobile: horizontal slide row of collection tiles */}
-      <div className="md:hidden overflow-x-auto pb-2 snap-x scroll-smooth" style={{ scrollbarWidth: "none" }}>
-        <div className="flex gap-3 min-w-max">
-          {visible.map((c) => (
-            <CollectionTile key={c.slug} item={c} mobile />
-          ))}
-        </div>
       </div>
     </section>
   )
 }
 
-function CollectionTile({ item, mobile }: { item: CollectionItem; mobile?: boolean }) {
+function CollectionTile({ item }: { item: CollectionItem }) {
   const [idx, setIdx] = useState(0)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   // Never crash on a missing images array (old/foreign CollectionItems).
   const images = (Array.isArray(item.images) ? item.images : []).filter(Boolean)
-  const cover = item.image || images[0] || ""
 
   // Auto-rotate through the department's product photos every 4 seconds.
   useEffect(() => {
@@ -109,19 +99,18 @@ function CollectionTile({ item, mobile }: { item: CollectionItem; mobile?: boole
     }
   }, [images])
 
-  const cls = mobile ? "shrink-0 w-48 group flex flex-col items-center gap-2" : "min-w-0 group flex flex-col items-start gap-3"
-  const imgCls = "h-full w-full object-contain transition-transform duration-500 group-hover:scale-105"
-  const tileAspect = mobile ? "aspect-square w-full p-3" : "aspect-[1/1] w-full p-4"
+  const cls = "min-w-0 group flex flex-col items-start gap-2"
+  const imgCls = "h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
 
   return (
     <div className={cls}>
-      <div className="min-w-0">
+      <div className="min-w-0 w-full">
         <Link
           href={item.href}
           aria-label={`View ${item.name} collection`}
           className="block min-w-0"
         >
-            <span className={`block relative ${tileAspect} overflow-hidden rounded-xl bg-[#F1F5F9] p-4 transition-all duration-300 group-hover:bg-[#E8EEF4] group-hover:-translate-y-1 group-hover:shadow-md`}>
+            <span className="block relative aspect-square w-full overflow-hidden rounded-xl bg-[#F1F5F9] transition-all duration-300 group-hover:-translate-y-1 group-hover:shadow-md">
               {images.length > 0 ? (
                 <span className="relative block h-full w-full">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -129,7 +118,7 @@ function CollectionTile({ item, mobile }: { item: CollectionItem; mobile?: boole
                 </span>
               ) : (
                 <div className="h-full w-full flex items-center justify-center rounded-xl" style={{ background: "linear-gradient(135deg,#0F172A,#334155)" }}>
-                  <span className="text-2xl font-extrabold text-white/90">{(item.name || "?").charAt(0)}</span>
+                  <span className="text-2xl font-semibold text-white/90">{(item.name || "?").charAt(0)}</span>
                 </div>
               )}
             </span>

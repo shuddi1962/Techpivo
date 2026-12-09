@@ -65,7 +65,13 @@ export async function fetchStoreProducts(opts?: {
   const timeout = opts?.timeoutMs ?? 20000
   try {
     const supabase = createPublicClient()
-    let q = supabase.from("affiliate_products").select(COLS).eq("is_active", true)
+    let q = supabase
+      .from("affiliate_products")
+      .select(COLS)
+      .eq("is_active", true)
+      // Out of stock = hidden store-wide (explicit 0 or less). NULL stock
+      // means the supplier doesn't report availability and stays visible.
+      .or("stock.is.null,stock.gt.0")
 
     // Department-level: match category_slug exactly to the dept slug.
     if (opts?.categorySlug) {
@@ -89,12 +95,31 @@ export async function fetchStoreProducts(opts?: {
     else q = q.order("created_at", { ascending: false })
     q = q.limit(Math.min(opts?.limit ?? 100, 200))
 
-  const [prodRes, revRes] = await Promise.all([
+  const [prodRes, revRes, invRes] = await Promise.all([
     fetchWithTimeout(Promise.resolve(q), timeout) as Promise<{ data: RawProduct[] | null; error: { message: string } | null } | null>,
     fetchWithTimeout(
       Promise.resolve(supabase.from("marketplace_reviews").select("product_id,rating").limit(2000)),
       timeout
     ) as Promise<{ data: Array<{ product_id: string; rating: number }> | null } | null>,
+    // TechPivo-owned warehouse stock (fulfilment_type = inventory) sells on
+    // the same shelves as the CJ catalogue (same category scoping).
+    (() => {
+      let invQ = supabase
+        .from("marketplace_products")
+        .select("id,name,description,main_image_url,compare_at_price_usd,sale_price_usd,is_featured,stock_quantity,created_at,category_slug,subcategory_slug")
+        .eq("is_active", true)
+        .eq("fulilment_type", "inventory")
+        .gt("stock_quantity", 0)
+      if (opts?.categorySlug) invQ = invQ.eq("category_slug", opts.categorySlug)
+      if (opts?.subcategorySlug) invQ = invQ.eq("subcategory_slug", opts.subcategorySlug)
+      if (opts?.slugs && opts.slugs.length > 0) {
+        invQ = invQ.or(`category_slug.in.(${opts.slugs.join(",")}),subcategory_slug.in.(${opts.slugs.join(",")})`)
+      }
+      return fetchWithTimeout(
+        Promise.resolve(invQ.order("created_at", { ascending: false }).limit(100)),
+        timeout
+      ) as Promise<{ data: Array<Record<string, unknown>> | null } | null>
+    })(),
   ])
   // Never throw on a slow/unavailable database — render the page with an
   // honest empty state instead of the route error page.
@@ -106,10 +131,34 @@ export async function fetchStoreProducts(opts?: {
     cur.n += 1
     stats.set(r.product_id, cur)
   }
-    return ((prodRes.data || []) as RawProduct[]).map((p) => {
-      const st = stats.get(p.id)
-      return sanitize(p, st && st.n > 0 ? st.sum / st.n : 0, st?.n ?? 0)
+  const out: StoreProduct[] = ((prodRes.data || []) as RawProduct[]).map((p) => {
+    const st = stats.get(p.id)
+    return sanitize(p, st && st.n > 0 ? st.sum / st.n : 0, st?.n ?? 0)
+  })
+  for (const r of invRes?.data || []) {
+    const id = String(r.id || "")
+    if (!id || out.some((p) => p.id === id)) continue
+    const sale = Number(r.sale_price_usd ?? 0) || null
+    const compare = Number(r.compare_at_price_usd ?? 0) || null
+    out.push({
+      id,
+      product_name: String(r.name || "TechPivo product"),
+      product_description: typeof r.description === "string" ? r.description : "",
+      product_image_url: typeof r.main_image_url === "string" ? marketImage(r.main_image_url) : null,
+      original_price: compare != null && sale != null && compare > sale ? compare : sale,
+      sale_price: sale,
+      program_key: "TechPivo Market",
+      is_featured: !!r.is_featured,
+      stock: Number(r.stock_quantity ?? 0),
+      clicks: 0,
+      created_at: String(r.created_at || ""),
+      category_slug: (r.category_slug as string | null) ?? null,
+      subcategory_slug: (r.subcategory_slug as string | null) ?? null,
+      rating: 0,
+      reviews: 0,
     })
+  }
+  return out
   } catch {
     // Client construction or network failure - same honest empty state
     // (never surface the route error page for a slow database).

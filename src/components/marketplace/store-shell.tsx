@@ -7,9 +7,12 @@ import { MarketplaceFooter, MarketplaceHeader } from "./marketplace-header"
 export function StorePageShell({
   trail,
   children,
+  hideFooter = false,
 }: {
   trail: Array<{ label: string; href?: string }>
   children: React.ReactNode
+  /** Account/dashboard pages run their own compact layout — no big footer. */
+  hideFooter?: boolean
 }) {
   return (
     <div className="w-full bg-[#F8FAFC] min-h-screen marketplace-body">
@@ -30,7 +33,7 @@ export function StorePageShell({
         </nav>
         {children}
       </main>
-      <MarketplaceFooter />
+      {!hideFooter && <MarketplaceFooter />}
     </div>
   )
 }
@@ -59,7 +62,9 @@ export function CollectionHero({
   // Kicker colour must contrast: amber on dark, white on orange/red.
   const kickerCls = theme === "dark" ? "text-[#F59E0B]" : "text-white/90"
   // Uploaded banner: shown in FULL like the homepage hero (h-auto w-full,
-  // never cropped) with the title band beneath — any ratio fits.
+  // never cropped). Per store policy an uploaded banner IS the design — no
+  // text band, buttons or background behind/over it. The heading is kept
+  // screen-reader-only so the page keeps one accessible H1 + SEO title.
   if (image.trim()) {
     const dest = links[image.trim()] || ""
     const heroImg = (
@@ -68,14 +73,10 @@ export function CollectionHero({
     )
     return (
       <section className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-sm">
+        <h1 className="sr-only">{title}</h1>
         {dest ? (
           <Link href={dest} aria-label={title} className="block">{heroImg}</Link>
         ) : heroImg}
-        <div className="p-6 sm:p-8 text-white" style={{ background: bg }}>
-          <p className={`text-[11px] font-bold uppercase tracking-[0.2em] ${kickerCls}`}>{kicker}</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl text-white">{title}</h1>
-          <p className="mt-1 max-w-2xl text-sm text-white/80">{copy}</p>
-        </div>
       </section>
     )
   }

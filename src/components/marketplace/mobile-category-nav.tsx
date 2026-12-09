@@ -13,6 +13,47 @@ interface MobileCategoryNavProps {
 
 const DEFAULT_ROTATION_INTERVAL_MS = 600_000 // 10 minutes
 
+/** Photo-first tile: the letter chip appears ONLY if the photo fails, so
+ *  shoppers never see letter chips while images are still loading. */
+function TileImg({
+  src,
+  letter,
+  className = "",
+  imgClassName = "",
+  letterClassName = "text-xl font-semibold",
+}: {
+  src?: string | null
+  letter: string
+  className?: string
+  imgClassName?: string
+  letterClassName?: string
+}) {
+  const [failed, setFailed] = useState(false)
+  return (
+    <div className={`relative overflow-hidden bg-[#EDF1F6] ${className}`}>
+      {src && !failed ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={marketImage(src)}
+          alt=""
+          loading="eager"
+          decoding="async"
+          className={`w-full h-full object-cover ${imgClassName}`}
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <div
+          className="w-full h-full flex items-center justify-center text-white"
+          style={{ background: "linear-gradient(135deg,#0F172A,#334155)" }}
+          aria-hidden
+        >
+          <span className={letterClassName}>{letter}</span>
+        </div>
+      )}
+    </div>
+  )
+}
+
 /**
  * Mobile-only category navigation — Temu-style split view.
  *
@@ -52,6 +93,15 @@ export function MobileCategoryNav({ onClose }: MobileCategoryNavProps) {
   const mountedRef = useRef(false)
 
   const intervalMs = DEFAULT_ROTATION_INTERVAL_MS
+
+  // Open with the FIRST department already selected so the right pane
+  // shows real subcategories immediately (no "Select a category" empty
+  // state on load).
+  useEffect(() => {
+    if (!selectedDept && departments.length > 0) {
+      setSelectedDept(departments[0])
+    }
+  }, [departments, selectedDept])
 
   // ---- Load ALL department + subcategory images in ONE batched request ----
   // (the old per-slug fan-out was ~95 parallel requests and tiles stayed
@@ -219,27 +269,12 @@ export function MobileCategoryNav({ onClose }: MobileCategoryNavProps) {
                       : "text-slate-700 hover:bg-[#F1F5F9]"
                   }`}
                 >
-                  <div className="relative w-9 h-9 shrink-0 overflow-hidden rounded-full bg-white border border-[#E2E8F0]">
-                    {currentImg ? (
-                      <img
-                        src={marketImage(currentImg)}
-                        alt=""
-                        loading="lazy"
-                        decoding="async"
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <div
-                        className="w-full h-full flex items-center justify-center text-white font-extrabold"
-                        style={{ background: "linear-gradient(135deg,#0F172A,#334155)" }}
-                        aria-hidden
-                      >
-                        <span className="text-[11px]">
-                          {dept.name.charAt(0)}
-                        </span>
-                      </div>
-                    )}
-                  </div>
+                  <TileImg
+                    src={currentImg}
+                    letter={dept.name.charAt(0)}
+                    className="w-9 h-9 shrink-0 rounded-full border border-[#E2E8F0]"
+                    letterClassName="text-[11px] font-semibold"
+                  />
                   <span className={`truncate text-[10px] leading-tight text-center ${
                     isActive ? "font-semibold" : "font-medium"
                   }`}>
@@ -284,40 +319,15 @@ export function MobileCategoryNav({ onClose }: MobileCategoryNavProps) {
                     return (
                       <Link
                         key={sub.slug}
-                        href={`/marketplace/category/${sub.slug}`}
+                        href={`/marketplace/category/${selectedDept.slug}/${sub.slug}`}
                         className="flex flex-col items-center gap-1.5"
                       >
-                        {img ? (
-                          <div className="relative w-full aspect-square overflow-hidden rounded-xl bg-white border border-[#E2E8F0] group">
-                            <span
-                              className="absolute inset-0 flex items-center justify-center text-white text-xl font-extrabold"
-                              style={{ background: "linear-gradient(135deg,#0F172A,#334155)" }}
-                              aria-hidden
-                            >
-                              {sub.name.charAt(0)}
-                            </span>
-                            <img
-                              src={marketImage(img)}
-                              alt=""
-                              loading="lazy"
-                              decoding="async"
-                              className={`relative w-full h-full object-cover transition-opacity duration-500 ${
-                                hasRotating ? "group-hover:opacity-90" : ""
-                              }`}
-                              onError={(e) => {
-                                e.currentTarget.style.display = "none"
-                              }}
-                            />
-                          </div>
-                        ) : (
-                          <div
-                            className="w-full aspect-square overflow-hidden rounded-xl flex items-center justify-center text-white text-xl font-extrabold"
-                            style={{ background: "linear-gradient(135deg,#0F172A,#334155)" }}
-                            aria-hidden
-                          >
-                            {sub.name.charAt(0)}
-                          </div>
-                        )}
+                        <TileImg
+                          src={img}
+                          letter={sub.name.charAt(0)}
+                          className={`w-full aspect-square rounded-xl border border-[#E2E8F0] ${hasRotating ? "opacity-95" : ""}`}
+                          imgClassName="transition-transform duration-500 hover:scale-105"
+                        />
                         <span className="text-[11px] font-medium text-[#0F172A] leading-tight text-center line-clamp-2">
                           {sub.name}
                         </span>

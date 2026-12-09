@@ -10,6 +10,9 @@ export const dynamic = "force-dynamic"
 export const revalidate = 0
 
 const MAX_PER_SLUG = 4
+/** Slugs per query chunk - keeps each result window tightly scoped so one
+ *  busy department can never starve the rest of the requested slugs. */
+const CHUNK = 20
 
 export async function GET(req: Request) {
   try {
@@ -29,23 +32,35 @@ export async function GET(req: Request) {
     }
 
     // Each slug can be a department, subcategory or leaf - probe all three
-    // columns; every slug collects up to MAX_PER_SLUG photos.
+    // columns in small slug chunks so every slug reliably collects up to
+    // MAX_PER_SLUG photos (a single wide window used to return only the
+    // first slugs' rows and leave later tiles blank).
     for (const col of ["category_slug", "subcategory_slug", "leaf_slug"]) {
-      const missing = slugs.filter((s) => (covers[s] || []).length < MAX_PER_SLUG)
-      if (missing.length === 0) break
-      const { data } = await supabase
-        .from("affiliate_products")
-        .select(`${col},product_image_url`)
-        .eq("is_active", true)
-        .in(col, missing)
-        .neq("product_image_url", "")
-        .limit(800)
-      for (const r of data || []) {
-        add((r as Record<string, unknown>)[col], r.product_image_url)
+      for (let i = 0; i < slugs.length; i += CHUNK) {
+        const chunk = slugs
+          .slice(i, i + CHUNK)
+          .filter((s) => (covers[s] || []).length < MAX_PER_SLUG)
+        if (chunk.length === 0) continue
+        const { data } = await supabase
+          .from("affiliate_products")
+          .select(`${col},product_image_url`)
+          .eq("is_active", true)
+          .in(col, chunk)
+          .not("product_image_url", "is", null)
+          .neq("product_image_url", "")
+          .limit(chunk.length * MAX_PER_SLUG)
+        for (const r of data || []) {
+          add((r as Record<string, unknown>)[col], r.product_image_url)
+        }
       }
+      const done = slugs.every((s) => (covers[s] || []).length >= MAX_PER_SLUG)
+      if (done) break
     }
 
-    return NextResponse.json({ covers })
+    return NextResponse.json(
+      { covers },
+      { headers: { "cache-control": "public, s-maxage=300, stale-while-revalidate=600" } },
+    )
   } catch {
     return NextResponse.json({ covers: {} })
   }

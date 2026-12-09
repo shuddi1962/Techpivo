@@ -73,7 +73,7 @@ export function CategoryProductCard({
             alt={p.name}
             loading="lazy"
             decoding="async"
-            className="h-full w-full object-contain transition-transform duration-500 group-hover:scale-105"
+            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
             onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none" }}
           />
         ) : (
@@ -241,7 +241,6 @@ export function CategoryShoppingSection({
   const promoImage = sideBanner || dept.banner_image || dept.image
 
   // Product rail scroll state.
-  const [scrollLeft, setScrollLeft] = useState(0)
   const [canScrollPrev, setCanScrollPrev] = useState(false)
   const [canScrollNext, setCanScrollNext] = useState(false)
 
@@ -301,56 +300,25 @@ export function CategoryShoppingSection({
 
   return (
     <section aria-label={`Shop ${dept.name}`} className="bg-white rounded-2xl border border-[#E2E8F0] shadow-sm overflow-hidden">
-      {/* TOP ROW — title left · subcategory buttons right · subcategory arrows far right */}
-      <div className="px-5 py-4 border-b border-[#E2E8F0] flex items-center gap-3">
-        <div className="flex items-center gap-2 min-w-0">
+      {/* TOP ROW — title, then a full-width swipeable subcategory rail on
+          phones (chips must stay visible) and title | chips | arrows on
+          desktop. Arrows are desktop-only: touch swipes the rail instead. */}
+      <div className="px-4 sm:px-5 py-4 border-b border-[#E2E8F0]">
+        <div className="flex items-center gap-2">
           {Icon && (
-            <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#F59E0B]/10 text-[#F59E0B]">
-              <span className="flex items-center gap-2 px-1" style={{ color: "#FF6B00" }}>
-                <Icon size={13} className="text-[#FF6B00]" />
-              </span>
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#F59E0B]/10">
+              <Icon size={13} className="text-[#FF6B00]" />
             </div>
           )}
-          <h2 className="text-lg font-semibold text-[#0F172A] leading-tight truncate min-w-0">{dept.name}</h2>
-        </div>
-        <div className="flex-1 min-w-0">
-          <div
-            ref={subRailRef}
-            className="flex items-center gap-2 overflow-x-auto pb-1 snap-x shrink-0 min-w-0"
-            style={{ scrollbarWidth: "none", msOverflowStyle: "none" } as React.CSSProperties}
-          >
-            <style>{`.sub-rail-${dept.slug}::-webkit-scrollbar{display:none}`}</style>
-            <button
-              type="button"
-              onClick={() => setSelectedSub(null)}
-              aria-label={`View all ${dept.name} products`}
-              className={`shrink-0 rounded-full border px-3 py-1.5 text-[12px] font-medium whitespace-nowrap transition-colors ${!selectedSub ? "bg-[#FFF1F2] border-[#FF6B00] text-[#FF6B00]" : "bg-white border-[#E2E8F0] text-slate-700 hover:bg-[#F8FAFC] hover:border-[#F59E0B] hover:text-[#B45309]"}`}
-            >
-              All {dept.name.split(" ")[0]}
-            </button>
-            {subLinks.map((s) => (
-              <button
-                key={s.slug}
-                type="button"
-                onClick={() => setSelectedSub(s.slug)}
-                aria-label={`Shop ${s.name}`}
-                aria-pressed={isSubActive(s.slug)}
-                className={`shrink-0 rounded-full border px-3 py-1.5 text-[12px] font-medium whitespace-nowrap transition-colors ${isSubActive(s.slug) ? "bg-[#FFF1F2] border-[#FF6B00] text-[#FF6B00] font-semibold" : "bg-white border-[#E2E8F0] text-slate-700 hover:bg-[#F8FAFC] hover:border-[#F59E0B] hover:text-[#B45309]"}`}
-              >
-                {s.name}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="flex items-center gap-1.5 shrink-0">
+          <h2 className="text-[17px] sm:text-lg font-semibold text-[#0F172A] leading-tight truncate min-w-0">{dept.name}</h2>
           {subLinks.length > 0 && (
-            <>
+            <div className="ml-auto hidden lg:flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={() => scrollSubBy(-320)}
                 disabled={!subCanScrollPrev}
                 aria-label="Scroll subcategories left"
-                className={`shrink-0 flex h-9 w-9 items-center justify-center rounded-full border border-[#E2E8F0] bg-white text-slate-600 hover:bg-[#F8FAFC] transition-colors disabled:opacity-40 disabled:pointer-events-none`}
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E2E8F0] bg-white text-slate-600 hover:bg-[#F8FAFC] transition-colors disabled:opacity-40 disabled:pointer-events-none"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -359,18 +327,45 @@ export function CategoryShoppingSection({
                 onClick={() => scrollSubBy(320)}
                 disabled={!subCanScrollNext}
                 aria-label="Scroll subcategories right"
-                className={`shrink-0 flex h-9 w-9 items-center justify-center rounded-full border border-[#E2E8F0] bg-white text-slate-600 hover:bg-[#F8FAFC] transition-colors disabled:opacity-40 disabled:pointer-events-none`}
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E2E8F0] bg-white text-slate-600 hover:bg-[#F8FAFC] transition-colors disabled:opacity-40 disabled:pointer-events-none"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
-            </>
+            </div>
           )}
+        </div>
+        <div
+          ref={subRailRef}
+          className={`mt-3 flex items-center gap-2 overflow-x-auto pb-1 snap-x snap-mandatory scroll-smooth touch-pan-x overscroll-x-contain min-w-0 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${subLinks.length > 0 ? "lg:pr-24" : ""}`}
+        >
+          <button
+            type="button"
+            onClick={() => setSelectedSub(null)}
+            aria-label={`View all ${dept.name} products`}
+            className={`shrink-0 rounded-full border px-3 py-1.5 text-[12px] font-medium whitespace-nowrap transition-colors ${!selectedSub ? "bg-[#FFF1F2] border-[#FF6B00] text-[#FF6B00]" : "bg-white border-[#E2E8F0] text-slate-700 hover:bg-[#F8FAFC] hover:border-[#F59E0B] hover:text-[#B45309]"}`}
+          >
+            All {dept.name.split(" ")[0]}
+          </button>
+          {subLinks.map((s) => (
+            <button
+              key={s.slug}
+              type="button"
+              onClick={() => setSelectedSub(s.slug)}
+              aria-label={`Shop ${s.name}`}
+              aria-pressed={isSubActive(s.slug)}
+              className={`shrink-0 rounded-full border px-3 py-1.5 text-[12px] font-medium whitespace-nowrap transition-colors ${isSubActive(s.slug) ? "bg-[#FFF1F2] border-[#FF6B00] text-[#FF6B00] font-semibold" : "bg-white border-[#E2E8F0] text-slate-700 hover:bg-[#F8FAFC] hover:border-[#F59E0B] hover:text-[#B45309]"}`}
+            >
+              {s.name}
+            </button>
+          ))}
         </div>
       </div>
 
       {/* MAIN ROW — promo banner LEFT · product carousel RIGHT */}
       <div className="px-5 py-4 flex flex-col lg:flex-row gap-5 items-stretch">
-        {/* Left: category promotional banner (~20-21% width) */}
+        {/* Left: category promotional banner (~20-21% width).
+            An uploaded banner IS the design — no scrim or label over it;
+            the "Shop {dept}" label shows only on the fallback gradient. */}
         <div className="flex-none lg:w-[21%] relative overflow-hidden rounded-xl min-h-[180px] lg:min-h-[220px]" style={{ background: "linear-gradient(135deg, #0F172A 0%, #1e293b 100%)" }}>
           <Link
             href={sideLink || `/marketplace/category/${dept.slug}`}
@@ -378,27 +373,41 @@ export function CategoryShoppingSection({
             className="block h-full w-full"
           >
             {promoImage ? (
-              <img
-                src={marketImage(promoImage)}
-                alt={dept.name}
-                loading="lazy"
-                decoding="async"
-                className="absolute inset-0 h-full w-full object-cover"
-                onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none" }}
-              />
-            ) : null}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-            <div className="absolute bottom-0 left-0 right-0 p-3">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#FF6B00]">Shop</p>
-              <p className="text-sm font-semibold text-white leading-tight">{dept.name}</p>
-            </div>
+              <>
+                <img
+                  src={marketImage(promoImage)}
+                  alt={dept.name}
+                  loading="lazy"
+                  decoding="async"
+                  className="absolute inset-0 h-full w-full object-cover"
+                  onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none" }}
+                />
+                {!sideBanner && (
+                  <>
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+                    <div className="absolute bottom-0 left-0 right-0 p-3">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-[#FF6B00]">Shop</p>
+                      <p className="text-sm font-semibold text-white leading-tight">{dept.name}</p>
+                    </div>
+                  </>
+                )}
+              </>
+            ) : (
+              <div className="absolute bottom-0 left-0 right-0 p-3">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#FF6B00]">Shop</p>
+                <p className="text-sm font-semibold text-white leading-tight">{dept.name}</p>
+              </div>
+            )}
           </Link>
         </div>
 
         {/* Right: horizontal product row (~79-80% width) */}
         <div className="flex-1 min-w-0 relative overflow-hidden">
           <div className="relative block h-full w-full">
-            <div className="showcase-rail flex min-w-0 flex-1 gap-4 overflow-x-auto pb-1 snap-x snap-mandatory" ref={railRef}>
+            <div
+              className="showcase-rail flex min-w-0 flex-1 gap-4 overflow-x-auto pb-1 snap-x snap-mandatory scroll-smooth touch-pan-x overscroll-x-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              ref={railRef}
+            >
               {shownProducts.map((p) => {
                 const href = /^[0-9a-f-]{36}$/i.test(p.id) ? `/marketplace/product/${p.id}` : undefined
                 return (
@@ -422,6 +431,29 @@ export function CategoryShoppingSection({
                 </p>
               )}
             </div>
+            {/* Desktop-only product rail arrows (touch swipes on mobile) */}
+            {shownProducts.length > 3 && (
+              <div className="pointer-events-none absolute inset-y-0 left-0 right-0 hidden lg:block">
+                <button
+                  type="button"
+                  onClick={() => scrollBy(-360)}
+                  disabled={!canScrollPrev}
+                  aria-label={`Scroll ${dept.name} products left`}
+                  className="pointer-events-auto absolute left-0 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-[#E2E8F0] bg-white/95 text-slate-700 shadow-md transition-opacity hover:text-[#FF6B00] disabled:opacity-0 disabled:pointer-events-none"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollBy(360)}
+                  disabled={!canScrollNext}
+                  aria-label={`Scroll ${dept.name} products right`}
+                  className="pointer-events-auto absolute right-0 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-[#E2E8F0] bg-white/95 text-slate-700 shadow-md transition-opacity hover:text-[#FF6B00] disabled:opacity-0 disabled:pointer-events-none"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>

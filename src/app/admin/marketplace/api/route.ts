@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache"
 import { requireAdminRole, createServiceClient } from "@/lib/admin-auth"
 import { SITE_URL } from "@/lib/constants"
 import type { MarketDepartment } from "@/lib/marketplace-categories"
-import { cjGetProductDetail, cjListProducts, cjProductMatchesQuery, cjSearchProducts, cjStatus, mapCjToAffiliate, resolveCjApiKey } from "@/lib/cj"
+import { cjGetProductDetail, cjListProducts, cjProductMatchesQuery, cjSearchProducts, cjStatus, isCjInStock, mapCjToAffiliate, resolveCjApiKey } from "@/lib/cj"
 import { MARKET_CURRENCIES, type MarketCurrency } from "@/lib/marketplace-pricing"
 import { MARKETPLACE_MOBILE_BANNERS_KEY } from "@/lib/marketplace-mobile-banners"
 
@@ -835,8 +835,9 @@ export async function POST(request: NextRequest) {
       if (secret.length < 20) return NextResponse.json({ error: "That secret key is too short to be a real gateway key." }, { status: 400 })
       if (!secret && !pub && !encryption && !webhook) return NextResponse.json({ error: "Paste at least one key." }, { status: 400 })
       // Verify the secret against the gateway BEFORE storing it, so a typo
-      // never leaves checkout broken.
-      let validation: { ok: boolean; message: string; mode: string } | null = null
+      // never leaves checkout broken. An unreachable gateway is not proof of
+      // a bad key — that case saves with a warning (see flutterwave.ts).
+      let validation: { ok: boolean; message: string; mode: string; reachable?: boolean } | null = null
       if (secret) {
         const { flutterwaveValidateSecret } = await import("@/lib/flutterwave")
         validation = await flutterwaveValidateSecret(secret)
@@ -1787,7 +1788,7 @@ export async function POST(request: NextRequest) {
           categorySlug = parentDept?.slug || null
         }
 
-        const rows = fresh.map((cj) =>
+        const rows = fresh.filter((cj) => isCjInStock(cj)).map((cj) =>
           mapCjToAffiliate(cj, {
             categorySlug,
             subcategorySlug,
@@ -1978,7 +1979,7 @@ export async function POST(request: NextRequest) {
           categorySlug = parentDept?.slug || null
         }
 
-        const rows = fresh.map((cj) =>
+        const rows = fresh.filter((cj) => isCjInStock(cj)).map((cj) =>
           mapCjToAffiliate(cj, {
             categorySlug,
             subcategorySlug,
@@ -2152,8 +2153,9 @@ export async function POST(request: NextRequest) {
         if (hydrate.length > 1) await new Promise((r) => setTimeout(r, 200))
       }
 
-      // Never import products CJ has delisted or that carry no variants.
-      const importableItems = freshItems.filter((cj) => !unavailablePids.has(cj.pid))
+      // Never import products CJ has delisted, that carry no variants, or
+      // that CJ reports as out of stock.
+      const importableItems = freshItems.filter((cj) => !unavailablePids.has(cj.pid) && isCjInStock(cj))
       const unavailableCount = hydrate.filter((cj) => unavailablePids.has(cj.pid)).length
       const rows = importableItems.map((cj) =>
         mapCjToAffiliate(cj, {
@@ -2464,7 +2466,7 @@ export async function POST(request: NextRequest) {
         } catch {}
         await new Promise((r) => setTimeout(r, 200))
       }
-      const rows = freshItems.map((cj) =>
+      const rows = freshItems.filter((cj) => isCjInStock(cj)).map((cj) =>
         mapCjToAffiliate(cj, {
           categorySlug: batch.category_slug || null,
           subcategorySlug: batch.subcategory_slug || null,

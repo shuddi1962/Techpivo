@@ -123,43 +123,73 @@ export function getLiveNgnRateLegacy(): number {
   return getLiveNgnRate()
 }
 
+/** Admin manual overrides (USD base) from `marketplace_exchange_rates`.
+ *  Fetched fresh on every refresh so a saved rate reflects on every price
+ *  surface immediately — manual rows always beat the automatic feed. */
+async function fetchManualRates(): Promise<Record<string, number>> {
+  try {
+    const res = await fetch(`/api/marketplace/exchange-rates`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000),
+    })
+    if (!res.ok) return {}
+    const json = await res.json()
+    const raw = (json?.rates && typeof json.rates === "object" ? json.rates : {}) as Record<string, unknown>
+    const manual: Record<string, number> = {}
+    for (const [code, v] of Object.entries(raw)) {
+      const r = Number(v)
+      const c = code.toUpperCase()
+      if (c === "USD" || !Number.isFinite(r) || r <= 0) continue
+      manual[c] = r
+    }
+    return manual
+  } catch {
+    return {}
+  }
+}
+
 async function refreshAllFxRates(): Promise<void> {
   try {
     const now = Date.now()
+    let base: Record<string, number> | null = null
     const cached = typeof localStorage !== "undefined" ? localStorage.getItem(FX_RATE_KEY) : null
     if (cached) {
       try {
         const parsed = JSON.parse(cached)
         if (parsed.fetchedAt && now - parsed.fetchedAt < FX_RATE_CACHE_MS && parsed.rates) {
-          fxStore.rates = { USD: 1, ...parsed.rates }
-          fxStore.fetchedAt = parsed.fetchedAt
-          notify()
-          return
+          base = { USD: 1, ...parsed.rates }
         }
       } catch {
         // ignore bad cache
       }
     }
 
-    // Single endpoint returns every rate (per NGN) at once — no per-currency
-    // round-trips, no double conversion.
-    const res = await fetch(`/api/tools/fx`, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(10000),
-    })
-    if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    const json = await res.json()
-    const perNgn = json?.rates as Record<string, number> | undefined
-    if (!perNgn || !Number.isFinite(perNgn["USD"]) || perNgn["USD"] <= 0) throw new Error("invalid rates")
+    if (!base) {
+      // Single endpoint returns every rate (per NGN) at once — no per-currency
+      // round-trips, no double conversion.
+      const res = await fetch(`/api/tools/fx`, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(10000),
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const json = await res.json()
+      const perNgn = json?.rates as Record<string, number> | undefined
+      if (!perNgn || !Number.isFinite(perNgn["USD"]) || perNgn["USD"] <= 0) throw new Error("invalid rates")
 
-    // Convert NGN-base rates to USD-base: rate[code] = (NGN per 1 USD) / (NGN per 1 code)
-    const ngnPerUsd = perNgn["USD"]
-    const rates: Record<string, number> = { USD: 1 }
-    for (const [code, ngnPerCode] of Object.entries(perNgn)) {
-      const r = Number(ngnPerCode)
-      if (code === "USD" || !r || r <= 0) continue
-      rates[code] = Math.round((ngnPerUsd / r) * 100000) / 100000
+      // Convert NGN-base rates to USD-base: rate[code] = (NGN per 1 USD) / (NGN per 1 code)
+      const ngnPerUsd = perNgn["USD"]
+      base = { USD: 1 }
+      for (const [code, ngnPerCode] of Object.entries(perNgn)) {
+        const r = Number(ngnPerCode)
+        if (code === "USD" || !r || r <= 0) continue
+        base[code] = Math.round((ngnPerUsd / r) * 100000) / 100000
+      }
     }
+
+    // Manual admin overrides always win (and refresh every cycle so a saved
+    // rate reflects immediately).
+    const manual = await fetchManualRates()
+    const rates: Record<string, number> = { ...base, USD: 1, ...manual }
 
     fxStore.rates = rates
     fxStore.fetchedAt = now
@@ -171,7 +201,16 @@ async function refreshAllFxRates(): Promise<void> {
     }
     notify()
   } catch (err) {
-    // Keep the previous rates (fallback USD-base) on failure
+    // Keep the previous rates (fallback USD-base) on failure — but still
+    // try to apply any manual overrides so admin saves are never lost.
+    try {
+      const manual = await fetchManualRates()
+      if (Object.keys(manual).length > 0) {
+        fxStore.rates = { ...fxStore.rates, USD: 1, ...manual }
+      }
+    } catch {
+      // ignore
+    }
     fxStore.fetchedAt = fxStore.fetchedAt || Date.now()
     notify()
   }
@@ -180,6 +219,17 @@ async function refreshAllFxRates(): Promise<void> {
 // Kick off the first fetch immediately (module load)
 if (typeof window !== "undefined" || typeof process !== "undefined") {
   void refreshAllFxRates()
+}
+
+// Cross-tab / cross-page: an admin rate save bumps tp_market_fx_bump (a
+// storage event other tabs see) and dispatches tp-market-fx in its own tab.
+if (typeof window !== "undefined") {
+  const force = () => void refreshAllFxRates()
+  window.addEventListener("tp-market-fx", force)
+  window.addEventListener("storage", (e) => {
+    if (e.key === "tp_market_fx_bump" || e.key === FX_RATE_KEY) force()
+  })
+  window.addEventListener("focus", force)
 }
 
 // Exposed for manual refresh from clients.

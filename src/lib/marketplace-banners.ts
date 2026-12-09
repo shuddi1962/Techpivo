@@ -112,6 +112,48 @@ export const SLIDER_SLOT_KEYS = [
 
 export type SliderSlotKey = (typeof SLIDER_SLOT_KEYS)[number]
 
+/** Admin-editable homepage deal sections (Banners tab -> "Deal sections"). */
+export interface DealSectionsSettings {
+  flash: { enabled: boolean; title: string; link: string }
+  /** Occasion tile key -> destination ("" = keep the built-in link). */
+  occasion: { enabled: boolean; links: Record<string, string> }
+  lightning: { enabled: boolean; title: string; link: string }
+  clearance: { enabled: boolean; title: string; link: string }
+}
+
+export const EMPTY_DEAL_SECTIONS: DealSectionsSettings = {
+  flash: { enabled: true, title: "Flash Sales", link: "/marketplace/deals" },
+  occasion: { enabled: true, links: {} },
+  lightning: { enabled: true, title: "Lightning Deals", link: "/marketplace/deals" },
+  clearance: { enabled: true, title: "Clearance Deals", link: "/marketplace/deals" },
+}
+
+export function parseDealSections(raw: unknown): DealSectionsSettings {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>
+  const str = (v: unknown) => (typeof v === "string" ? v : "")
+  const part = (k: string, dflt: { enabled: boolean; title: string; link: string }) => {
+    const v = (r[k] && typeof r[k] === "object" ? r[k] : {}) as Record<string, unknown>
+    return {
+      enabled: v.enabled === undefined ? dflt.enabled : v.enabled !== false,
+      title: str(v.title).trim().slice(0, 60) || dflt.title,
+      link: cleanBannerLink(v.link) || dflt.link,
+    }
+  }
+  const occ = (r.occasion && typeof r.occasion === "object" ? r.occasion : {}) as Record<string, unknown>
+  const links: Record<string, string> = {}
+  const rawLinks = (occ.links && typeof occ.links === "object" ? occ.links : {}) as Record<string, unknown>
+  for (const [k, v] of Object.entries(rawLinks)) {
+    const link = cleanBannerLink(v)
+    if (link) links[k.slice(0, 40)] = link
+  }
+  return {
+    flash: part("flash", EMPTY_DEAL_SECTIONS.flash),
+    occasion: { enabled: occ.enabled === undefined ? true : occ.enabled !== false, links },
+    lightning: part("lightning", EMPTY_DEAL_SECTIONS.lightning),
+    clearance: part("clearance", EMPTY_DEAL_SECTIONS.clearance),
+  }
+}
+
 export interface MarketBanners {
   hero_image: string
   /** Ultra-wide festival strip at the very top of the store header
@@ -229,6 +271,10 @@ export interface MarketBanners {
   /** Per-slot slider settings. A slot with no entry uses the legacy
       global slider_* fields (first save migrates everything across). */
   slot_settings: Partial<Record<SliderSlotKey, SlotSlider>>
+  /** Admin-editable homepage deal sections (Flash Sales band, occasion
+      tiles, Lightning + Clearance): show/hide, heading text and where the
+      section links to (any store page / category / custom URL). */
+  deal_sections: DealSectionsSettings
   /** Legacy global slider behaviour (kept for old rows; the admin now
       writes per-slot settings instead). */
   slider_transition: BannerTransition
@@ -314,6 +360,7 @@ export const EMPTY_BANNERS: MarketBanners = {
   strip2_slides: [],
   links: {},
   slot_settings: {},
+  deal_sections: parseDealSections(null),
   slider_transition: "fade",
   slider_duration: 700,
   slider_easing: "swift",
@@ -545,6 +592,7 @@ export function parseBanners(raw: unknown): MarketBanners {
       sidebar_banners: {},
       links: {},
       slot_settings: {},
+      deal_sections: parseDealSections(null),
       popup_campaigns: [{ ...defaultPopupCampaign("Welcome popup"), id: "default" }],
     }
   const r = raw as Record<string, unknown>
@@ -729,6 +777,7 @@ export function parseBanners(raw: unknown): MarketBanners {
     links,
     sidebar_banners,
     slot_settings: slotSliderArr(r.slot_settings, legacy),
+    deal_sections: parseDealSections(r.deal_sections),
     slider_transition: transition,
     slider_duration: duration,
     slider_easing: easing,

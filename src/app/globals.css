@@ -201,6 +201,26 @@ body::-webkit-scrollbar,
   width: calc(100% + 2px) !important;
 }
 
+/* Storefront typography — calmer weights and slightly smaller display
+   sizes across category, shop and product pages (and product cards).
+   Emphasis is capped at 600 so nothing reads shouty, matching how the
+   major marketplaces set their product/catalog type. */
+.marketplace-body h1,
+.marketplace-body h2,
+.marketplace-body h3,
+.marketplace-body h4,
+.marketplace-body h5,
+.marketplace-body .font-extrabold,
+.marketplace-body .font-bold {
+  font-weight: 600 !important;
+  letter-spacing: -0.01em;
+}
+.marketplace-body .text-4xl { font-size: 1.875rem; line-height: 2.25rem; }
+.marketplace-body .text-3xl { font-size: 1.6rem; line-height: 2.05rem; }
+.marketplace-body .text-2xl { font-size: 1.35rem; line-height: 1.85rem; }
+.marketplace-body .text-xl { font-size: 1.125rem; line-height: 1.65rem; }
+.marketplace-body .text-lg { font-size: 1.05rem; line-height: 1.55rem; }
+
 @layer components {
   .prose-custom {
     @apply prose prose-lg max-w-none prose-headings:font-bold prose-a:text-brand-amber prose-a:no-underline hover:prose-a:underline prose-pre:bg-brand-navy prose-pre:text-white prose-code:text-brand-amber;

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient as createAdmin } from "@/lib/supabase/admin"
+import { requireAdminRole } from "@/lib/admin-auth"
 import { checkRateLimit, clientIp } from "@/lib/rate-limiter"
 
 export const dynamic = "force-dynamic"
@@ -11,6 +12,8 @@ export async function GET(request: NextRequest) {
   if (!limit.allowed) {
     return NextResponse.json({ error: "Too many requests." }, { status: 429 })
   }
+  const auth = await requireAdminRole(["admin", "editor"], request)
+  if (!auth.ok) return auth.response
   const supabase = createAdmin()
   const url = new URL(request.url)
   const category = url.searchParams.get("category_slug") || undefined
@@ -49,6 +52,8 @@ export async function POST(request: NextRequest) {
   if (!limit.allowed) {
     return NextResponse.json({ error: "Too many requests." }, { status: 429 })
   }
+  const auth = await requireAdminRole(["admin", "editor"], request)
+  if (!auth.ok) return auth.response
   const supabase = createAdmin()
   try {
     const body = await request.json()
@@ -87,6 +92,21 @@ export async function POST(request: NextRequest) {
         main_image_url: mainImage, gallery_images: gallery, video_url: video,
         is_active: isActive, is_featured: isFeatured, is_digital: isDigital,
         shipping_restrictions: restrictions, updated_at: new Date().toISOString(),
+        fulilment_type: "inventory",
+      }
+      // category_slug / subcategory_slug are foreign keys into
+      // marketplace_categories — an unknown slug used to blow up the whole
+      // insert ("Add product" did nothing). Unknown slugs are dropped to
+      // NULL instead so the product always saves.
+      const wantedSlugs = [categorySlug, subcategorySlug].filter((s): s is string => !!s)
+      if (wantedSlugs.length > 0) {
+        const { data: catRows } = await supabase
+          .from("marketplace_categories")
+          .select("slug")
+          .in("slug", wantedSlugs)
+        const known = new Set((catRows || []).map((c: { slug: string }) => String(c.slug)))
+        if (categorySlug && !known.has(categorySlug)) patch.category_slug = null
+        if (subcategorySlug && !known.has(subcategorySlug)) patch.subcategory_slug = null
       }
       if (sku) patch.sku = sku
       if (id) {

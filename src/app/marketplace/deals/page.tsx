@@ -21,9 +21,21 @@ export default async function MarketplaceDealsPage() {
   ])
   const { merch, saleBadges } = merchState
   // Only admin-approved discounts appear as deals.
-  const products = all
-    .filter((p) => discountOf(p) > 0 && showSaleBadge(saleBadges, merch, p.id))
-    .sort((a, b) => discountOf(b) - discountOf(a))
+  const deals = all.filter((p) => discountOf(p) > 0 && showSaleBadge(saleBadges, merch, p.id))
+  // "Best products" score: depth of discount weighted with real popularity
+  // (clicks, rating, reviews) — never fabricated numbers.
+  const score = (p: (typeof deals)[number]) =>
+    discountOf(p) * 2 +
+    Math.min(15, (Number(p.clicks) || 0) / 60) +
+    (Number(p.rating) || 0) +
+    Math.min(5, (Number(p.reviews) || 0) / 10)
+  // Auto-rotation: the lineup is re-dealt every calendar day (UTC) so the
+  // page updates itself daily — deterministic within the day, so every
+  // visitor sees the same "Deals of the Day" and the page stays cacheable.
+  const dayBucket = Math.floor(Date.now() / 86_400_000)
+  const ranked = [...deals].sort((a, b) => score(b) - score(a))
+  const k = ranked.length > 0 ? dayBucket % ranked.length : 0
+  const products = [...ranked.slice(k), ...ranked.slice(0, k)]
   return (
     <StorePageShell trail={[{ label: "Deals of the Day" }]}>
       <CollectionHero

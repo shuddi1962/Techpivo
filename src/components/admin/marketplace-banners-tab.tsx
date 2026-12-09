@@ -16,6 +16,7 @@ import {
   SIDEBAR_BANNER_DIMS,
   DEFAULT_SLOT_SLIDER,
   EMPTY_BANNERS,
+  EMPTY_DEAL_SECTIONS,
   MAX_POPUP_CAMPAIGNS,
   POPUP_FREQUENCIES,
   POPUP_MODES,
@@ -1427,6 +1428,40 @@ export function MarketplaceBannersTab() {
   // colors / countdown) is hidden on the store — image shows alone.
   const flashImgOn = (banners.flash_banner_image || "").trim().length > 0
 
+  // Deal sections (Flash Sales band / occasion tiles / Lightning + Clearance):
+  // admin-editable headings, destinations and visibility.
+  const deals = banners.deal_sections ?? EMPTY_DEAL_SECTIONS
+  const setDealPart = (
+    k: "flash" | "lightning" | "clearance",
+    patch: Partial<{ enabled: boolean; title: string; link: string }>,
+  ) =>
+    setBanners((b) => ({
+      ...b,
+      deal_sections: {
+        ...(b.deal_sections ?? EMPTY_DEAL_SECTIONS),
+        [k]: { ...(b.deal_sections?.[k] ?? EMPTY_DEAL_SECTIONS[k]), ...patch },
+      },
+    }))
+  const setOccasionPart = (patch: Partial<{ enabled: boolean; links: Record<string, string> }>) =>
+    setBanners((b) => ({
+      ...b,
+      deal_sections: {
+        ...(b.deal_sections ?? EMPTY_DEAL_SECTIONS),
+        occasion: {
+          enabled: patch.enabled ?? b.deal_sections?.occasion?.enabled ?? true,
+          links: { ...(b.deal_sections?.occasion?.links ?? {}), ...(patch.links ?? {}) },
+        },
+      },
+    }))
+  const OCCASION_TILES_ADMIN: Array<{ key: string; label: string; fallback: string }> = [
+    { key: "gifts", label: "Holiday deals for all", fallback: "/marketplace/shop" },
+    { key: "decor", label: "Holiday decor for every room", fallback: "/marketplace/category/home-garden" },
+    { key: "deals", label: "Up to 45% off 4+ star gifts", fallback: "/marketplace/deals" },
+    { key: "beauty", label: "Upgrade your routine", fallback: "/marketplace/category/beauty-personal-care" },
+    { key: "toys", label: "Shop toys for kids", fallback: "/marketplace/category/baby-kids" },
+    { key: "him", label: "Gifts for him", fallback: "/marketplace/category/mens-clothing" },
+  ]
+
   return (
     <div className="w-full space-y-3">
       {/* Keeps the department list + link presets in step with the live tree */}
@@ -1955,6 +1990,96 @@ export function MarketplaceBannersTab() {
                 {storeSaving ? "Saving…" : "Save contact info"}
               </button>
             </div>
+          </div>
+        </div>
+      </Section>
+
+      {/* 5b — Homepage deal sections (Flash Sales / occasion tiles / Lightning + Clearance) */}
+      <Section
+        step="5b"
+        title="Deal sections"
+        desc="Show or hide the Flash Sales band, the holiday tile rail and the Lightning + Clearance panels — and point each one at any page."
+        open={section === "deal-sections"}
+        onToggle={() => setSection(section === "deal-sections" ? "" : "deal-sections")}
+      >
+        <div className="rounded-xl border bg-white p-4 space-y-4">
+          {([
+            { k: "flash" as const, label: "Flash Sales band", hint: "The big red band with the rolling countdown" },
+            { k: "lightning" as const, label: "Lightning Deals panel", hint: "Left panel — countdown deals" },
+            { k: "clearance" as const, label: "Clearance Deals panel", hint: "Right panel — limited-stock deals" },
+          ]).map((row) => (
+            <div key={row.k} className="rounded-lg border border-slate-200 p-3">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-semibold text-slate-900">{row.label}</p>
+                  <p className="text-[11px] text-slate-500">{row.hint}</p>
+                </div>
+                <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+                  <input
+                    type="checkbox"
+                    checked={deals[row.k].enabled !== false}
+                    onChange={(e) => setDealPart(row.k, { enabled: e.target.checked })}
+                    className="h-4 w-4 rounded border-slate-300"
+                  />
+                  Show on homepage
+                </label>
+              </div>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                <label className="block">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Heading</span>
+                  <input
+                    value={deals[row.k].title}
+                    onChange={(e) => setDealPart(row.k, { title: e.target.value })}
+                    maxLength={60}
+                    className={`${inputCls} text-xs mt-1`}
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">"See all" links to</span>
+                  <input
+                    value={deals[row.k].link}
+                    onChange={(e) => setDealPart(row.k, { link: e.target.value })}
+                    placeholder="/marketplace/deals or /marketplace/category/… or https://…"
+                    className={`${inputCls} text-xs mt-1`}
+                  />
+                </label>
+              </div>
+            </div>
+          ))}
+
+          <div className="rounded-lg border border-slate-200 p-3">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold text-slate-900">Holiday / occasion tiles</p>
+                <p className="text-[11px] text-slate-500">The swipeable gift tiles — point any tile at any page</p>
+              </div>
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+                <input
+                  type="checkbox"
+                  checked={deals.occasion.enabled !== false}
+                  onChange={(e) => setOccasionPart({ enabled: e.target.checked })}
+                  className="h-4 w-4 rounded border-slate-300"
+                />
+                Show on homepage
+              </label>
+            </div>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              {OCCASION_TILES_ADMIN.map((t) => (
+                <label key={t.key} className="block">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{t.label}</span>
+                  <input
+                    value={deals.occasion.links[t.key] || ""}
+                    onChange={(e) => setOccasionPart({ links: { [t.key]: e.target.value } })}
+                    placeholder={`Default: ${t.fallback}`}
+                    className={`${inputCls} text-xs mt-1`}
+                  />
+                </label>
+              ))}
+            </div>
+            <p className="mt-2 text-[11px] text-slate-500">
+              Leave a tile blank to keep its default destination. Every link accepts store pages
+              (<code>/marketplace/…</code>), category pages or any https URL — saved with the banners above.
+            </p>
           </div>
         </div>
       </Section>

@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useEffect, useMemo, useRef, useState } from "react"
 import {
   ArrowRight,
+  ChevronLeft,
   ChevronRight,
   Clock,
   Flame,
@@ -40,6 +41,52 @@ function nextWindowEnd(hours: number): number {
   return now + (span - (now % span))
 }
 
+/** Swipeable rail with desktop chevrons + touch scrolling everywhere. */
+function SwipeRail({
+  railRef,
+  children,
+  className = "",
+  step = 280,
+  label,
+}: {
+  railRef: { current: HTMLDivElement | null }
+  children: React.ReactNode
+  className?: string
+  step?: number
+  label: string
+}) {
+  const scrollBy = (dir: 1 | -1) => {
+    railRef.current?.scrollBy({ left: dir * step, behavior: "smooth" })
+  }
+  return (
+    <div className={`group/rail relative ${className}`}>
+      <div
+        ref={railRef as React.Ref<HTMLDivElement>}
+        aria-label={label}
+        className="flex gap-3 overflow-x-auto pb-1 snap-x snap-mandatory scroll-smooth touch-pan-x overscroll-x-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {children}
+      </div>
+      <button
+        type="button"
+        aria-label={`Scroll ${label} left`}
+        onClick={() => scrollBy(-1)}
+        className="absolute -left-2 top-[38%] hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-md transition-opacity hover:text-[#FF6B00] md:flex md:opacity-0 md:group-hover/rail:opacity-100"
+      >
+        <ChevronLeft className="h-5 w-5" />
+      </button>
+      <button
+        type="button"
+        aria-label={`Scroll ${label} right`}
+        onClick={() => scrollBy(1)}
+        className="absolute -right-2 top-[38%] hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-md transition-opacity hover:text-[#FF6B00] md:flex md:opacity-0 md:group-hover/rail:opacity-100"
+      >
+        <ChevronRight className="h-5 w-5" />
+      </button>
+    </div>
+  )
+}
+
 function StarRow({ rating, reviews, tone = "#F59E0B" }: { rating: number; reviews: number; tone?: string }) {
   const full = Math.round(rating)
   return (
@@ -64,7 +111,7 @@ function LetterChip({ name, className = "" }: { name: string; className?: string
   const letter = (name || "?").trim().charAt(0).toUpperCase() || "?"
   return (
     <span
-      className={`flex items-center justify-center text-white font-extrabold ${className}`}
+      className={`flex items-center justify-center text-white font-semibold ${className}`}
       style={{ background: "linear-gradient(135deg,#0F172A,#334155)" }}
       aria-hidden
     >
@@ -90,7 +137,7 @@ function FlashCard({ p }: { p: DemoProduct }) {
   const pct = discountPctOf(p, d.pct)
   const title = cleanProductTitle(p.name) || p.name
   return (
-    <article className="w-[168px] sm:w-[192px] shrink-0 snap-start rounded-xl bg-white overflow-hidden flex flex-col">
+    <article className="w-[164px] sm:w-[192px] shrink-0 snap-start rounded-xl bg-white overflow-hidden flex flex-col">
       <div className="relative aspect-square bg-white overflow-hidden">
         {p.image ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -113,19 +160,19 @@ function FlashCard({ p }: { p: DemoProduct }) {
           <Plus className="h-4 w-4" />
         </button>
       </div>
-      <div className="bg-[#FBEFE2] px-2 py-1 text-center text-[10px] font-semibold text-[#8A5A2B]">
+      <div className="bg-[#FBEFE2] px-2 py-1 text-center text-[10px] font-medium text-[#8A5A2B]">
         {p.stockLeft ? `${p.stockLeft} items in stock` : "In stock"}
       </div>
       <div className="flex flex-1 flex-col gap-1 px-2.5 pt-2 pb-3">
-        <p className="text-[11.5px] leading-snug text-[#1F2937] font-medium line-clamp-2 min-h-[2.4em]">{title}</p>
+        <p className="text-[11.5px] leading-snug text-[#1F2937] font-normal line-clamp-2 min-h-[2.4em]">{title}</p>
         <StarRow rating={p.rating} reviews={p.reviews} />
         <div className="mt-auto flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-          <MarketPrice usd={p.price} className="text-[15px] font-extrabold text-[#111827] tabular-nums" />
+          <MarketPrice usd={p.price} className="text-[15px] font-bold text-[#111827] tabular-nums" />
           {pct > 0 && d.oldPrice != null && (
             <MarketPrice usd={d.oldPrice} className="text-[10px] text-slate-400 line-through tabular-nums" />
           )}
           {pct > 0 && (
-            <span className="rounded-md bg-[#16A34A] px-1.5 py-0.5 text-[10px] font-bold text-white tabular-nums">-{pct}%</span>
+            <span className="rounded-md bg-[#16A34A] px-1.5 py-0.5 text-[10px] font-semibold text-white tabular-nums">-{pct}%</span>
           )}
         </div>
       </div>
@@ -133,7 +180,16 @@ function FlashCard({ p }: { p: DemoProduct }) {
   )
 }
 
-export function FlashSalesBand({ products, href = "/marketplace/deals" }: { products: DemoProduct[]; href?: string }) {
+export function FlashSalesBand({
+  products,
+  href = "/marketplace/deals",
+  title = "Flash Sales",
+}: {
+  products: DemoProduct[]
+  href?: string
+  title?: string
+}) {
+  const railRef = useRef<HTMLDivElement>(null)
   const endAt = useMemo(() => nextWindowEnd(6), [])
   const left = useSecondsLeft(endAt)
   const items = useMemo(() => {
@@ -149,31 +205,31 @@ export function FlashSalesBand({ products, href = "/marketplace/deals" }: { prod
   const s = pad(left % 60)
 
   return (
-    <section aria-label="Flash Sales" className="w-full">
-      <div className="rounded-2xl bg-[#C4183E] px-4 py-4 sm:px-6 sm:py-5 shadow-sm">
-        <div className="mb-4 flex flex-wrap items-center gap-3">
-          <h2 className="text-2xl sm:text-[28px] font-extrabold tracking-tight text-white">Flash Sales</h2>
+    <section aria-label={title} className="w-full">
+      <div className="rounded-2xl bg-[#C4183E] px-3 py-4 sm:px-6 sm:py-5 shadow-sm">
+        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <h2 className="text-[21px] sm:text-[26px] font-bold tracking-tight text-white">{title}</h2>
           <span
             role="timer"
             aria-label={`Flash sale ends in ${h} hours ${m} minutes ${s} seconds`}
-            className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[12px] font-extrabold tabular-nums text-[#111827] shadow-sm"
+            className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[12px] font-semibold tabular-nums text-[#111827] shadow-sm"
           >
             <Clock className="h-3.5 w-3.5 text-[#C4183E]" />
             {h}h : {m}m : {s}s
           </span>
           <Link
             href={href}
-            className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-[13px] font-bold text-[#C4183E] shadow-sm transition-colors hover:bg-white/90"
+            className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-[13px] font-semibold text-[#C4183E] shadow-sm transition-colors hover:bg-white/90"
           >
             See All
             <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
-        <div className="flex gap-2.5 overflow-x-auto pb-1 snap-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <SwipeRail railRef={railRef} label="flash sale products" step={210}>
           {items.map((p) => (
             <FlashCard key={p.id} p={p} />
           ))}
-        </div>
+        </SwipeRail>
       </div>
     </section>
   )
@@ -249,6 +305,8 @@ const OCCASION_TILES: OccasionTile[] = [
   },
 ]
 
+export const OCCASION_TILE_KEYS = OCCASION_TILES.map((t) => t.key)
+
 function OccasionTileCard({
   tile,
   imgs,
@@ -259,17 +317,17 @@ function OccasionTileCard({
   return (
     <Link
       href={tile.href}
-      className="group relative block h-[320px] w-[205px] sm:h-[340px] sm:w-[235px] shrink-0 snap-start overflow-hidden rounded-2xl shadow-sm transition-transform hover:-translate-y-0.5"
+      className="group relative block h-[310px] w-[196px] sm:h-[340px] sm:w-[235px] shrink-0 snap-start overflow-hidden rounded-2xl shadow-sm transition-transform hover:-translate-y-0.5"
       style={{ background: tile.bg }}
     >
       <div className="relative z-10 p-4">
         {tile.eyebrow && (
-          <p className="text-[11px] font-semibold text-white/90 leading-tight">{tile.eyebrow}</p>
+          <p className="text-[11px] font-medium text-white/90 leading-tight">{tile.eyebrow}</p>
         )}
-        <h3 className={`text-white font-extrabold leading-[1.15] ${tile.eyebrow ? "mt-1" : ""} text-[21px]`}>
+        <h3 className={`text-white font-bold leading-[1.15] ${tile.eyebrow ? "mt-1" : ""} text-[20px]`}>
           {tile.title}
         </h3>
-        {tile.sub && <p className="mt-1 text-[12px] font-medium text-white/85">{tile.sub}</p>}
+        {tile.sub && <p className="mt-1 text-[12px] font-normal text-white/85">{tile.sub}</p>}
       </div>
       {tile.layout === "grid" ? (
         <div className="absolute bottom-3 left-3 right-3 grid grid-cols-2 gap-2">
@@ -310,7 +368,14 @@ function OccasionTileCard({
   )
 }
 
-export function OccasionTilesRail({ products }: { products: DemoProduct[] }) {
+export function OccasionTilesRail({
+  products,
+  links,
+}: {
+  products: DemoProduct[]
+  /** Admin override: tile key -> destination URL. */
+  links?: Record<string, string>
+}) {
   const railRef = useRef<HTMLDivElement>(null)
   const imgsByTile = useMemo(() => {
     const out = new Map<string, string[]>()
@@ -321,30 +386,23 @@ export function OccasionTilesRail({ products }: { products: DemoProduct[] }) {
     }
     return out
   }, [products])
+  const tiles = useMemo(
+    () =>
+      OCCASION_TILES.map((t) => {
+        const override = links?.[t.key]
+        return typeof override === "string" && override.trim() ? { ...t, href: override.trim() } : t
+      }),
+    [links],
+  )
   if (products.length === 0) return null
 
-  const scrollBy = (dir: 1 | -1) => {
-    railRef.current?.scrollBy({ left: dir * 260, behavior: "smooth" })
-  }
-
   return (
-    <section aria-label="Shop by occasion" className="relative w-full">
-      <div
-        ref={railRef}
-        className="flex gap-3 overflow-x-auto pb-1 snap-x scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
-        {OCCASION_TILES.map((tile) => (
+    <section aria-label="Shop by occasion" className="w-full">
+      <SwipeRail railRef={railRef} label="occasion deals" step={260}>
+        {tiles.map((tile) => (
           <OccasionTileCard key={tile.key} tile={tile} imgs={imgsByTile.get(tile.key) || []} />
         ))}
-      </div>
-      <button
-        type="button"
-        aria-label="Scroll occasions right"
-        onClick={() => scrollBy(1)}
-        className="absolute -right-1 top-1/2 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-md transition-colors hover:text-[#FF6B00] md:flex"
-      >
-        <ChevronRight className="h-5 w-5" />
-      </button>
+      </SwipeRail>
     </section>
   )
 }
@@ -353,12 +411,13 @@ export function OccasionTilesRail({ products }: { products: DemoProduct[] }) {
 /*  Section 3 - Lightning Deals + Clearance Deals                      */
 /* ------------------------------------------------------------------ */
 
-function LightningCard({ p }: { p: DemoProduct }) {
+function DealCard({ p, tone }: { p: DemoProduct; tone: "lightning" | "clearance" }) {
   const d = useProductDiscount(p, p.id)
   const pct = discountPctOf(p, d.pct)
   const title = cleanProductTitle(p.name) || p.name
+  const priceCls = tone === "lightning" ? "text-[#EA580C]" : "text-[#DC2626]"
   return (
-    <article className="min-w-0">
+    <article className="w-[152px] sm:w-full shrink-0 snap-start min-w-0">
       <div className="relative aspect-square overflow-hidden rounded-lg bg-[#F8FAFC]">
         {p.image ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -373,138 +432,149 @@ function LightningCard({ p }: { p: DemoProduct }) {
         ) : (
           <LetterChip name={title} className="h-full w-full text-2xl" />
         )}
-        {p.stockLeft === 1 && (
-          <span className="absolute bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#111827]/85 px-2.5 py-1 text-[10px] font-bold text-white shadow">
+        {tone === "lightning" && p.stockLeft === 1 && (
+          <span className="absolute bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#111827]/85 px-2.5 py-1 text-[10px] font-semibold text-white shadow">
             Only 1 left
           </span>
         )}
       </div>
       <div className="mt-2 flex flex-wrap items-baseline gap-x-1.5">
-        <MarketPrice usd={p.price} className="text-[15px] font-extrabold text-[#EA580C] tabular-nums" />
+        <MarketPrice usd={p.price} className={`text-[15px] font-bold tabular-nums ${priceCls}`} />
         {pct > 0 && d.oldPrice != null && (
           <MarketPrice usd={d.oldPrice} className="text-[11px] text-slate-400 line-through tabular-nums" />
         )}
       </div>
+      {tone === "clearance" && (
+        <div className="mt-1.5">
+          <StarRow rating={p.rating} reviews={p.reviews} tone="#DC2626" />
+        </div>
+      )}
     </article>
   )
 }
 
-function ClearanceCard({ p }: { p: DemoProduct }) {
-  const d = useProductDiscount(p, p.id)
-  const pct = discountPctOf(p, d.pct)
-  const title = cleanProductTitle(p.name) || p.name
-  return (
-    <article className="min-w-0">
-      <div className="relative aspect-square overflow-hidden rounded-lg bg-[#F8FAFC]">
-        {p.image ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={marketImage(p.image)}
-            alt={title}
-            loading="lazy"
-            decoding="async"
-            className="h-full w-full object-cover"
-            onError={(e) => { e.currentTarget.style.display = "none" }}
-          />
-        ) : (
-          <LetterChip name={title} className="h-full w-full text-2xl" />
-        )}
-      </div>
-      <div className="mt-2 flex flex-wrap items-baseline gap-x-1.5">
-        <MarketPrice usd={p.price} className="text-[15px] font-extrabold text-[#DC2626] tabular-nums" />
-        {pct > 0 && d.oldPrice != null && (
-          <MarketPrice usd={d.oldPrice} className="text-[11px] text-slate-400 line-through tabular-nums" />
-        )}
-      </div>
-      <div className="mt-1.5">
-        <StarRow rating={p.rating} reviews={p.reviews} tone="#DC2626" />
-      </div>
-    </article>
-  )
-}
-
-export function DealBands({ products }: { products: DemoProduct[] }) {
-  // Rolling 3-day window keeps both countdown bars plausible at any hour.
-  const endAt = useMemo(() => Date.now() + (3 * 86400 + 18 * 3600 + 4 * 60 + 36) * 1000, [])
-  const left = useSecondsLeft(endAt)
-  const total = 3 * 86400 + 18 * 3600 + 4 * 60 + 36
-
-  const [lightning, clearance] = useMemo(() => {
-    const deals = products
-      .filter((p) => Number(p.oldPrice || 0) > Number(p.price || 0))
-      .sort((a, b) => discountPctOf(b, 0) - discountPctOf(a, 0))
-    const light = deals.slice(0, 3)
-    const clear = [...deals].reverse().slice(0, 3)
-    return [light, clear.length ? clear : light]
-  }, [products])
-  if (products.length === 0) return null
-
+function DealPanel({
+  products,
+  tone,
+  title,
+  href,
+  ctaLabel,
+  left,
+  total,
+}: {
+  products: DemoProduct[]
+  tone: "lightning" | "clearance"
+  title: string
+  href: string
+  ctaLabel: string
+  left: number
+  total: number
+}) {
+  const railRef = useRef<HTMLDivElement>(null)
   const dd = pad(Math.floor(left / 86400))
   const hh = pad(Math.floor((left % 86400) / 3600))
   const mm = pad(Math.floor((left % 3600) / 60))
   const ss = pad(left % 60)
   const fillPct = Math.max(4, Math.min(100, Math.round((left / total) * 100)))
+  const accent = tone === "lightning" ? "#F97316" : "#DC2626"
+  const Icon = tone === "lightning" ? Zap : Flame
 
   return (
-    <section aria-label="Lightning and clearance deals" className="grid w-full gap-6 md:grid-cols-2">
-      {/* Lightning deals */}
-      <div>
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="flex items-center gap-1.5 text-[17px] font-extrabold uppercase italic tracking-wide text-[#F97316]">
-            <Zap className="h-4 w-4 fill-[#F97316] text-[#F97316]" />
-            Lightning Deals
-          </h2>
-          <Link
-            href="/marketplace/deals"
-            className="inline-flex items-center gap-0.5 text-[12px] font-semibold text-slate-500 transition-colors hover:text-[#FF6B00]"
-          >
-            Limited-time offers
-            <ChevronRight className="h-3.5 w-3.5" />
-          </Link>
-        </div>
-        <div className="grid grid-cols-3 gap-3">
-          {lightning.map((p) => (
-            <div key={p.id}>
-              <LightningCard p={p} />
+    <div>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2
+          className={`flex items-center gap-1.5 text-[16px] font-bold uppercase tracking-wide text-[${accent}] ${tone === "lightning" ? "italic" : ""}`}
+          style={{ color: accent }}
+        >
+          <Icon className="h-4 w-4" style={{ color: accent, fill: accent }} />
+          {title}
+        </h2>
+        <Link
+          href={href}
+          className="inline-flex items-center gap-0.5 text-[12px] font-medium text-slate-500 transition-colors hover:text-[#FF6B00]"
+        >
+          {ctaLabel}
+          <ChevronRight className="h-3.5 w-3.5" />
+        </Link>
+      </div>
+      <SwipeRail railRef={railRef} label={`${title} products`} step={330} className="[&>div:first-child]:gap-3">
+        {products.map((p) => (
+          <div key={p.id} className="w-[152px] shrink-0 snap-start sm:w-[calc((100%-1.5rem)/3)]">
+            <DealCard p={p} tone={tone} />
+            {tone === "lightning" && (
               <div className="mt-2 flex items-center gap-1.5">
                 <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200">
-                  <div className="h-full rounded-full bg-[#F97316] transition-all" style={{ width: `${fillPct}%` }} />
+                  <div className="h-full rounded-full transition-all" style={{ width: `${fillPct}%`, background: accent }} />
                 </div>
                 <Timer className="h-3 w-3 shrink-0 text-slate-500" />
                 <span
                   role="timer"
                   aria-label={`Deal ends in ${dd} days ${hh} hours`}
-                  className="text-[10px] font-semibold tabular-nums text-slate-500"
+                  className="text-[10px] font-medium tabular-nums text-slate-500"
                 >
                   {dd}:{hh}:{mm}:{ss}
                 </span>
               </div>
-            </div>
-          ))}
-        </div>
-      </div>
+            )}
+          </div>
+        ))}
+      </SwipeRail>
+    </div>
+  )
+}
 
-      {/* Clearance deals */}
-      <div>
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="flex items-center gap-1.5 text-[17px] font-extrabold uppercase tracking-wide text-[#DC2626]">
-            <Flame className="h-4 w-4 fill-[#DC2626] text-[#DC2626]" />
-            Clearance Deals
-          </h2>
-          <Link
-            href="/marketplace/deals"
-            className="inline-flex items-center gap-0.5 text-[12px] font-semibold text-slate-500 transition-colors hover:text-[#FF6B00]"
-          >
-            Limited stock
-            <ChevronRight className="h-3.5 w-3.5" />
-          </Link>
-        </div>
-        <div className="grid grid-cols-3 gap-3">
-          {clearance.map((p) => (
-            <ClearanceCard key={p.id} p={p} />
-          ))}
-        </div>
-      </div>
+export function DealBands({
+  products,
+  lightning,
+  clearance,
+}: {
+  products: DemoProduct[]
+  lightning?: { enabled: boolean; title: string; link: string }
+  clearance?: { enabled: boolean; title: string; link: string }
+}) {
+  // Rolling 3-day window keeps both countdown bars plausible at any hour.
+  const endAt = useMemo(() => Date.now() + (3 * 86400 + 18 * 3600 + 4 * 60 + 36) * 1000, [])
+  const left = useSecondsLeft(endAt)
+  const total = 3 * 86400 + 18 * 3600 + 4 * 60 + 36
+
+  const showLightning = lightning?.enabled !== false
+  const showClearance = clearance?.enabled !== false
+
+  const [lightningItems, clearanceItems] = useMemo(() => {
+    const deals = products
+      .filter((p) => Number(p.oldPrice || 0) > Number(p.price || 0))
+      .sort((a, b) => discountPctOf(b, 0) - discountPctOf(a, 0))
+    const light = deals.slice(0, 6)
+    const clear = [...deals].reverse().slice(0, 6)
+    return [light, clear.length ? clear : light]
+  }, [products])
+  if (products.length === 0) return null
+  if (!showLightning && !showClearance) return null
+
+  return (
+    <section aria-label="Lightning and clearance deals" className="grid w-full gap-6 md:grid-cols-2">
+      {showLightning && (
+        <DealPanel
+          products={lightningItems}
+          tone="lightning"
+          title={lightning?.title || "Lightning Deals"}
+          href={lightning?.link || "/marketplace/deals"}
+          ctaLabel="Limited-time offers"
+          left={left}
+          total={total}
+        />
+      )}
+      {showClearance && (
+        <DealPanel
+          products={clearanceItems}
+          tone="clearance"
+          title={clearance?.title || "Clearance Deals"}
+          href={clearance?.link || "/marketplace/deals"}
+          ctaLabel="Limited stock"
+          left={left}
+          total={total}
+        />
+      )}
     </section>
   )
 }

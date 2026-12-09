@@ -445,6 +445,7 @@ export function MarketplaceHome() {
           .from("affiliate_products")
           .select("id,product_name,product_description,product_image_url,original_price,sale_price,program_key,is_featured,stock,clicks,created_at,category_slug,subcategory_slug")
           .eq("is_active", true)
+          .or("stock.is.null,stock.gt.0")
           .order("is_featured", { ascending: false })
           .order("id", { ascending: true })
           .limit(240),
@@ -462,6 +463,7 @@ export function MarketplaceHome() {
           .from("affiliate_products")
           .select("category_slug,subcategory_slug,leaf_slug,product_image_url")
           .eq("is_active", true)
+          .or("stock.is.null,stock.gt.0")
           .neq("product_image_url", "")
           .order("is_featured", { ascending: false })
           .order("id", { ascending: true })
@@ -561,6 +563,7 @@ export function MarketplaceHome() {
           .from("affiliate_products")
           .select("id,product_name,product_description,product_image_url,original_price,sale_price,program_key,is_featured,stock,clicks,created_at,category_slug,subcategory_slug")
           .eq("is_active", true)
+          .or("stock.is.null,stock.gt.0")
           .eq("category_slug", dep.slug)
           .order("is_featured", { ascending: false })
           .order("id", { ascending: true })
@@ -1048,8 +1051,8 @@ export function MarketplaceHome() {
                   href="/marketplace/deals"
                   linked={dealsSlides.some((s) => !!s.link)}
                   label="Mega Deal — up to 50% off"
-                  className="relative overflow-hidden rounded-lg p-4 text-white shadow-sm transition-shadow hover:shadow-md flex items-center gap-3 aspect-[23/10] lg:aspect-auto lg:flex-1 lg:min-h-0"
-                  style={{ background: "linear-gradient(150deg, #DC2626 0%, #991B1B 100%)" }}
+                  className={`relative overflow-hidden rounded-lg text-white shadow-sm transition-shadow hover:shadow-md aspect-[23/10] lg:aspect-auto lg:flex-1 lg:min-h-0 ${dealsSlides.length > 0 ? "block" : "p-4 flex items-center gap-3"}`}
+                  style={dealsSlides.length > 0 ? undefined : { background: "linear-gradient(150deg, #DC2626 0%, #991B1B 100%)" }}
                 >
                   {dealsSlides.length > 0 ? (
                     <BannerSlider slides={dealsSlides} alt="Mega Deal — up to 50% off" {...dealsProps} />
@@ -1070,8 +1073,8 @@ export function MarketplaceHome() {
                   href="/marketplace/new-arrivals"
                   linked={newSlides.some((s) => !!s.link)}
                   label="New Season Tech Drop"
-                  className="relative overflow-hidden rounded-lg p-4 text-white shadow-sm transition-shadow hover:shadow-md flex items-center gap-3 aspect-[23/10] lg:aspect-auto lg:flex-1 lg:min-h-0"
-                  style={{ background: "linear-gradient(150deg, #F59E0B 0%, #F97316 100%)" }}
+                  className={`relative overflow-hidden rounded-lg text-white shadow-sm transition-shadow hover:shadow-md aspect-[23/10] lg:aspect-auto lg:flex-1 lg:min-h-0 ${newSlides.length > 0 ? "block" : "p-4 flex items-center gap-3"}`}
+                  style={newSlides.length > 0 ? undefined : { background: "linear-gradient(150deg, #F59E0B 0%, #F97316 100%)" }}
                 >
                   {newSlides.length > 0 ? (
                     <BannerSlider slides={newSlides} alt="New Season Tech Drop" {...newProps} />
@@ -1100,18 +1103,30 @@ export function MarketplaceHome() {
         <MobileCategoryDiscovery className="md:hidden" covers={deptCover} />
 
         {/* Flash Sales band - crimson takeover with live deal cards */}
-        <ErrorBoundary fallback={<div />}>
-          <FlashSalesBand products={grid} />
-        </ErrorBoundary>
+        {banners.deal_sections?.flash?.enabled !== false && (
+          <ErrorBoundary fallback={<div />}>
+            <FlashSalesBand
+              products={grid}
+              href={banners.deal_sections?.flash?.link || "/marketplace/deals"}
+              title={banners.deal_sections?.flash?.title || "Flash Sales"}
+            />
+          </ErrorBoundary>
+        )}
 
         {/* Shop by occasion - holiday / gifting tiles carousel */}
-        <ErrorBoundary fallback={<div />}>
-          <OccasionTilesRail products={grid} />
-        </ErrorBoundary>
+        {banners.deal_sections?.occasion?.enabled !== false && (
+          <ErrorBoundary fallback={<div />}>
+            <OccasionTilesRail products={grid} links={banners.deal_sections?.occasion?.links} />
+          </ErrorBoundary>
+        )}
 
         {/* Lightning Deals + Clearance Deals twin panels */}
         <ErrorBoundary fallback={<div />}>
-          <DealBands products={grid} />
+          <DealBands
+            products={grid}
+            lightning={banners.deal_sections?.lightning}
+            clearance={banners.deal_sections?.clearance}
+          />
         </ErrorBoundary>
 
         {/* Shop by collections — desktop only, hidden on phones */}
@@ -1196,18 +1211,9 @@ export function MarketplaceHome() {
         <section id="trending" className="bg-white rounded-2xl p-5 shadow-sm scroll-mt-4">
           <style>{`.tab-rail{scrollbar-width:none;-ms-overflow-style:none}.tab-rail::-webkit-scrollbar{display:none}`}</style>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4">
-            <div className="relative flex items-center gap-1 bg-[#F8FAFC] border border-[#E2E8F0] p-1 rounded-xl overflow-x-auto pb-1 tab-rail">
-              <button
-                type="button"
-                onClick={() => {
-                  const el = document.querySelector(".tab-rail")
-                  el?.scrollBy({ left: -160, behavior: "smooth" })
-                }}
-                className="absolute left-1 top-1/2 -translate-y-1/2 z-10 h-8 w-8 rounded-full bg-white/90 border border-[#E2E8F0] flex items-center justify-center text-slate-600 hover:text-[#FF6B00] transition-colors opacity-0 group-hover:opacity-100"
-                aria-label="Scroll left"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
+            {/* Tab pills: equal thirds on phones (all three always tappable),
+                swipeable row with snap for very narrow screens. */}
+            <div className="relative flex items-center gap-1 bg-[#F8FAFC] border border-[#E2E8F0] p-1 rounded-xl overflow-x-auto snap-x touch-pan-x overscroll-x-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden tab-rail">
               {([
                 { id: "new", label: "New Arrivals" },
                 { id: "featured", label: "Featured Products" },
@@ -1216,22 +1222,12 @@ export function MarketplaceHome() {
                 <button
                   key={b.id}
                   onClick={() => setTab(b.id)}
-                  className={`text-xs font-semibold px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap shrink-0 ${tab === b.id ? "text-white bg-[#DC2626]" : "text-slate-500 hover:text-[#0F172A]"}`}
+                  aria-pressed={tab === b.id}
+                  className={`flex-1 min-w-0 sm:flex-none text-xs font-semibold px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap shrink-0 snap-start text-center ${tab === b.id ? "text-white bg-[#DC2626]" : "text-slate-500 hover:text-[#0F172A]"}`}
                 >
                   {b.label}
                 </button>
               ))}
-              <button
-                type="button"
-                onClick={() => {
-                  const el = document.querySelector(".tab-rail")
-                  el?.scrollBy({ left: 160, behavior: "smooth" })
-                }}
-                className="absolute right-1 top-1/2 -translate-y-1/2 z-10 h-8 w-8 rounded-full bg-white/90 border border-[#E2E8F0] flex items-center justify-center text-slate-600 hover:text-[#FF6B00] transition-colors opacity-0 group-hover:opacity-100"
-                aria-label="Scroll right"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
             </div>
             <span className="text-sm text-slate-500 hidden sm:block">
               Shop the collection
@@ -1335,7 +1331,7 @@ export function MarketplaceHome() {
             <div className="relative">
             <div
               id="trend-rail"
-              className="trend-rail flex gap-3 overflow-x-auto pb-1 snap-x snap-mandatory"
+              className="trend-rail flex gap-3 overflow-x-auto pb-1 snap-x snap-mandatory scroll-smooth touch-pan-x overscroll-x-contain"
               ref={trendRailRef}
             >
               {trending.map((p) => (
@@ -1344,9 +1340,6 @@ export function MarketplaceHome() {
                 </div>
               ))}
             </div>
-              {trending.length > 6 && (
-                <div className="absolute right-0 top-0 bottom-0 flex items-center px-2 bg-gradient-to-r from-white via-white to-transparent pointer-events-none" />
-              )}
             </div>
           </section>
           )

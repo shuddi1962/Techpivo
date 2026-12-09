@@ -79,7 +79,43 @@ export async function POST(request: NextRequest) {
       .in("id", ids)
       .eq("is_active", true)
     if (error) return NextResponse.json({ error: "Could not load products." }, { status: 500 })
-    const byId = new Map((products || []).map((p) => [p.id as string, p]))
+    type CheckoutProduct = {
+      id: string
+      product_name: string | null
+      product_image_url: string | null
+      sale_price: number | null
+      original_price: number | null
+      cj_pid: string | null
+      cj_vid: string | null
+      stock: number | null
+    }
+    const byId = new Map<string, CheckoutProduct>()
+    for (const p of (products || []) as CheckoutProduct[]) {
+      byId.set(String(p.id), p)
+    }
+    // TechPivo-owned warehouse products (marketplace_products) sell through
+    // the same checkout — fill any id the CJ catalogue didn't answer.
+    const missing = ids.filter((id) => !byId.has(id))
+    if (missing.length > 0) {
+      const { data: invRows } = await supabase
+        .from("marketplace_products")
+        .select("id,name,main_image_url,sale_price_usd,compare_at_price_usd,stock_quantity")
+        .in("id", missing)
+        .eq("is_active", true)
+        .eq("fulilment_type", "inventory")
+      for (const r of (invRows || []) as Array<Record<string, unknown>>) {
+        byId.set(String(r.id), {
+          id: String(r.id),
+          product_name: String(r.name || "TechPivo product"),
+          product_image_url: typeof r.main_image_url === "string" ? r.main_image_url : null,
+          sale_price: Number(r.sale_price_usd ?? 0) || null,
+          original_price: Number(r.compare_at_price_usd ?? 0) || null,
+          cj_pid: null,
+          cj_vid: null,
+          stock: Number(r.stock_quantity ?? 0),
+        })
+      }
+    }
 
     let subtotal = 0
     const lines = []

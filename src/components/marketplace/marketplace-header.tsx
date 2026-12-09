@@ -116,6 +116,11 @@ const [showBackToTop, setShowBackToTop] = useState(false)
   // Live, admin-editable category tree (falls back to the bundled tree).
   const departments = useMarketplaceTree()
   const currencyWrapRef = useRef<HTMLDivElement>(null)
+  // The mobile drawer has its OWN currency block outside the desktop wrap —
+  // without this ref the outside-click closer killed the option list on
+  // mousedown (before the tap's click landed), so picking a currency in the
+  // drawer silently did nothing.
+  const mobileCurrencyRef = useRef<HTMLDivElement>(null)
   // Live AJAX suggestions under both search boxes — product names pop up
   // as you type; Escape / outside click / submit dismisses the panel.
   const { items: suggestItems, loading: suggestLoading } = useRemoteSuggest(query)
@@ -268,7 +273,10 @@ const [showBackToTop, setShowBackToTop] = useState(false)
       if (e.key === "Escape") setCurrencyOpen(false)
     }
     const onDown = (e: MouseEvent) => {
-      if (currencyWrapRef.current && !currencyWrapRef.current.contains(e.target as Node)) setCurrencyOpen(false)
+      const t = e.target as Node
+      if (currencyWrapRef.current?.contains(t)) return
+      if (mobileCurrencyRef.current?.contains(t)) return
+      setCurrencyOpen(false)
     }
     document.addEventListener("keydown", onKey)
     document.addEventListener("mousedown", onDown)
@@ -693,46 +701,50 @@ const [showBackToTop, setShowBackToTop] = useState(false)
           </div>
 
           {/* Currency switcher */}
-          <div className="px-4 py-3 border-b border-[#E2E8F0] bg-[#F8FAFC]">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Currency</span>
-              <button
-                type="button"
-                onClick={() => setCurrencyOpen((o) => !o)}
-                className="text-xs font-semibold text-[#FF6B00] hover:text-[#e86000]"
-                aria-expanded={currencyOpen}
-              >
-                {currencyOpen ? "Collapse" : "Change"}
-              </button>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-bold text-[#0F172A]">{currency}</span>
-              <button
-                type="button"
-                onClick={() => setCurrencyOpen((o) => !o)}
-                className="p-2 rounded-full border border-[#E2E8F0] bg-white text-slate-600 hover:bg-[#FF3B30]/10 hover:text-[#FF3B30] transition-colors h-9 w-9 min-h-[36px] min-w-[36px] flex items-center justify-center"
-                aria-expanded={currencyOpen}
-              >
-                <ChevronDown className="h-4 w-4 text-slate-500" />
-              </button>
-            </div>
-            {currencyOpen && (
-              <div className="mt-3 space-y-1">
-                {MARKET_CURRENCIES.map((code) => (
-                  <button
-                    key={code}
-                    type="button"
-                    role="option"
-                    aria-selected={currency === code}
-                    onClick={() => setCurrencyChoice(code)}
-                    className={`block w-full px-3 py-2 text-left text-sm font-semibold transition-colors rounded-lg ${currency === code ? "text-[#FF6B00] bg-[#FFF1F2] border-r-2 border-[#FF6B00]" : "text-slate-800 hover:bg-[#FFF1F2] hover:text-[#FF6B00]"}`}
-                  >
-                    <span className="font-medium">{code}</span>
-                    <span className="ml-2 text-xs text-slate-400">{CURRENCY_LABEL[code]}</span>
-                  </button>
-                ))}
+          <div ref={mobileCurrencyRef} className="px-4 py-3 border-b border-[#E2E8F0] bg-white">
+            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Currency</span>
+                <button
+                  type="button"
+                  onClick={() => setCurrencyOpen((o) => !o)}
+                  className="text-xs font-semibold text-[#FF6B00] hover:text-[#e86000]"
+                  aria-expanded={currencyOpen}
+                >
+                  {currencyOpen ? "Collapse" : "Change"}
+                </button>
               </div>
-            )}
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center rounded-lg bg-white border border-[#E2E8F0] px-3 py-1.5 text-sm font-semibold text-[#0F172A] shadow-sm">{currency}</span>
+                <button
+                  type="button"
+                  onClick={() => setCurrencyOpen((o) => !o)}
+                  className="p-2 rounded-full border border-[#E2E8F0] bg-white text-slate-600 hover:bg-[#FF6B00]/10 hover:text-[#FF6B00] transition-colors h-9 w-9 min-h-[36px] min-w-[36px] flex items-center justify-center"
+                  aria-expanded={currencyOpen}
+                  aria-label="Change currency"
+                >
+                  <ChevronDown className={`h-4 w-4 text-slate-500 transition-transform ${currencyOpen ? "rotate-180" : ""}`} />
+                </button>
+                <span className="ml-auto text-[11px] text-slate-400">{CURRENCY_LABEL[currency]}</span>
+              </div>
+              {currencyOpen && (
+                <div className="mt-3 grid grid-cols-2 gap-1.5">
+                  {MARKET_CURRENCIES.map((code) => (
+                    <button
+                      key={code}
+                      type="button"
+                      role="option"
+                      aria-selected={currency === code}
+                      onClick={() => setCurrencyChoice(code)}
+                      className={`flex flex-col items-start rounded-lg border px-2.5 py-2 text-left transition-colors ${currency === code ? "border-[#FF6B00] bg-[#FFF1F2] text-[#FF6B00]" : "border-[#E2E8F0] bg-white text-slate-700 hover:border-[#FF6B00]/50 hover:bg-[#FFF1F2]"}`}
+                    >
+                      <span className="text-[12px] font-semibold">{code}</span>
+                      <span className="text-[9.5px] text-slate-400 leading-tight line-clamp-1">{CURRENCY_LABEL[code]}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Main navigation */}
@@ -876,14 +888,19 @@ export function MarketplaceFooter() {
   }, [])
   const subscribe = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!email.trim() || subBusy) return
+    const trimmed = email.trim()
+    if (!trimmed || subBusy) return
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmed)) {
+      setSubMsg("Please enter a valid email address.")
+      return
+    }
     setSubBusy(true)
     setSubMsg("")
     try {
       const res = await fetch("/api/subscribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim() }),
+        body: JSON.stringify({ email: trimmed }),
       })
       const data = await res.json().catch(() => null)
       if (res.ok) {
@@ -900,17 +917,17 @@ export function MarketplaceFooter() {
   }
   return (
     <footer className="mt-12 w-full mp-bleed overflow-x-hidden bg-[#0F172A]">
-      {/* perks strip — full width */}
+      {/* perks strip — full width, 2 per row on phones */}
       <div className="w-full border-y border-white/10 bg-[#0F172A]/40 overflow-x-hidden">
-        <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 gap-6 px-3 py-6 sm:gap-8 sm:px-6 md:grid-cols-2 lg:grid-cols-4 lg:px-10 overflow-x-hidden">
+        <div className="mx-auto grid w-full max-w-[1440px] grid-cols-2 gap-x-4 gap-y-5 px-3 py-6 sm:gap-8 sm:px-6 md:grid-cols-2 lg:grid-cols-4 lg:px-10 overflow-x-hidden">
           {PERKS.map((p) => (
-            <div key={p.title} className="flex items-center gap-3">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#EF4444] bg-[#0F172A]/30 text-[#EF4444]">
-                <p.icon className="h-6 w-6" />
+            <div key={p.title} className="flex items-center gap-2.5 sm:gap-3">
+              <div className="flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-xl border border-[#EF4444] bg-[#0F172A]/30 text-[#EF4444]">
+                <p.icon className="h-5 w-5 sm:h-6 sm:w-6" />
               </div>
-              <div>
-                <h4 className="text-sm font-bold text-white">{p.title}</h4>
-                <p className="text-[11px] text-white/70">{p.copy}</p>
+              <div className="min-w-0">
+                <h4 className="text-[13px] sm:text-sm font-semibold text-white leading-tight">{p.title}</h4>
+                <p className="text-[10.5px] sm:text-[11px] text-white/70 leading-tight">{p.copy}</p>
               </div>
             </div>
           ))}
@@ -963,16 +980,30 @@ export function MarketplaceFooter() {
           </div>
           {/* Column 4: Newsletter — premium */}
           <div className="space-y-4 lg:col-span-1">
-            <h5 className="mb-3 text-sm font-bold uppercase tracking-wider text-white">Newsletter</h5>
+            <h5 className="mb-3 text-sm font-semibold uppercase tracking-wider text-white">Newsletter</h5>
             <p className="mb-3 text-sm text-white/90">Weekly tech drops and member coupons.</p>
-            <form className="space-y-2" onSubmit={subscribe}>
-              <div className="relative">
-                <input value={email} onChange={(e) => setEmail(e.target.value)} className="w-full rounded-lg border border-white/20 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/50 focus:border-[#1668DC] focus:outline-none focus:ring-1 focus:ring-[#1668DC]" placeholder="Your email" type="email" aria-label="Email" />
-                <button className="absolute right-1 top-1 rounded-lg bg-[#EF4444] px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#DC2626] disabled:opacity-60" type="submit" disabled={subBusy}>
+            <form className="space-y-2" onSubmit={subscribe} noValidate>
+              <div className="flex flex-col gap-2 sm:relative">
+                <input
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full rounded-lg border border-white/20 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/50 focus:border-[#1668DC] focus:outline-none focus:ring-1 focus:ring-[#1668DC]"
+                  placeholder="Your email"
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  aria-label="Email address"
+                  required
+                />
+                <button
+                  className="w-full sm:absolute sm:right-1 sm:top-1 sm:w-auto rounded-lg bg-[#EF4444] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#DC2626] disabled:opacity-60"
+                  type="submit"
+                  disabled={subBusy}
+                >
                   {subBusy ? "Subscribing..." : "Subscribe"}
                 </button>
               </div>
-              {subMsg && <p className="text-sm text-white/70">{subMsg}</p>}
+              {subMsg && <p className="text-sm text-white/70" role="status">{subMsg}</p>}
             </form>
           </div>
         </div>

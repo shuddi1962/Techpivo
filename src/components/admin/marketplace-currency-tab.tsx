@@ -112,6 +112,17 @@ export function MarketplaceCurrencyTab() {
 
   const rateByQuote = new Map(rates.map((r) => [r.quote_currency, r]))
 
+  // Tell every open storefront surface to re-price now (same-origin tabs get
+  // the storage event; other tabs pick it up on focus / next load).
+  const bumpFx = () => {
+    try {
+      localStorage.setItem("tp_market_fx_bump", String(Date.now()))
+    } catch {
+      // ignore
+    }
+    window.dispatchEvent(new Event("tp-market-fx"))
+  }
+
   const saveRate = async () => {
     const quote = rateForm.quote_currency.trim().toUpperCase().slice(0, 3)
     const rate = Number(rateForm.rate)
@@ -142,8 +153,9 @@ export function MarketplaceCurrencyTab() {
         setNotice(r.error)
       } else {
         setNoticeTone("success")
-        setNotice(`Rate for ${quote} updated.`)
+        setNotice(`Rate for ${quote} updated — prices now use it.`)
         setRateForm({ quote_currency: "", rate: "", provider: "manual" })
+        bumpFx()
         load()
       }
     } catch {
@@ -166,6 +178,7 @@ export function MarketplaceCurrencyTab() {
       } else {
         setNoticeTone("success")
         setNotice(`Rate for ${quote} removed.`)
+        bumpFx()
         load()
       }
     } catch {
