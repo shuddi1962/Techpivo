@@ -62,24 +62,31 @@ function SwipeRail({
   autoMs?: number
 }) {
   const pausedRef = useRef(false)
+  const pauseUntilRef = useRef(0)
   useEffect(() => {
     if (!autoMs || autoMs < 1500) return
     const el = railRef.current
     if (!el) return
+    const now = () => Date.now()
+    const paused = () => pausedRef.current || now() < pauseUntilRef.current
     const pause = () => {
       pausedRef.current = true
     }
     const resume = () => {
       pausedRef.current = false
     }
+    const touchPause = () => {
+      pausedRef.current = true
+      pauseUntilRef.current = now() + 2500 // keep auto-scroll paused 2.5s after any touch
+    }
     el.addEventListener("pointerenter", pause)
     el.addEventListener("pointerleave", resume)
-    el.addEventListener("touchstart", pause, { passive: true })
+    el.addEventListener("touchstart", touchPause, { passive: true })
     el.addEventListener("touchend", resume)
     el.addEventListener("focusin", pause)
     el.addEventListener("focusout", resume)
     const t = setInterval(() => {
-      if (pausedRef.current) return
+      if (paused()) return
       const max = el.scrollWidth - el.clientWidth
       if (max <= 0) return
       const next = el.scrollLeft + step
@@ -89,7 +96,7 @@ function SwipeRail({
       clearInterval(t)
       el.removeEventListener("pointerenter", pause)
       el.removeEventListener("pointerleave", resume)
-      el.removeEventListener("touchstart", pause)
+      el.removeEventListener("touchstart", touchPause)
       el.removeEventListener("touchend", resume)
       el.removeEventListener("focusin", pause)
       el.removeEventListener("focusout", resume)
@@ -103,10 +110,13 @@ function SwipeRail({
       <div
         ref={railRef as React.Ref<HTMLDivElement>}
         aria-label={label}
-        className="mp-rail flex gap-3 overflow-x-auto pb-1 snap-x snap-mandatory scroll-smooth overscroll-x-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="mp-rail flex gap-3 overflow-x-auto pb-1 snap-x scroll-smooth overscroll-x-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {children}
+        {/* scroll-fade hints on mobile so shoppers know more cards exist */}
+        <div className="w-1 flex-shrink-0" />
       </div>
+      <div className="absolute inset-x-0 bottom-0 h-2 pointer-events-none bg-gradient-to-t from-white via-transparent to-transparent sm:hidden" />
       <button
         type="button"
         aria-label={`Scroll ${label} left`}
