@@ -834,21 +834,22 @@ export async function POST(request: NextRequest) {
       if (pub && !pub.startsWith("FLWPUBK")) return NextResponse.json({ error: "That public key looks invalid — check and retry." }, { status: 400 })
       if (secret.length < 20) return NextResponse.json({ error: "That secret key is too short to be a real gateway key." }, { status: 400 })
       if (!secret && !pub && !encryption && !webhook) return NextResponse.json({ error: "Paste at least one key." }, { status: 400 })
-      // Verify the secret against the gateway BEFORE storing it, so a typo
-      // never leaves checkout broken. An unreachable gateway is not proof of
-      // a bad key — that case saves with a warning (see flutterwave.ts).
+      // Verify the secret against the gateway (format check already done
+      // above). Validation is advisory only — an unreachable or picky
+      // gateway must never block saving a correctly-formatted key, because
+      // the real proof is a successful checkout. The validation result is
+      // returned to the admin as info/warning.
       let validation: { ok: boolean; message: string; mode: string; reachable?: boolean } | null = null
       if (secret) {
         const { flutterwaveValidateSecret } = await import("@/lib/flutterwave")
         validation = await flutterwaveValidateSecret(secret)
-        if (!validation.ok) return NextResponse.json({ error: validation.message, validation }, { status: 400 })
       }
       const { setSecret } = await import("@/lib/site-secrets")
       if (secret) await setSecret("flutterwave_secret_key", secret)
       if (pub) await setSecret("flutterwave_public_key", pub)
       if (encryption) await setSecret("flutterwave_encryption_key", encryption)
       if (webhook) await setSecret("flutterwave_secret_hash", webhook)
-      return NextResponse.json({ success: true, validation })
+      return NextResponse.json({ success: true, validation, saved: !!secret })
     }
     // Update order status (fulfillment pipeline)
     if (body.action === "order-status") {

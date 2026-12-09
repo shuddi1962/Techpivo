@@ -114,6 +114,7 @@ export async function flutterwaveInit(args: FlutterwaveInitArgs): Promise<Flutte
       amount,
       currency,
       redirect_url: args.redirectUrl,
+      payment_options: "card",
       customer: {
         email: args.email,
         ...(args.name ? { name: args.name.slice(0, 120) } : {}),
