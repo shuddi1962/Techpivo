@@ -291,12 +291,16 @@ export function MobileCategoryNav({ onClose }: MobileCategoryNavProps) {
           {selectedDept ? (
             <div className="px-3 py-3">
               <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-base font-bold text-[#0F172A]">
+                <h3 className="text-base font-semibold text-[#0F172A]">
                   {selectedDept.name}
                 </h3>
-                <p className="text-xs text-slate-500">
-                  {subsForDept.length} subcategories
-                </p>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="text-xs font-medium text-[#FF6B00] hover:text-[#e86000]"
+                >
+                  Shop all
+                </button>
               </div>
               {subsForDept.length === 0 ? (
                 <div className="px-6 py-12 text-center">
@@ -316,6 +320,11 @@ export function MobileCategoryNav({ onClose }: MobileCategoryNavProps) {
                     const img = activeSubImages.get(sub.slug)
                     const hasRotating =
                       (subImages.get(sub.slug)?.length ?? 0) > 1
+                    // Photo-first with graceful fallbacks: the sub's own
+                    // product photo, else a real photo from its department,
+                    // else the letter chip — so almost never a bare chip.
+                    const deptImgs = deptImages.get(selectedDept.slug)
+                    const deptImg = deptImgs && deptImgs.length > 0 ? deptImgs[Math.max(0, Math.min(deptRotation.get(selectedDept.slug) ?? 0, deptImgs.length - 1))] : null
                     return (
                       <Link
                         key={sub.slug}
@@ -323,7 +332,7 @@ export function MobileCategoryNav({ onClose }: MobileCategoryNavProps) {
                         className="flex flex-col items-center gap-1.5"
                       >
                         <TileImg
-                          src={img}
+                          src={img || deptImg}
                           letter={sub.name.charAt(0)}
                           className={`w-full aspect-square rounded-xl border border-[#E2E8F0] ${hasRotating ? "opacity-95" : ""}`}
                           imgClassName="transition-transform duration-500 hover:scale-105"

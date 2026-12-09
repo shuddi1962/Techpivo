@@ -151,16 +151,30 @@ footer,
   max-width: 100% !important;
 }
 
-/* Mobile — clamp all marketplace containers to viewport width */
+/* Mobile — clamp marketplace LAYOUT containers to viewport width.
+   NOTE: never target bare `div` here — that killed `overflow-x: auto` on
+   every product/category rail (the "can't swipe cards on mobile" bug).
+   Scroll rails opt back in via .mp-rail below. */
 @media (max-width: 767px) {
   .marketplace-body,
   .marketplace-body main,
   .marketplace-body section,
-  .marketplace-body div,
   footer {
     overflow-x: hidden !important;
     max-width: 100% !important;
   }
+}
+
+/* Horizontal swipe rails (product cards, category tiles, deal bands) —
+   must stay horizontally scrollable by finger on every screen size. */
+.marketplace-body .mp-rail {
+  overflow-x: auto !important;
+  max-width: 100% !important;
+  -webkit-overflow-scrolling: touch !important;
+  scroll-snap-type: x proximity;
+}
+.marketplace-body .mp-rail > * {
+  max-width: none;
 }
 
 /* Desktop — keep footer and header clamped too */
@@ -1426,12 +1440,13 @@ body::-webkit-scrollbar,
 .mobile-sticky-ad { display: none; position: fixed; bottom: 0; left: 0; right: 0; background: var(--card); border-top: 1px solid var(--border); padding: 6px 16px; z-index: 90; align-items: center; justify-content: center; }
 @media(max-width:640px) { .mobile-sticky-ad { display: flex; } }
 
-/* Back to top */
+/* Back to top (main site). z-index stays BELOW modals (z-80) so it can
+   never cover dialogs, inputs or buttons. */
 .back-to-top {
   position: fixed;
   bottom: 28px;
   right: 28px;
-  z-index: 999;
+  z-index: 40;
   width: 42px;
   height: 42px;
   border-radius: 50%;
@@ -1443,11 +1458,12 @@ body::-webkit-scrollbar,
   align-items: center;
   justify-content: center;
   box-shadow: 0 4px 14px rgba(0,0,0,.25);
+  opacity: .85;
   transition: opacity .2s, transform .2s;
 }
 .back-to-top:hover {
   transform: translateY(-3px);
-  opacity: .9;
+  opacity: 1;
 }
 
 /* ── ARTICLE PROSE STYLES ── */

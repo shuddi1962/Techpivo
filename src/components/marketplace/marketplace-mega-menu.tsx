@@ -241,7 +241,6 @@ export function MarketplaceMegaMenu({
                 {departments.map((d) => {
                   const active = activeDept === d.slug
                   const Icon = resolveDeptIcon(d)
-                  const groupCount = (d.subs || []).reduce((n, s2) => n + (s2.items?.length || 0), 0)
                   return (
                     <div
                       key={d.slug}
@@ -257,9 +256,6 @@ export function MarketplaceMegaMenu({
                       )}
                       <span className="text-[13px] leading-tight font-semibold min-w-0 truncate">
                         {d.name}
-                      </span>
-                      <span className="ml-auto text-[10px] font-medium tabular-nums text-slate-400 shrink-0">
-                        {groupCount || (d.subs || []).length}
                       </span>
                     </div>
                   )
@@ -280,7 +276,7 @@ export function MarketplaceMegaMenu({
                       <div className="min-w-0">
                         <h3 className="text-[15px] font-extrabold text-[#111827] leading-tight truncate">{deptNode?.name}</h3>
                         <p className="text-[11px] text-slate-400 leading-tight">
-                          {(deptNode?.subs || []).length} subcategories · {(deptNode?.subs || []).reduce((n, s2) => n + (s2.items?.length || 0), 0)} product groups
+                          Every subcategory &amp; product group below
                         </p>
                       </div>
                     </div>

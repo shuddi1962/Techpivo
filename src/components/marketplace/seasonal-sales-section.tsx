@@ -168,7 +168,7 @@ function CarouselProducts({
               const el = carouselRef.current
               if (el) el.scrollBy({ left: -260, behavior: "smooth" })
             }}
-            className="absolute left-0 top-1/2 -translate-y-1/2 z-30 flex items-center gap-2 px-2 md:px-3 py-3 md:py-6 rounded-r-full bg-white/95 backdrop-blur-md border border-[#E2E8F0] shadow-lg hover:bg-white hover:shadow-xl transition-all"
+            className="hidden md:flex absolute left-0 top-1/2 -translate-y-1/2 z-30 items-center gap-2 px-2 md:px-3 py-3 md:py-6 rounded-r-full bg-white/95 backdrop-blur-md border border-[#E2E8F0] shadow-lg hover:bg-white hover:shadow-xl transition-all"
             aria-label="Scroll left"
             disabled={scrollPos <= 0}
           >
@@ -179,7 +179,7 @@ function CarouselProducts({
               const el = carouselRef.current
               if (el) el.scrollBy({ left: 260, behavior: "smooth" })
             }}
-            className="absolute right-0 top-1/2 -translate-y-1/2 z-30 flex items-center gap-2 px-2 md:px-3 py-3 md:py-6 rounded-l-full bg-white/95 backdrop-blur-md border border-[#E2E8F0] shadow-lg hover:bg-white hover:shadow-xl transition-all"
+            className="hidden md:flex absolute right-0 top-1/2 -translate-y-1/2 z-30 items-center gap-2 px-2 md:px-3 py-3 md:py-6 rounded-l-full bg-white/95 backdrop-blur-md border border-[#E2E8F0] shadow-lg hover:bg-white hover:shadow-xl transition-all"
             aria-label="Scroll right"
           >
             <ChevronRight className="h-5 w-5 md:h-6 md:w-6 text-[#0F172A]" />
@@ -188,7 +188,7 @@ function CarouselProducts({
       )}
       <div
         ref={carouselRef}
-        className="seasonal-carousel flex min-w-0 flex-1 gap-5 items-stretch overflow-x-auto snap-x pb-6 scroll-smooth"
+        className="seasonal-carousel mp-rail flex min-w-0 flex-1 gap-5 items-stretch overflow-x-auto snap-x pb-6 scroll-smooth overscroll-x-contain"
         style={{ scrollbarWidth: "none" }}
         onScroll={(e) => setScrollPos((e.currentTarget as HTMLDivElement).scrollLeft)}
       >

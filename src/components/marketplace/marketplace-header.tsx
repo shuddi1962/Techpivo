@@ -332,10 +332,11 @@ const [showBackToTop, setShowBackToTop] = useState(false)
     }
   }
 
-  // Back-to-top button visibility
+  // Back-to-top button visibility — only after a real scroll so it never
+  // sits on top of hero content, and it stays under modals/drawers (z-30).
   useEffect(() => {
     const onScroll = () => {
-      setShowBackToTop(window.scrollY > 300)
+      setShowBackToTop(window.scrollY > 600)
     }
     window.addEventListener("scroll", onScroll, { passive: true })
     return () => window.removeEventListener("scroll", onScroll)
@@ -833,7 +834,7 @@ const [showBackToTop, setShowBackToTop] = useState(false)
           type="button"
           onClick={scrollToTop}
           aria-label="Scroll to top"
-          className="md:hidden fixed bottom-[24px] right-[4px] z-40 w-10 h-10 rounded-full bg-[#0F172A] text-white flex items-center justify-center shadow-lg transition-all hover:bg-[#FF6B00] active:scale-95"
+          className="fixed bottom-[76px] md:bottom-6 right-3 z-30 w-10 h-10 rounded-full bg-[#0F172A]/85 text-white flex items-center justify-center shadow-lg opacity-80 hover:opacity-100 transition-all hover:bg-[#FF6B00] active:scale-95"
         >
           <ChevronUp className="h-5 w-5" />
         </button>
@@ -983,11 +984,13 @@ export function MarketplaceFooter() {
             <h5 className="mb-3 text-sm font-semibold uppercase tracking-wider text-white">Newsletter</h5>
             <p className="mb-3 text-sm text-white/90">Weekly tech drops and member coupons.</p>
             <form className="space-y-2" onSubmit={subscribe} noValidate>
-              <div className="flex flex-col gap-2 sm:relative">
+              {/* Input + button share one row at every size so the submit
+                  button is always visible (and never under the back-to-top). */}
+              <div className="flex items-stretch gap-2">
                 <input
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full rounded-lg border border-white/20 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/50 focus:border-[#1668DC] focus:outline-none focus:ring-1 focus:ring-[#1668DC]"
+                  className="min-w-0 flex-1 rounded-lg border border-white/20 bg-white/10 px-3 py-2.5 sm:px-4 sm:py-3 text-sm text-white placeholder:text-white/50 focus:border-[#1668DC] focus:outline-none focus:ring-1 focus:ring-[#1668DC]"
                   placeholder="Your email"
                   type="email"
                   inputMode="email"
@@ -996,11 +999,11 @@ export function MarketplaceFooter() {
                   required
                 />
                 <button
-                  className="w-full sm:absolute sm:right-1 sm:top-1 sm:w-auto rounded-lg bg-[#EF4444] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#DC2626] disabled:opacity-60"
+                  className="shrink-0 rounded-lg bg-[#EF4444] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#DC2626] disabled:opacity-60"
                   type="submit"
                   disabled={subBusy}
                 >
-                  {subBusy ? "Subscribing..." : "Subscribe"}
+                  {subBusy ? "..." : "Subscribe"}
                 </button>
               </div>
               {subMsg && <p className="text-sm text-white/70" role="status">{subMsg}</p>}

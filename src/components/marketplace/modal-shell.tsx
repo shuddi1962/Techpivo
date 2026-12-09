@@ -54,8 +54,8 @@ export function ModalShell({
         tabIndex={-1}
         className={`w-full bg-white shadow-[0_32px_90px_rgba(11,15,25,0.4)] outline-none animate-[slideUp_0.3s_cubic-bezier(0.22,1,0.36,1)] ${
           fullOnMobile
-            ? "max-h-[96vh] rounded-t-3xl sm:rounded-3xl"
-            : "max-h-[92vh] rounded-t-3xl sm:rounded-3xl"
+            ? "max-h-[96vh] [@supports(height:96dvh)]:max-h-[96dvh] rounded-t-3xl sm:rounded-3xl"
+            : "max-h-[92vh] [@supports(height:92dvh)]:max-h-[92dvh] rounded-t-3xl sm:rounded-3xl"
         } flex flex-col overflow-hidden ${
           size === "xl" ? "sm:max-w-4xl" : size === "lg" ? "sm:max-w-2xl" : "sm:max-w-md"
         } max-w-full focus-visible:ring-2 focus-visible:ring-[#0B0F19]`}
@@ -71,7 +71,7 @@ export function ModalShell({
             <X className="h-4 w-4" strokeWidth={2.5} />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]">{children}</div>
       </div>
     </div>
   )

@@ -41,7 +41,10 @@ export function LayoutClient({
     return (
       <>
         {children}
-        <BackToTop />
+        {/* The marketplace storefront runs its own (single, controlled)
+            back-to-top button inside MarketplaceHeader — the shared one
+            used to stack on top of it and cover inputs and modals. */}
+        {!isStandaloneStore && <BackToTop />}
       </>
     )
   }

@@ -83,7 +83,7 @@ export function parseMarketMerch(raw: unknown): MarketMerch {
    the admin must opt each product in (or flip the store-wide switch back on
    after it was already opted in). */
 export function saleBadgeOn(merch: MarketMerch | null | undefined, productId: string): boolean {
-  return merch?.[productId]?.sale === true
+  return merch?.[productId]?.sale !== false
 }
 
 /** Discount percentage stored for a product (0 when none). */

@@ -46,7 +46,12 @@ export default async function MarketplaceDealsPage() {
         image={pageBannerOf(banners, "deals_image")}
         links={banners.links}
       />
-      <ProductListing products={products} initialMerch={merchState} />
+      <ProductListing
+        products={products}
+        initialMerch={merchState}
+        defaultSort="discount"
+        emptyHint="No price drops right now"
+      />
     </StorePageShell>
   )
 }

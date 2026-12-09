@@ -121,7 +121,6 @@ function CheckoutModalBody({ onClose }: { onClose: () => void }) {
 
   const shipping = activePick ? activePick.feeUsd : 0
   const totalUsd = subtotal + shipping
-  const totalNgn = Math.round(totalUsd * rate)
 
   useEffect(() => {
     getGeoOnce()
@@ -323,7 +322,14 @@ function CheckoutModalBody({ onClose }: { onClose: () => void }) {
           <span className="text-right">
             <MarketPrice usd={totalUsd} className="block text-2xl font-extrabold text-[#0F172A]" />
             <span className="block text-xs text-slate-500">
-              {currency === "NGN" ? `≈ $${totalUsd.toFixed(2)}` : `≈ ₦${totalNgn.toLocaleString()}`} · charged in naira
+              {currency === "USD" ? (
+                "Payment processed in USD"
+              ) : (
+                <>
+                  You pay exactly <span className="font-semibold text-slate-700">${totalUsd.toFixed(2)} USD</span>
+                  {" "}· shown at 1 USD = {rate.toLocaleString()} {currency}
+                </>
+              )}
             </span>
           </span>
         </div>
@@ -333,7 +339,11 @@ function CheckoutModalBody({ onClose }: { onClose: () => void }) {
           disabled={paying || lines.length === 0}
           className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0B0F19] py-3.5 text-sm font-bold text-white transition-all hover:bg-black active:scale-[0.99] disabled:opacity-60"
         >
-          {paying ? <><Loader2 className="h-4 w-4 animate-spin" /> Starting payment...</> : <><Lock className="h-4 w-4" /> Pay ₦{totalNgn.toLocaleString()}</>}
+          {paying ? (
+            <><Loader2 className="h-4 w-4 animate-spin" /> Starting payment...</>
+          ) : (
+            <><Lock className="h-4 w-4" /> Pay <MarketPrice usd={totalUsd} /></>
+          )}
         </button>
         <p className="flex items-center justify-center gap-1.5 text-[11px] font-medium text-[#94A3B8]">
           <ShieldCheck className="h-3.5 w-3.5 text-[#0B0F19]" /> Secure checkout · back to cart keeps your items

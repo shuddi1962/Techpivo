@@ -622,10 +622,46 @@ export function MarketplaceHome() {
 
   const grid: DemoProduct[] = liveProducts
 
+  // Deal sections draw DISJOINT product sets so a product never repeats
+  // across the Flash band, Lightning and Clearance cards (and the ids are
+  // reserved so the tab rails and Trending show different products too).
+  const dealSplit = (() => {
+    const deals = grid
+      .filter((p) => discountRateOf(p) > 0 && showSaleBadge(saleBadges, merch, p.id))
+      .sort(
+        (a, b) =>
+          discountRateOf(b) - discountRateOf(a) ||
+          (Number(b.rating) || 0) - (Number(a.rating) || 0) ||
+          (Number(b.reviews) || 0) - (Number(a.reviews) || 0)
+      )
+    const seen = new Set<string>()
+    const take = (n: number) => {
+      const out: DemoProduct[] = []
+      for (const p of deals) {
+        if (out.length >= n) break
+        if (seen.has(p.id)) continue
+        seen.add(p.id)
+        out.push(p)
+      }
+      return out
+    }
+    const flash = take(10)
+    const lightning = take(6)
+    const clearance: DemoProduct[] = []
+    for (const p of [...deals].reverse()) {
+      if (clearance.length >= 6) break
+      if (seen.has(p.id)) continue
+      seen.add(p.id)
+      clearance.push(p)
+    }
+    const tilePool = grid.filter((p) => !seen.has(p.id))
+    return { flash, lightning, clearance, tilePool, seen }
+  })()
+
   const clicksById = new Map<string, number>(
     pool.map((d) => [d.id, Number(d.clicks) || 0])
   )
-  const usedIds = new Set<string>()
+  const usedIds = new Set<string>(dealSplit.seen)
   const flashItems = takeTimeRotated(
     [...grid]
       .filter((p) => discountRateOf(p) > 0 && showSaleBadge(saleBadges, merch, p.id))
@@ -1106,7 +1142,7 @@ export function MarketplaceHome() {
         {banners.deal_sections?.flash?.enabled !== false && (
           <ErrorBoundary fallback={<div />}>
             <FlashSalesBand
-              products={grid}
+              products={dealSplit.flash}
               href={banners.deal_sections?.flash?.link || "/marketplace/deals"}
               title={banners.deal_sections?.flash?.title || "Flash Sales"}
             />
@@ -1116,7 +1152,7 @@ export function MarketplaceHome() {
         {/* Shop by occasion - holiday / gifting tiles carousel */}
         {banners.deal_sections?.occasion?.enabled !== false && (
           <ErrorBoundary fallback={<div />}>
-            <OccasionTilesRail products={grid} links={banners.deal_sections?.occasion?.links} />
+            <OccasionTilesRail products={dealSplit.tilePool} links={banners.deal_sections?.occasion?.links} />
           </ErrorBoundary>
         )}
 
@@ -1126,6 +1162,8 @@ export function MarketplaceHome() {
             products={grid}
             lightning={banners.deal_sections?.lightning}
             clearance={banners.deal_sections?.clearance}
+            lightningItems={dealSplit.lightning}
+            clearanceItems={dealSplit.clearance}
           />
         </ErrorBoundary>
 
@@ -1211,9 +1249,9 @@ export function MarketplaceHome() {
         <section id="trending" className="bg-white rounded-2xl p-5 shadow-sm scroll-mt-4">
           <style>{`.tab-rail{scrollbar-width:none;-ms-overflow-style:none}.tab-rail::-webkit-scrollbar{display:none}`}</style>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4">
-            {/* Tab pills: equal thirds on phones (all three always tappable),
-                swipeable row with snap for very narrow screens. */}
-            <div className="relative flex items-center gap-1 bg-[#F8FAFC] border border-[#E2E8F0] p-1 rounded-xl overflow-x-auto snap-x touch-pan-x overscroll-x-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden tab-rail">
+            {/* Tab pills — generous padding so labels never touch, and a
+                swipeable snap row on narrow screens (finger-scrollable). */}
+            <div className="relative flex items-center gap-1.5 bg-[#F8FAFC] border border-[#E2E8F0] p-1.5 rounded-xl overflow-x-auto snap-x overscroll-x-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden tab-rail">
               {([
                 { id: "new", label: "New Arrivals" },
                 { id: "featured", label: "Featured Products" },
@@ -1223,7 +1261,7 @@ export function MarketplaceHome() {
                   key={b.id}
                   onClick={() => setTab(b.id)}
                   aria-pressed={tab === b.id}
-                  className={`flex-1 min-w-0 sm:flex-none text-xs font-semibold px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap shrink-0 snap-start text-center ${tab === b.id ? "text-white bg-[#DC2626]" : "text-slate-500 hover:text-[#0F172A]"}`}
+                  className={`shrink-0 snap-start whitespace-nowrap rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${tab === b.id ? "text-white bg-[#DC2626] shadow-sm" : "text-slate-600 hover:text-[#0F172A] hover:bg-white"}`}
                 >
                   {b.label}
                 </button>
@@ -1331,7 +1369,7 @@ export function MarketplaceHome() {
             <div className="relative">
             <div
               id="trend-rail"
-              className="trend-rail flex gap-3 overflow-x-auto pb-1 snap-x snap-mandatory scroll-smooth touch-pan-x overscroll-x-contain"
+              className="trend-rail flex gap-3 overflow-x-auto pb-1 snap-x snap-mandatory scroll-smooth  overscroll-x-contain"
               ref={trendRailRef}
             >
               {trending.map((p) => (

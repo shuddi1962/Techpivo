@@ -41,20 +41,58 @@ function nextWindowEnd(hours: number): number {
   return now + (span - (now % span))
 }
 
-/** Swipeable rail with desktop chevrons + touch scrolling everywhere. */
+/** Swipeable rail with desktop chevrons + touch scrolling everywhere.
+ *  `autoMs` gently auto-advances the rail (pausing on hover/touch/focus) so
+ *  the deals keep moving on their own without fighting the shopper. */
 function SwipeRail({
   railRef,
   children,
   className = "",
   step = 280,
   label,
+  autoMs = 0,
 }: {
   railRef: { current: HTMLDivElement | null }
   children: React.ReactNode
   className?: string
   step?: number
   label: string
+  autoMs?: number
 }) {
+  const pausedRef = useRef(false)
+  useEffect(() => {
+    if (!autoMs || autoMs < 1500) return
+    const el = railRef.current
+    if (!el) return
+    const pause = () => {
+      pausedRef.current = true
+    }
+    const resume = () => {
+      pausedRef.current = false
+    }
+    el.addEventListener("pointerenter", pause)
+    el.addEventListener("pointerleave", resume)
+    el.addEventListener("touchstart", pause, { passive: true })
+    el.addEventListener("touchend", resume)
+    el.addEventListener("focusin", pause)
+    el.addEventListener("focusout", resume)
+    const t = setInterval(() => {
+      if (pausedRef.current) return
+      const max = el.scrollWidth - el.clientWidth
+      if (max <= 0) return
+      const next = el.scrollLeft + step
+      el.scrollTo({ left: next >= max - 4 ? 0 : next, behavior: "smooth" })
+    }, autoMs)
+    return () => {
+      clearInterval(t)
+      el.removeEventListener("pointerenter", pause)
+      el.removeEventListener("pointerleave", resume)
+      el.removeEventListener("touchstart", pause)
+      el.removeEventListener("touchend", resume)
+      el.removeEventListener("focusin", pause)
+      el.removeEventListener("focusout", resume)
+    }
+  }, [autoMs, step, railRef])
   const scrollBy = (dir: 1 | -1) => {
     railRef.current?.scrollBy({ left: dir * step, behavior: "smooth" })
   }
@@ -63,7 +101,7 @@ function SwipeRail({
       <div
         ref={railRef as React.Ref<HTMLDivElement>}
         aria-label={label}
-        className="flex gap-3 overflow-x-auto pb-1 snap-x snap-mandatory scroll-smooth touch-pan-x overscroll-x-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex gap-3 overflow-x-auto pb-1 snap-x snap-mandatory scroll-smooth  overscroll-x-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {children}
       </div>
@@ -225,7 +263,7 @@ export function FlashSalesBand({
             <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
-        <SwipeRail railRef={railRef} label="flash sale products" step={210}>
+        <SwipeRail railRef={railRef} label="flash sale products" step={210} autoMs={5000}>
           {items.map((p) => (
             <FlashCard key={p.id} p={p} />
           ))}
@@ -398,7 +436,7 @@ export function OccasionTilesRail({
 
   return (
     <section aria-label="Shop by occasion" className="w-full">
-      <SwipeRail railRef={railRef} label="occasion deals" step={260}>
+      <SwipeRail railRef={railRef} label="occasion deals" step={260} autoMs={6500}>
         {tiles.map((tile) => (
           <OccasionTileCard key={tile.key} tile={tile} imgs={imgsByTile.get(tile.key) || []} />
         ))}
@@ -497,7 +535,7 @@ function DealPanel({
           <ChevronRight className="h-3.5 w-3.5" />
         </Link>
       </div>
-      <SwipeRail railRef={railRef} label={`${title} products`} step={330} className="[&>div:first-child]:gap-3">
+      <SwipeRail railRef={railRef} label={`${title} products`} step={330} autoMs={5500} className="[&>div:first-child]:gap-3">
         {products.map((p) => (
           <div key={p.id} className="w-[152px] shrink-0 snap-start sm:w-[calc((100%-1.5rem)/3)]">
             <DealCard p={p} tone={tone} />
@@ -527,10 +565,17 @@ export function DealBands({
   products,
   lightning,
   clearance,
+  lightningItems,
+  clearanceItems,
 }: {
   products: DemoProduct[]
   lightning?: { enabled: boolean; title: string; link: string }
   clearance?: { enabled: boolean; title: string; link: string }
+  /** Pre-picked, disjoint item lists (a product never repeats across the
+      Flash band / Lightning / Clearance). When omitted the panels derive
+      their own split from `products`. */
+  lightningItems?: DemoProduct[]
+  clearanceItems?: DemoProduct[]
 }) {
   // Rolling 3-day window keeps both countdown bars plausible at any hour.
   const endAt = useMemo(() => Date.now() + (3 * 86400 + 18 * 3600 + 4 * 60 + 36) * 1000, [])
@@ -540,7 +585,7 @@ export function DealBands({
   const showLightning = lightning?.enabled !== false
   const showClearance = clearance?.enabled !== false
 
-  const [lightningItems, clearanceItems] = useMemo(() => {
+  const [lightningDerived, clearanceDerived] = useMemo(() => {
     const deals = products
       .filter((p) => Number(p.oldPrice || 0) > Number(p.price || 0))
       .sort((a, b) => discountPctOf(b, 0) - discountPctOf(a, 0))
@@ -548,14 +593,16 @@ export function DealBands({
     const clear = [...deals].reverse().slice(0, 6)
     return [light, clear.length ? clear : light]
   }, [products])
-  if (products.length === 0) return null
+  const lightningShown = lightningItems && lightningItems.length > 0 ? lightningItems : lightningDerived
+  const clearanceShown = clearanceItems && clearanceItems.length > 0 ? clearanceItems : clearanceDerived
+  if (products.length === 0 && (!lightningItems || lightningItems.length === 0)) return null
   if (!showLightning && !showClearance) return null
 
   return (
     <section aria-label="Lightning and clearance deals" className="grid w-full gap-6 md:grid-cols-2">
       {showLightning && (
         <DealPanel
-          products={lightningItems}
+          products={lightningShown}
           tone="lightning"
           title={lightning?.title || "Lightning Deals"}
           href={lightning?.link || "/marketplace/deals"}
@@ -566,7 +613,7 @@ export function DealBands({
       )}
       {showClearance && (
         <DealPanel
-          products={clearanceItems}
+          products={clearanceShown}
           tone="clearance"
           title={clearance?.title || "Clearance Deals"}
           href={clearance?.link || "/marketplace/deals"}

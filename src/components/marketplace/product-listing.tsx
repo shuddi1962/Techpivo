@@ -34,17 +34,29 @@ function readWish(): Record<string, boolean> {
   }
 }
 
-export function ProductListing({ products, initialMerch }: { products: StoreProduct[]; initialMerch?: MarketMerchState }) {
-  const body = <ListingBody products={products} />
+export function ProductListing({
+  products,
+  initialMerch,
+  defaultSort = "popular",
+  emptyHint,
+}: {
+  products: StoreProduct[]
+  initialMerch?: MarketMerchState
+  /** Section-aware default ordering (e.g. "discount" for Deals of the Day). */
+  defaultSort?: Sort
+  /** Message when the section itself is empty (before any filtering). */
+  emptyHint?: string
+}) {
+  const body = <ListingBody products={products} defaultSort={defaultSort} emptyHint={emptyHint} />
   // Server-seeded flags kill the stale flash: first paint already matches
   // the admin's latest change; the provider re-validates live after mount.
   if (initialMerch) return <MarketMerchProvider initial={initialMerch}>{body}</MarketMerchProvider>
   return body
 }
 
-function ListingBody({ products }: { products: StoreProduct[] }) {
+function ListingBody({ products, defaultSort, emptyHint }: { products: StoreProduct[]; defaultSort: Sort; emptyHint?: string }) {
   const [filters, setFilters] = useState<FilterValue>(EMPTY_FILTERS)
-  const [sort, setSort] = useState<Sort>("popular")
+  const [sort, setSort] = useState<Sort>(defaultSort)
   const [drawer, setDrawer] = useState(false)
   const [wishlist, setWishlist] = useState<Record<string, boolean>>(() => readWish())
   const [justAdded, setJustAdded] = useState<Record<string, boolean>>({})
@@ -94,7 +106,10 @@ function ListingBody({ products }: { products: StoreProduct[] }) {
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
       <div className="hidden lg:col-span-3 lg:block xl:col-span-3">
-        <FilterSidebar value={filters} onChange={setFilters} products={products} />
+        {/* Sticky filter rail — stays on screen while the results scroll. */}
+        <div className="sticky top-24 max-h-[calc(100vh-7.5rem)] overflow-y-auto overscroll-contain pr-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <FilterSidebar value={filters} onChange={setFilters} products={products} />
+        </div>
       </div>
       <div className="lg:col-span-9 xl:col-span-9">
         <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
@@ -141,8 +156,21 @@ function ListingBody({ products }: { products: StoreProduct[] }) {
         ) : (
           <div className="rounded-2xl border border-[#E2E8F0] bg-white px-4 py-8 sm:py-14 text-center">
             <PackageSearch className="mx-auto mb-3 h-10 w-10 text-slate-300" />
-            <p className="font-bold text-[#0F172A]">No products match your filters</p>
-            <p className="mt-1 text-sm text-slate-500">Try widening the price range or clearing a filter or two.</p>
+            {products.length === 0 ? (
+              <>
+                <p className="font-bold text-[#0F172A]">
+                  {emptyHint || "Nothing here right now"}
+                </p>
+                <p className="mt-1 text-sm text-slate-500">
+                  Fresh picks land here automatically — check back soon.
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="font-bold text-[#0F172A]">No products match your filters</p>
+                <p className="mt-1 text-sm text-slate-500">Try widening the price range or clearing a filter or two.</p>
+              </>
+            )}
             <div className="mt-4 flex items-center justify-center gap-2">
               <button
                 type="button"
