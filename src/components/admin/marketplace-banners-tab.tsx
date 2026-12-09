@@ -2035,7 +2035,7 @@ export function MarketplaceBannersTab() {
                   />
                 </label>
                 <label className="block">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">"See all" links to</span>
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">&ldquo;See all&rdquo; links to</span>
                   <input
                     value={deals[row.k].link}
                     onChange={(e) => setDealPart(row.k, { link: e.target.value })}
