@@ -917,7 +917,7 @@ export function MarketplaceFooter() {
     }
   }
   return (
-    <footer className="mt-12 w-full mp-bleed overflow-x-hidden bg-[#0F172A]">
+    <footer className="mt-12 w-full mp-bleed overflow-x-hidden bg-[#0F172A] pb-[calc(env(safe-area-inset-bottom)+4rem)] sm:pb-8 md:pb-12">
       {/* perks strip — full width, 2 per row on phones */}
       <div className="w-full border-y border-white/10 bg-[#0F172A]/40 overflow-x-hidden">
         <div className="mx-auto grid w-full max-w-[1440px] grid-cols-2 gap-x-4 gap-y-5 px-3 py-6 sm:gap-8 sm:px-6 md:grid-cols-2 lg:grid-cols-4 lg:px-10 overflow-x-hidden">

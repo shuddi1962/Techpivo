@@ -336,7 +336,7 @@ export function CategoryShoppingSection({
         </div>
         <div
           ref={subRailRef}
-          className={`mt-3 flex items-center gap-2 overflow-x-auto pb-1 snap-x snap-mandatory scroll-smooth  overscroll-x-contain min-w-0 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${subLinks.length > 0 ? "lg:pr-24" : ""}`}
+          className={`mp-rail mt-3 flex items-center gap-2 overflow-x-auto pb-1 snap-x snap-mandatory scroll-smooth overscroll-x-contain min-w-0 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${subLinks.length > 0 ? "lg:pr-24" : ""}`}
         >
           <button
             type="button"
@@ -405,7 +405,7 @@ export function CategoryShoppingSection({
         <div className="flex-1 min-w-0 relative overflow-hidden">
           <div className="relative block h-full w-full">
             <div
-              className="showcase-rail flex min-w-0 flex-1 gap-4 overflow-x-auto pb-1 snap-x snap-mandatory scroll-smooth  overscroll-x-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              className="mp-rail showcase-rail flex min-w-0 flex-1 gap-4 overflow-x-auto pb-1 snap-x snap-mandatory scroll-smooth overscroll-x-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               ref={railRef}
             >
               {shownProducts.map((p) => {

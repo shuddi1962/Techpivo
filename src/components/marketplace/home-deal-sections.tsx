@@ -14,6 +14,8 @@ import {
   Zap,
 } from "lucide-react"
 import type { DemoProduct } from "@/lib/marketplace"
+import { addToCart } from "@/lib/marketplace-cart"
+import { openCartPopup } from "@/lib/marketplace-events"
 import { marketImage } from "@/lib/marketplace-images"
 import { cleanProductTitle } from "@/lib/marketplace-copy"
 import { MarketPrice } from "./market-price"
@@ -101,7 +103,7 @@ function SwipeRail({
       <div
         ref={railRef as React.Ref<HTMLDivElement>}
         aria-label={label}
-        className="flex gap-3 overflow-x-auto pb-1 snap-x snap-mandatory scroll-smooth  overscroll-x-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="mp-rail flex gap-3 overflow-x-auto pb-1 snap-x snap-mandatory scroll-smooth overscroll-x-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {children}
       </div>
@@ -109,7 +111,7 @@ function SwipeRail({
         type="button"
         aria-label={`Scroll ${label} left`}
         onClick={() => scrollBy(-1)}
-        className="absolute -left-2 top-[38%] hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-md transition-opacity hover:text-[#FF6B00] md:flex md:opacity-0 md:group-hover/rail:opacity-100"
+        className="absolute -left-2 top-[38%] flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-md opacity-0 group-hover/rail:opacity-100 transition-opacity"
       >
         <ChevronLeft className="h-5 w-5" />
       </button>
@@ -117,7 +119,7 @@ function SwipeRail({
         type="button"
         aria-label={`Scroll ${label} right`}
         onClick={() => scrollBy(1)}
-        className="absolute -right-2 top-[38%] hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-md transition-opacity hover:text-[#FF6B00] md:flex md:opacity-0 md:group-hover/rail:opacity-100"
+        className="absolute -right-2 top-[38%] flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-md opacity-0 group-hover/rail:opacity-100 transition-opacity"
       >
         <ChevronRight className="h-5 w-5" />
       </button>
@@ -170,30 +172,45 @@ function discountPctOf(p: DemoProduct, pct: number): number {
 /*  Section 1 - Flash Sales band (crimson takeover + deal cards)        */
 /* ------------------------------------------------------------------ */
 
-function FlashCard({ p }: { p: DemoProduct }) {
+function FlashCard({ p, onAdd }: { p: DemoProduct; onAdd?: (id: string) => void }) {
   const d = useProductDiscount(p, p.id)
   const pct = discountPctOf(p, d.pct)
   const title = cleanProductTitle(p.name) || p.name
+  const handleAdd = (e?: React.MouseEvent) => {
+    if (e) e.stopPropagation()
+    if (onAdd) onAdd(p.id)
+    else {
+      addToCart(p.id, 1)
+      openCartPopup(p.id)
+    }
+  }
   return (
     <article className="w-[164px] sm:w-[192px] shrink-0 snap-start rounded-xl bg-white overflow-hidden flex flex-col">
-      <div className="relative aspect-square bg-white overflow-hidden">
-        {p.image ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={marketImage(p.image)}
-            alt={title}
-            loading="lazy"
-            decoding="async"
-            className="h-full w-full object-cover"
-            onError={(e) => { e.currentTarget.style.display = "none" }}
-          />
-        ) : (
-          <LetterChip name={title} className="h-full w-full text-3xl" />
-        )}
+      <div className="relative aspect-square bg-white overflow-hidden cursor-pointer group">
+        <Link
+          href={`/marketplace/product/${p.id}`}
+          className="block h-full w-full"
+          aria-label={title}
+        >
+          {p.image ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={marketImage(p.image)}
+              alt={title}
+              loading="lazy"
+              decoding="async"
+              className="h-full w-full object-cover"
+              onError={(e) => { e.currentTarget.style.display = "none" }}
+            />
+          ) : (
+            <LetterChip name={title} className="h-full w-full text-3xl" />
+          )}
+        </Link>
         <button
           type="button"
+          onClick={handleAdd}
           aria-label={`Add ${title} to cart`}
-          className="absolute top-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-[#111827]/85 text-white shadow-md transition-transform hover:scale-110 active:scale-95"
+          className="absolute top-2 right-2 z-20 flex h-8 w-8 items-center justify-center rounded-full bg-[#111827]/85 text-white shadow-md transition-transform hover:scale-110 active:scale-95"
         >
           <Plus className="h-4 w-4" />
         </button>
@@ -222,10 +239,12 @@ export function FlashSalesBand({
   products,
   href = "/marketplace/deals",
   title = "Flash Sales",
+  onAdd,
 }: {
   products: DemoProduct[]
   href?: string
   title?: string
+  onAdd?: (id: string) => void
 }) {
   const railRef = useRef<HTMLDivElement>(null)
   const endAt = useMemo(() => nextWindowEnd(6), [])
@@ -265,7 +284,7 @@ export function FlashSalesBand({
         </div>
         <SwipeRail railRef={railRef} label="flash sale products" step={210} autoMs={5000}>
           {items.map((p) => (
-            <FlashCard key={p.id} p={p} />
+            <FlashCard key={p.id} p={p} onAdd={onAdd} />
           ))}
         </SwipeRail>
       </div>

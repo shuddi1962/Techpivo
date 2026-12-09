@@ -107,7 +107,7 @@ function ListingBody({ products, defaultSort, emptyHint }: { products: StoreProd
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
       <div className="hidden lg:col-span-3 lg:block xl:col-span-3">
         {/* Sticky filter rail — stays on screen while the results scroll. */}
-        <div className="sticky top-24 max-h-[calc(100vh-7.5rem)] overflow-y-auto overscroll-contain pr-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="sticky top-24 max-h-[calc(100vh-7.5rem)] overflow-y-auto overscroll-contain pr-1 lg:pr-0 scrollbar-thin scrollbar-thumb-[#CBD5E1] scrollbar-track-[#F1F5F9]">
           <FilterSidebar value={filters} onChange={setFilters} products={products} />
         </div>
       </div>

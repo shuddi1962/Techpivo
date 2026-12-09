@@ -207,7 +207,7 @@ export function MarketplaceMegaMenu({
           ref={menuRef}
           onMouseEnter={clearCloseTimer}
           onMouseLeave={scheduleClose}
-          className="marketplace-mega-dropdown absolute top-full left-0 border-t-2 border-[#FF6B00] rounded-b-2xl shadow-2xl z-[60] flex flex-col animate-slide-down w-[min(1520px,calc(100vw_-_2rem))] min-w-[860px] max-h-[calc(100vh_-_6rem)] overflow-hidden bg-white"
+          className="marketplace-mega-dropdown absolute top-full left-0 border-t-2 border-[#FF6B00] rounded-b-2xl shadow-2xl z-[60] flex flex-col animate-slide-down w-[min(1680px,calc(100vw_-_2rem))] min-w-[960px] max-h-[calc(100vh_-_6rem)] overflow-hidden bg-white"
           style={{ borderTopColor: "#FF6B00" }}
         >
           {/* Panel header */}

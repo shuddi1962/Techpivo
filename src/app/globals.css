@@ -136,12 +136,14 @@ button, a, [role="button"], [role="link"], [role="tab"], .product-card,
 
 /* scroll-behavior removed to prevent unwanted nav scrolling */
 *, *::before, *::after { box-sizing: border-box; }
-html { overflow-x: hidden; margin: 0; padding: 0; }
-body { overflow-x: hidden; max-width: 100%; margin: 0; padding: 0; }
+html { overflow-x: hidden; overflow-x: clip; margin: 0; padding: 0; }
+body { overflow-x: hidden; overflow-x: clip; max-width: 100%; margin: 0; padding: 0; }
 body { position: relative; }
 
-/* Marketplace: prevent horizontal overflow on all screen sizes */
-.marketplace-body { overflow-x: hidden !important; }
+/* Marketplace: prevent horizontal overflow on all screen sizes.
+   `clip` (not `hidden`) — hidden creates a scroll container that BREAKS
+   position:sticky descendants (filter sidebars) in Chromium. */
+.marketplace-body { overflow-x: hidden !important; overflow-x: clip !important; }
 
 /* Footer — kill any stripe/overflow at the right edge on desktop and mobile */
 footer,
@@ -161,6 +163,7 @@ footer,
   .marketplace-body section,
   footer {
     overflow-x: hidden !important;
+    overflow-x: clip !important;
     max-width: 100% !important;
   }
 }
@@ -171,7 +174,7 @@ footer,
   overflow-x: auto !important;
   max-width: 100% !important;
   -webkit-overflow-scrolling: touch !important;
-  scroll-snap-type: x proximity;
+  touch-action: pan-x pan-y;
 }
 .marketplace-body .mp-rail > * {
   max-width: none;
@@ -357,7 +360,7 @@ body::-webkit-scrollbar,
   nav.lg\:hidden.fixed.bottom-0 { padding-bottom: env(safe-area-inset-bottom); }
 
   /* Store shell main — full width, no overflow-x */
-.marketplace-body { overflow-x: hidden; }
+.marketplace-body { overflow-x: hidden; overflow-x: clip; }
 
   /* Breadcrumb wraps cleanly */
   nav[aria-label="Breadcrumb"] { gap: 0.5rem; font-size: 10px; }
@@ -463,6 +466,7 @@ body::-webkit-scrollbar,
    .marketplace-body,
    .marketplace-body main {
      overflow-x: hidden !important;
+     overflow-x: clip !important;
    }
 
    /* Mobile hero carousel — flush under header, no gaps above/below */
@@ -850,6 +854,7 @@ body::-webkit-scrollbar,
  @media (min-width: 768px) and (max-width: 1023px) {
    .marketplace-body {
      overflow-x: hidden !important;
+     overflow-x: clip !important;
    }
 
    /* Containers: comfortable tablet padding */

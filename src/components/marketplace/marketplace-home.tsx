@@ -963,6 +963,11 @@ export function MarketplaceHome() {
     setTimeout(() => setJustAdded((m) => ({ ...m, [p.id]: false })), 1600)
     openCartPopup(p.id)
   }
+  const addToCartLine = (id: string) => {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return
+    addLine(id, 1)
+    openCartPopup(id)
+  }
   const toggleWish = (id: string) =>
     setWishlist((m) => {
       const next = { ...m, [id]: !m[id] }
@@ -1145,6 +1150,7 @@ export function MarketplaceHome() {
               products={dealSplit.flash}
               href={banners.deal_sections?.flash?.link || "/marketplace/deals"}
               title={banners.deal_sections?.flash?.title || "Flash Sales"}
+              onAdd={addToCartLine}
             />
           </ErrorBoundary>
         )}
@@ -1251,7 +1257,7 @@ export function MarketplaceHome() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4">
             {/* Tab pills — generous padding so labels never touch, and a
                 swipeable snap row on narrow screens (finger-scrollable). */}
-            <div className="relative flex items-center gap-1.5 bg-[#F8FAFC] border border-[#E2E8F0] p-1.5 rounded-xl overflow-x-auto snap-x overscroll-x-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden tab-rail">
+            <div className="mp-rail relative flex items-center gap-1.5 bg-[#F8FAFC] border border-[#E2E8F0] p-1.5 rounded-xl overflow-x-auto snap-x overscroll-x-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden tab-rail">
               {([
                 { id: "new", label: "New Arrivals" },
                 { id: "featured", label: "Featured Products" },
@@ -1369,7 +1375,7 @@ export function MarketplaceHome() {
             <div className="relative">
             <div
               id="trend-rail"
-              className="trend-rail flex gap-3 overflow-x-auto pb-1 snap-x snap-mandatory scroll-smooth  overscroll-x-contain"
+              className="mp-rail trend-rail flex gap-3 overflow-x-auto pb-1 snap-x snap-mandatory scroll-smooth  overscroll-x-contain"
               ref={trendRailRef}
             >
               {trending.map((p) => (

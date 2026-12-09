@@ -221,7 +221,10 @@ export function MobileCategoryNav({ onClose }: MobileCategoryNavProps) {
     for (const sub of subsForDept) {
       const imgs = subImages.get(sub.slug)
       const idx = subRotation.get(sub.slug) ?? 0
-      if (!imgs || imgs.length === 0) continue
+      if (!imgs || imgs.length === 0) {
+        if (sub.image) map.set(sub.slug, sub.image)
+        continue
+      }
       map.set(sub.slug, imgs[Math.max(0, Math.min(idx, imgs.length - 1))])
     }
     return map
@@ -256,7 +259,7 @@ export function MobileCategoryNav({ onClose }: MobileCategoryNavProps) {
               const currentImg =
                 imgs && imgs.length > 0
                   ? imgs[Math.max(0, Math.min(deptIdx, imgs.length - 1))]
-                  : null
+                  : dept.image || dept.banner_image
               return (
                 <button
                   key={dept.slug}
@@ -320,11 +323,9 @@ export function MobileCategoryNav({ onClose }: MobileCategoryNavProps) {
                     const img = activeSubImages.get(sub.slug)
                     const hasRotating =
                       (subImages.get(sub.slug)?.length ?? 0) > 1
-                    // Photo-first with graceful fallbacks: the sub's own
-                    // product photo, else a real photo from its department,
-                    // else the letter chip — so almost never a bare chip.
-                    const deptImgs = deptImages.get(selectedDept.slug)
-                    const deptImg = deptImgs && deptImgs.length > 0 ? deptImgs[Math.max(0, Math.min(deptRotation.get(selectedDept.slug) ?? 0, deptImgs.length - 1))] : null
+                    // Real photo of THIS subcategory only — a tile never
+                    // borrows another category's image (it would show a
+                    // product in a place it does not belong).
                     return (
                       <Link
                         key={sub.slug}
@@ -332,7 +333,7 @@ export function MobileCategoryNav({ onClose }: MobileCategoryNavProps) {
                         className="flex flex-col items-center gap-1.5"
                       >
                         <TileImg
-                          src={img || deptImg}
+                          src={img}
                           letter={sub.name.charAt(0)}
                           className={`w-full aspect-square rounded-xl border border-[#E2E8F0] ${hasRotating ? "opacity-95" : ""}`}
                           imgClassName="transition-transform duration-500 hover:scale-105"
