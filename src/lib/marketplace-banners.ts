@@ -315,10 +315,15 @@ function parsePromoSlides(raw: unknown): PromoSlide[] {
     const id = str(o.id).trim() || `ps-${Date.now().toString(36)}${order}`
     if (!/^[A-Za-z0-9_-]{1,40}$/.test(id) || seenIds.has(id)) continue
     const image = str(o.image).trim()
-    if (!image || seenImgs.has(image)) continue
-    seenIds.add(id)
-    seenImgs.add(image)
+    // Slides WITHOUT an image are valid (the card falls back to a letter
+    // chip) - only true duplicates are dropped. The old `!image -> skip`
+    // silently discarded every new slide added before an upload, which is
+    // why "Add slide" changes vanished on save.
+    if (image && seenImgs.has(image)) continue
     const products = picks(o.products)
+    if (!image && !str(o.heading).trim() && products.length === 0) continue
+    seenIds.add(id)
+    if (image) seenImgs.add(image)
     out.push({
       id,
       heading: str(o.heading).trim().slice(0, 60) || "Promo",

@@ -145,6 +145,7 @@ export async function flutterwaveInit(args: FlutterwaveInitArgs): Promise<Flutte
   const res = await fetch(`${FLW_BASE}/payments`, {
     method: "POST",
     headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(20000),
     body: JSON.stringify({
       tx_ref: args.reference,
       amount,
@@ -165,7 +166,6 @@ export async function flutterwaveInit(args: FlutterwaveInitArgs): Promise<Flutte
       },
       ...(args.metadata && Object.keys(args.metadata).length > 0 ? { meta: args.metadata } : {}),
     }),
-    signal: AbortSignal.timeout(20000),
   })
   const json = (await res.json().catch(() => null)) as {
     status?: string

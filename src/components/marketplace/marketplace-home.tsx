@@ -658,6 +658,58 @@ export function MarketplaceHome() {
     return { flash, lightning, clearance, tilePool, seen }
   })()
 
+  // Admin product picks (Promotional sections): when a section has hand-picked
+  // products, show EXACTLY those real catalogue rows. Picks resolve against
+  // the FULL catalogue (below), not just the homepage window - a picked
+  // product must render even when it sits outside the display pool.
+  const pickedIds = useMemo(() => {
+    const ds = banners.deal_sections
+    const ids = new Set<string>()
+    for (const s of [ds?.flash, ds?.lightning, ds?.clearance]) {
+      for (const id of s?.products || []) if (id) ids.add(id)
+    }
+    for (const sl of ds?.promoCarousel?.slides || []) for (const id of sl.products || []) if (id) ids.add(id)
+    return [...ids]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(banners.deal_sections)])
+  const poolIds = useMemo(() => new Set(pool.map((p) => p.id)), [pool])
+  const pickedFetchedRef = useRef<Set<string>>(new Set())
+  useEffect(() => {
+    if (pickedIds.length === 0) return
+    const missing = pickedIds.filter((id) => !poolIds.has(id) && !pickedFetchedRef.current.has(id))
+    if (missing.length === 0) return
+    missing.forEach((id) => pickedFetchedRef.current.add(id))
+    const supabase = createClient()
+    void fetchWithTimeout(
+      supabase
+        .from("affiliate_products")
+        .select("id,product_name,product_description,product_image_url,original_price,sale_price,program_key,is_featured,stock,clicks,created_at,category_slug,subcategory_slug")
+        .in("id", missing)
+        .limit(40),
+      10000
+    ).then((result) => {
+      const rows = (result?.data ?? null) as DbProduct[] | null
+      if (!rows || rows.length === 0) return
+      setExtraProducts((prev) => {
+        const seen = new Set(prev.map((p) => p.id))
+        const add = rows.filter((r) => !seen.has(r.id))
+        return add.length ? [...prev, ...add] : prev
+      })
+    }).catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pickedIds, poolIds])
+  const resolvePicks = (ids?: string[] | null): DemoProduct[] => {
+    const out: DemoProduct[] = []
+    for (const id of ids || []) {
+      const p = liveProducts.find((x) => x.id === id)
+      if (p) out.push(p)
+    }
+    return out
+  }
+  const flashPicked = resolvePicks(banners.deal_sections?.flash?.products)
+  const lightningPicked = resolvePicks(banners.deal_sections?.lightning?.products)
+  const clearancePicked = resolvePicks(banners.deal_sections?.clearance?.products)
+
   const clicksById = new Map<string, number>(
     pool.map((d) => [d.id, Number(d.clicks) || 0])
   )
@@ -1162,7 +1214,7 @@ export function MarketplaceHome() {
         {banners.deal_sections?.flash?.enabled !== false && (
           <ErrorBoundary fallback={<div />}>
             <FlashSalesBand
-              products={dealSplit.flash}
+              products={flashPicked.length > 0 ? flashPicked : dealSplit.flash}
               href={banners.deal_sections?.flash?.link || "/marketplace/deals"}
               title={banners.deal_sections?.flash?.title || "Flash Sales"}
               seeAllText={banners.deal_sections?.flash?.seeAllText || "See All"}
@@ -1186,8 +1238,8 @@ export function MarketplaceHome() {
             products={grid}
             lightning={banners.deal_sections?.lightning}
             clearance={banners.deal_sections?.clearance}
-            lightningItems={dealSplit.lightning}
-            clearanceItems={dealSplit.clearance}
+            lightningItems={lightningPicked.length > 0 ? lightningPicked : dealSplit.lightning}
+            clearanceItems={clearancePicked.length > 0 ? clearancePicked : dealSplit.clearance}
           />
         </ErrorBoundary>
 

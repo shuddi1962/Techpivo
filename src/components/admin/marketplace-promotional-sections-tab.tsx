@@ -5,6 +5,7 @@ import { ChevronRight, Clock, ImagePlus, LayoutGrid, Plus, Save, Settings2, Tras
 import { createClient } from "@/lib/supabase/client"
 import { marketBtnPrimaryCls, marketBtnDarkCls, MarketBadge, MarketField, MarketLoading, MarketModal, MarketPageBar } from "@/components/admin/marketplace-ui"
 import { cleanBannerLink, isoToLocalInput, type DealSectionsSettings, type PromoSlide, type FlashSection, type TimedDealSection } from "@/lib/marketplace-banners"
+import { marketImage } from "@/lib/marketplace-images"
 import { cn } from "@/lib/utils"
 
 const inputCls =
@@ -100,11 +101,16 @@ function ProductPicker({
             {items.map((it) => (
               <li key={it.id} onClick={() => toggle(it.id)} className="cursor-pointer px-3 py-2.5 hover:bg-slate-50 group" style={{ userSelect: "none" }}>
                 <div className="flex items-center gap-3">
-                  <span className="shrink-0 flex h-10 w-10 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white">
-                    {it.image ? (
-                      <img src={`/api/market-image?url=${encodeURIComponent(it.image)}&w=160&h=160`} alt="" className="h-full w-full object-cover" />
-                    ) : (
-                      <span className="h-full w-full items-center justify-center text-[10px] font-bold text-slate-200">{it.name.charAt(0).toUpperCase()}</span>
+                  <span className="relative shrink-0 flex h-10 w-10 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white">
+                    <span className="flex h-full w-full items-center justify-center text-[10px] font-bold text-slate-300">{it.name.charAt(0).toUpperCase()}</span>
+                    {it.image && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={marketImage(it.image)}
+                        alt=""
+                        className="absolute inset-0 h-full w-full object-cover"
+                        onError={(e) => { e.currentTarget.style.display = "none" }}
+                      />
                     )}
                   </span>
                   <div className="min-w-0 flex-1">
@@ -137,6 +143,82 @@ function ProductPicker({
         </div>
       </div>
     </MarketModal>
+  )
+}
+
+// Picked-product chips: resolve ids to real thumbnails + names so admins see
+// WHAT they picked (raw uuids look like broken entries). Letter chip behind
+// every photo; removed products show as "missing" instead of vanishing.
+function PickChips({ ids, onRemove }: { ids: string[]; onRemove: (id: string) => void }) {
+  const key = ids.join(",")
+  const [items, setItems] = useState<PickItem[]>([])
+  useEffect(() => {
+    const list = key ? key.split(",").filter((id) => PICK_ID.test(id)) : []
+    if (list.length === 0) {
+      setItems([])
+      return
+    }
+    let alive = true
+    fetch(`/admin/marketplace/api?section=products&ids=${encodeURIComponent(list.join(","))}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!alive) return
+        const rows = (d?.products || []) as Array<{
+          id: string
+          product_name: string
+          product_image_url: string | null
+          sale_price: number | null
+          original_price: number | null
+        }>
+        const by = new Map(rows.map((r) => [r.id, r]))
+        setItems(
+          list.map((id) => {
+            const r = by.get(id)
+            return {
+              id,
+              name: r?.product_name ? r.product_name.slice(0, 60) : `${id.slice(0, 8)} (missing)`,
+              image: r?.product_image_url || null,
+              price: Number(r?.sale_price ?? r?.original_price ?? 0),
+            }
+          })
+        )
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [key])
+  if (ids.length === 0) return null
+  return (
+    <div className="flex flex-wrap gap-2">
+      {(items.length > 0 ? items : ids.map((id) => ({ id, name: id.slice(0, 8), image: null, price: 0 }))).map((it) => (
+        <span key={it.id} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs">
+          <span className="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-100 bg-slate-50">
+            <span className="flex h-full w-full items-center justify-center text-[9px] font-bold text-slate-300">{(it.name || "?").charAt(0).toUpperCase()}</span>
+            {it.image && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={marketImage(it.image)}
+                alt=""
+                className="absolute inset-0 h-full w-full object-cover"
+                onError={(e) => {
+                  e.currentTarget.style.display = "none"
+                }}
+              />
+            )}
+          </span>
+          <span className="truncate text-slate-700 font-medium max-w-[150px]" title={it.name}>{it.name}</span>
+          <button
+            type="button"
+            onClick={() => onRemove(it.id)}
+            aria-label="Remove product"
+            className="rounded p-1 text-slate-400 hover:bg-slate-50 hover:text-slate-700"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </span>
+      ))}
+    </div>
   )
 }
 
@@ -294,22 +376,13 @@ function TimedSectionEditor({
             <Plus className="h-3.5 w-3.5" /> Pick
           </button>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {(section.products || []).map((id) => (
-            <span key={id} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs">
-              <span className="truncate text-slate-700 font-medium max-w-[140px]">{id.slice(0, 8)}…</span>
-              <button
-                type="button"
-                onClick={() => onChange({ products: (section.products || []).filter((x) => x !== id) })}
-                aria-label="Remove product"
-                className="rounded p-1 text-slate-400 hover:bg-slate-50 hover:text-slate-700"
-              >
-                <X className="h-3 w-3" />
-              </button>
-            </span>
-          ))}
+        <div className="space-y-2">
+          <PickChips
+            ids={section.products || []}
+            onRemove={(id) => onChange({ products: (section.products || []).filter((x) => x !== id) })}
+          />
           {(section.products || []).length === 0 && (
-            <p className="text-xs text-slate-400 italic">No products picked — section auto-picks discounted live products.</p>
+            <p className="text-xs text-slate-400 italic">No products picked - section auto-picks discounted live products.</p>
           )}
         </div>
       </div>
@@ -602,15 +675,21 @@ function PromoCarouselEditor({
               />
             </label>
           </div>
-          <div className="mt-4 flex items-center justify-between">
-            <p className="text-xs text-slate-500">{editing.products.length} product(s)</p>
-            <button
-              type="button"
-              onClick={() => { pickerTarget.current = editing.id; setOpenPicker(true) }}
-              className={marketBtnDarkCls + " px-3 py-1.5 text-xs font-bold"}
-            >
-            Change products
-            </button>
+          <div className="mt-4 space-y-2">
+            <div className="flex items-center justify-between">
+              <p className="text-xs text-slate-500">{editing.products.length} product(s) picked for this slide</p>
+              <button
+                type="button"
+                onClick={() => { pickerTarget.current = editing.id; setOpenPicker(true) }}
+                className={marketBtnDarkCls + " px-3 py-1.5 text-xs font-bold"}
+              >
+              Change products
+              </button>
+            </div>
+            <PickChips
+              ids={editing.products}
+              onRemove={(id) => upsertSlide({ ...editing, products: editing.products.filter((x) => x !== id) })}
+            />
           </div>
         </MarketModal>
       )}

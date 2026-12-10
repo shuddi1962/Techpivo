@@ -151,6 +151,11 @@ export function CheckoutPage() {
           items: lines.map((l) => ({ id: l.id, qty: l.qty, variant: l.variant ? { vid: l.variant.vid, label: l.variant.label } : null })),
           shipping_id: activePick?.id || "standard",
           coupon_code: coupon?.code || "",
+          // Display-only record: the currency the shopper browsed in and the
+          // rate the totals above were converted with. Never changes the USD
+          // order total - the server charges in its own payment currency.
+          display_currency: displayCurrency,
+          fx_rate: displayRate,
         }),
       })
       const data = await res.json()

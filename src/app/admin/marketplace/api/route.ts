@@ -53,6 +53,18 @@ export async function GET(request: NextRequest) {
       const page = Math.max(1, Number(url.searchParams.get("page")) || 1)
       const size = Math.min(200, Math.max(1, Number(url.searchParams.get("size")) || 50))
       const from = (page - 1) * size
+      // Direct lookup by id(s) - powers the product-pick chips so a picked
+      // product renders with its real thumbnail/name instead of a raw uuid.
+      const idsRaw = url.searchParams.get("ids") || ""
+      const ids = idsRaw.split(",").map((s) => s.trim()).filter((s) => /^[0-9a-f-]{36}$/i.test(s)).slice(0, 60)
+      if (ids.length > 0) {
+        const { data, error } = await supabase
+          .from("affiliate_products")
+          .select("id,program_key,product_name,product_description,product_image_url,original_price,sale_price,clicks,conversions,is_active,is_featured,created_at")
+          .in("id", ids)
+        if (error) throw error
+        return NextResponse.json({ products: data || [], total: data?.length ?? 0, page: 1, size: ids.length })
+      }
       let query = supabase
         .from("affiliate_products")
         .select("id,program_key,product_name,product_description,product_image_url,affiliate_link,original_price,sale_price,clicks,conversions,is_active,is_featured,created_at", { count: "exact" })

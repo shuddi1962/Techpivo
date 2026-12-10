@@ -10,28 +10,49 @@ import { checkRateLimit, clientIp } from "@/lib/rate-limiter"
 
 export const dynamic = "force-dynamic"
 
-// marketplace_orders gained payment_currency / payment_amount_usd in
-// migration 107. Deployments whose DB has not run it yet still need working
-// checkout — probe once and strip those fields from the INSERT when the
-// columns are missing (verify/webhook fall back to total_ngn / the
-// configured charge currency, so the payment checks keep working too).
-let orderPayCols: boolean | null = null
-async function hasOrderPaymentColumns(): Promise<boolean> {
-  if (orderPayCols !== null) return orderPayCols
-  try {
-    const admin = createAdmin()
-    const { error } = await admin.from("marketplace_orders").select("payment_currency").limit(1)
-    orderPayCols = !error
-  } catch {
-    orderPayCols = false
+// marketplace_orders gained payment_currency / payment_amount_usd (the charge
+// record) and display_currency / fx_rate (the browse record) in migration 107.
+// Deployments whose DB has not run it yet still need working checkout — probe
+// once per column group and strip only the fields that are missing, so a
+// half-applied 107 still persists whatever it can (verify/webhook fall back to
+// total_ngn / the configured charge currency, so the payment checks keep
+// working either way). The probe cache expires so applying the migration on a
+// warm instance self-heals without a redeploy.
+const ORDER_COL_PROBE_MS = 5 * 60 * 1000
+let orderColSupport: { pay: boolean; display: boolean; at: number } | null = null
+async function orderColumns(): Promise<{ pay: boolean; display: boolean }> {
+  const now = Date.now()
+  if (orderColSupport && now - orderColSupport.at < ORDER_COL_PROBE_MS) return orderColSupport
+  const probe = async (col: string) => {
+    try {
+      const admin = createAdmin()
+      const { error } = await admin.from("marketplace_orders").select(col).limit(1)
+      return !error
+    } catch {
+      return false
+    }
   }
-  return orderPayCols
+  orderColSupport = {
+    pay: await probe("payment_currency"),
+    display: await probe("display_currency"),
+    at: now,
+  }
+  return orderColSupport
 }
 
-function withoutOrderPaymentCols<T extends Record<string, unknown>>(row: T): T {
+function withoutMissingOrderCols<T extends Record<string, unknown>>(
+  row: T,
+  cols: { pay: boolean; display: boolean }
+): T {
   const rest: Record<string, unknown> = { ...row }
-  delete rest.payment_currency
-  delete rest.payment_amount_usd
+  if (!cols.pay) {
+    delete rest.payment_currency
+    delete rest.payment_amount_usd
+  }
+  if (!cols.display) {
+    delete rest.display_currency
+    delete rest.fx_rate
+  }
   return rest as T
 }
 
@@ -335,10 +356,10 @@ export async function POST(request: NextRequest) {
     let order: { id: string } | null = null
     let orderError: { message?: string } | null = null
     {
-      // Strip payment_currency / payment_amount_usd when migration 107 has
-      // not been applied to this database yet (see hasOrderPaymentColumns).
-      const payCols = await hasOrderPaymentColumns()
-      const shape = <T extends Record<string, unknown>>(row: T) => (payCols ? row : withoutOrderPaymentCols(row))
+      // Strip the payment/display currency fields whose columns migration
+      // 107 has not added to this database yet (see orderColumns).
+      const cols = await orderColumns()
+      const shape = <T extends Record<string, unknown>>(row: T) => withoutMissingOrderCols(row, cols)
       const withCoupon = couponCode
         ? shape({ ...baseRow, coupon_code: couponCode, discount_usd: discountUsd })
         : shape({ ...baseRow })
