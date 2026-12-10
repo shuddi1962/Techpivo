@@ -75,6 +75,106 @@ function blankBundle(): BundlePromotion {
   }
 }
 
+/** Automatic varied discounts: rotates margin-safe price cuts across a share
+ *  of the catalogue. Each product gets its OWN percentage (never uniform). */
+function AutoPromoCard() {
+  const [settings, setSettings] = useState<{ enabled: boolean; sharePct: number; minPct: number; maxPct: number; days: number; excludeCategories: string[] }>({
+    enabled: true, sharePct: 10, minPct: 5, maxPct: 45, days: 3, excludeCategories: [],
+  })
+  const [excludeText, setExcludeText] = useState("")
+  const [stats, setStats] = useState<{ active: number; endingSoon: number; eligible: number } | null>(null)
+  const [busy, setBusy] = useState<"save" | "run" | null>(null)
+  const [msg, setMsg] = useState("")
+  const load = useCallback(async () => {
+    try {
+      const r = await fetch("/admin/marketplace/api?section=auto-promo", { cache: "no-store" })
+      const d = await r.json().catch(() => null)
+      if (r.ok && d?.settings) {
+        setSettings(d.settings)
+        setExcludeText((d.settings.excludeCategories || []).join(", "))
+        setStats(d.stats || null)
+      }
+    } catch { /* defaults stay */ }
+  }, [])
+  useEffect(() => { load() }, [load])
+  const save = async (runNow = false) => {
+    setBusy(runNow ? "run" : "save")
+    setMsg("")
+    try {
+      const excludeCategories = excludeText.split(",").map((s) => s.trim()).filter(Boolean)
+      const r = await fetch("/admin/marketplace/api", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "auto-promo-save", settings: { ...settings, excludeCategories }, runNow }),
+      })
+      const d = await r.json().catch(() => null)
+      if (!r.ok) throw new Error(d?.error || "Save failed")
+      const rep = d?.report
+      setMsg(runNow && rep
+        ? `Done — ${rep.applied} new discounts applied, ${rep.restored} ended promos restored.`
+        : "Saved — the rotation runs daily with these settings.")
+      await load()
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Save failed")
+    } finally {
+      setBusy(null)
+      setTimeout(() => setMsg(""), 5000)
+    }
+  }
+  const num = (k: "sharePct" | "minPct" | "maxPct" | "days") => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setSettings((s) => ({ ...s, [k]: Math.max(1, Number(e.target.value) || 1) }))
+  return (
+    <div className={cn(marketCardCls, "mb-6 p-4")}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <BadgePercent className="h-5 w-5 text-emerald-600" />
+            <h3 className="font-bold text-slate-900 text-sm">Automatic discounts</h3>
+            <MarketBadge tone={settings.enabled ? "emerald" : "neutral"} dot>{settings.enabled ? "On" : "Off"}</MarketBadge>
+          </div>
+          <p className="mt-1 text-xs text-slate-500">
+            Rotates real price cuts across a share of the catalogue — each product gets its own %
+            (from its margin headroom, never below Pricing & Profit floors). Strikethrough + badge
+            show automatically; prices restore when the window ends.
+            {stats ? ` Currently ${stats.active} products on promo of ${stats.eligible} eligible.` : ""}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={() => setSettings((s) => ({ ...s, enabled: !s.enabled }))} className={marketBtnGhostCls}>
+            <Power className={cn("h-4 w-4", settings.enabled && "text-emerald-600")} /> {settings.enabled ? "Enabled" : "Disabled"}
+          </button>
+          <button type="button" onClick={() => save(true)} disabled={busy !== null} className={marketBtnPrimaryCls}>
+            {busy === "run" ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Run now
+          </button>
+        </div>
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <MarketField label="Catalogue share (%)">
+          <input type="number" min={1} max={60} value={settings.sharePct} onChange={num("sharePct")} className={marketInputCls} />
+        </MarketField>
+        <MarketField label="Min discount (%)">
+          <input type="number" min={1} max={60} value={settings.minPct} onChange={num("minPct")} className={marketInputCls} />
+        </MarketField>
+        <MarketField label="Max discount (%)">
+          <input type="number" min={2} max={75} value={settings.maxPct} onChange={num("maxPct")} className={marketInputCls} />
+        </MarketField>
+        <MarketField label="Promo window (days)">
+          <input type="number" min={1} max={14} value={settings.days} onChange={num("days")} className={marketInputCls} />
+        </MarketField>
+        <MarketField label="Excluded category slugs" hint="Comma separated">
+          <input value={excludeText} onChange={(e) => setExcludeText(e.target.value)} placeholder="e.g. watches-jewelry" className={marketInputCls} />
+        </MarketField>
+      </div>
+      <div className="mt-3 flex items-center gap-3">
+        <button type="button" onClick={() => save(false)} disabled={busy !== null} className={cn(marketBtnPrimaryCls, "px-4 py-2")}>
+          {busy === "save" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save settings
+        </button>
+        {msg && <p className="text-xs font-semibold text-emerald-700">{msg}</p>}
+      </div>
+    </div>
+  )
+}
+
 export function MarketplacePromotionsTab() {
   const [coupons, setCoupons] = useState<MarketCoupon[]>([])
   const [bundles, setBundles] = useState<BundlePromotion[]>([])
@@ -310,6 +410,9 @@ export function MarketplacePromotionsTab() {
         <MarketKpi label="Redemptions" value={String(totalUses)} sub="all-time uses" tone="violet" />
         <MarketKpi label="Sync" value="Live" sub="realtime · 60s poll · focus" tone="emerald" />
       </div>
+
+      <AutoPromoCard />
+
 
       {/* ── Coupons ── */}
       <div className="mb-6">

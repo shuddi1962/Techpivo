@@ -367,6 +367,21 @@ export async function GET(request: NextRequest) {
       const { parseMarketCoupons } = await import("@/lib/marketplace-coupons")
       return NextResponse.json({ coupons: parseMarketCoupons((data as { value?: unknown } | null)?.value) })
     }
+    if (section === "auto-promo") {
+      const { parseAutoPromo, AUTO_PROMO_SETTINGS_KEY } = await import("@/lib/marketplace-auto-promo")
+      const { data } = await supabase.from("site_settings").select("value").eq("key", AUTO_PROMO_SETTINGS_KEY).maybeSingle()
+      const settings = parseAutoPromo((data as { value?: unknown } | null)?.value)
+      const nowIso = new Date().toISOString()
+      const [{ count: active }, { count: ending }, { count: eligible }] = await Promise.all([
+        supabase.from("marketplace_product_promos").select("id", { count: "exact", head: true }).gt("ends_at", nowIso),
+        supabase.from("marketplace_product_promos").select("id", { count: "exact", head: true }).lt("ends_at", nowIso),
+        supabase.from("affiliate_products").select("id", { count: "exact", head: true }).eq("is_active", true).not("cost_usd", "is", null).gt("cost_usd", 0),
+      ])
+      return NextResponse.json({
+        settings,
+        stats: { active: active ?? 0, endingSoon: ending ?? 0, eligible: eligible ?? 0 },
+      })
+    }
     // ── Promotions (coupons + bundles + flash + Black Friday) ────────────────
     if (section === "promotions") {
       const { data } = await supabase
@@ -1135,6 +1150,26 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true, coupons, updated: coupons.length })
     }
     // ── Promotions: save a coupon or bundle discount ─────────────────────────
+    // Auto-discounts: rotation settings (share, depth, cadence, exclusions)
+    if (body.action === "auto-promo-save") {
+      const { parseAutoPromo, AUTO_PROMO_SETTINGS_KEY, runAutoPromoRotation } = await import("@/lib/marketplace-auto-promo")
+      const settings = parseAutoPromo(body.settings)
+      const { error } = await supabase
+        .from("site_settings")
+        .upsert({ key: AUTO_PROMO_SETTINGS_KEY, value: settings as unknown as never }, { onConflict: "key" })
+      if (error) throw error
+      revalidateStore()
+      let report = null
+      if (body.runNow) report = await runAutoPromoRotation({ force: true })
+      return NextResponse.json({ success: true, settings, report })
+    }
+    // Auto-discounts: run the rotation now (restores ended, applies fresh)
+    if (body.action === "auto-promo-run") {
+      const { runAutoPromoRotation } = await import("@/lib/marketplace-auto-promo")
+      const report = await runAutoPromoRotation({ force: true })
+      revalidateStore()
+      return NextResponse.json({ success: true, report })
+    }
     if (body.action === "promotions-save") {
       const id = String(body.id || "")
       const name = String(body.name || "").trim().slice(0, 120)
