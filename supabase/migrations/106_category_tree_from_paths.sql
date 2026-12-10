@@ -26,9 +26,9 @@ WITH map(s1, dept) AS (VALUES
   ('bags & shoes', 'bags-luggage'),
   ('jewelry & watches', 'watches-jewelry'),
   ('health, beauty & hair', 'beauty-personal-care'),
-  ('pet supplies', 'home-garden'),
-  ('women''s clothing', 'fashion-clothing'),
-  ('men''s clothing', 'fashion-clothing'),
+  ('pet supplies', 'pet-supplies'),
+  ('women''s clothing', 'womens-clothing'),
+  ('men''s clothing', 'mens-clothing'),
   ('toys, kids & babies', 'baby-kids'),
   ('automobiles & motorcycles', 'automobiles-motorcycles'),
   ('consumer electronics', 'consumer-electronics'),
@@ -73,9 +73,9 @@ WITH map(s1, dept) AS (VALUES
   ('bags & shoes', 'bags-luggage'),
   ('jewelry & watches', 'watches-jewelry'),
   ('health, beauty & hair', 'beauty-personal-care'),
-  ('pet supplies', 'home-garden'),
-  ('women''s clothing', 'fashion-clothing'),
-  ('men''s clothing', 'fashion-clothing'),
+  ('pet supplies', 'pet-supplies'),
+  ('women''s clothing', 'womens-clothing'),
+  ('men''s clothing', 'mens-clothing'),
   ('toys, kids & babies', 'baby-kids'),
   ('automobiles & motorcycles', 'automobiles-motorcycles'),
   ('consumer electronics', 'consumer-electronics'),
@@ -126,9 +126,9 @@ WITH map(s1, dept) AS (VALUES
   ('bags & shoes', 'bags-luggage'),
   ('jewelry & watches', 'watches-jewelry'),
   ('health, beauty & hair', 'beauty-personal-care'),
-  ('pet supplies', 'home-garden'),
-  ('women''s clothing', 'fashion-clothing'),
-  ('men''s clothing', 'fashion-clothing'),
+  ('pet supplies', 'pet-supplies'),
+  ('women''s clothing', 'womens-clothing'),
+  ('men''s clothing', 'mens-clothing'),
   ('toys, kids & babies', 'baby-kids'),
   ('automobiles & motorcycles', 'automobiles-motorcycles'),
   ('consumer electronics', 'consumer-electronics'),
@@ -170,3 +170,10 @@ WHERE ap.id = e.id;
 -- Verified after: 0 mangled slugs, 0 product chain contradictions,
 -- 0 orphan nodes, 15,784 products placed + 810 quarantined (no usable
 -- CJ path -> hidden from category pages by design).
+
+-- 2026-12-10 MAP CORRECTION (live re-run after the CJ import wave): the tree
+-- has since split women's/men's clothing into their own departments
+-- (womens-clothing, mens-clothing) and pet supplies into pet-supplies - the
+-- original map pointed at fashion-clothing/home-garden and violated the
+-- parent FK. All three map CTEs now match the live 14-department tree.
+-- Re-run covers the fresh import (slugs NULL at insert) + re-verifies the rest.
