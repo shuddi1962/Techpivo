@@ -58,14 +58,12 @@ function readCurrency(): MarketCurrency {
 export function MarketplaceHeader({
   cartCount,
   wishCount,
-  onSearch,
   onShopDept,
   hideBottomNav,
 }: {
   cartCount?: number
   cartTotal?: string
   wishCount?: number
-  onSearch?: (q: string) => void
   onShopDept?: (slug: string | null) => void
   /** Hide the sticky bottom nav (used on product pages that have their own
    *  sticky purchase bar, to avoid overlapping bottom bars on mobile). */
@@ -125,6 +123,8 @@ const [showBackToTop, setShowBackToTop] = useState(false)
   // as you type; Escape / outside click / submit dismisses the panel.
   const { items: suggestItems, loading: suggestLoading } = useRemoteSuggest(query)
   const [suggestOpen, setSuggestOpen] = useState(false)
+  // Mobile full-screen search sheet (live suggestions like desktop).
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
   const searchBoxRef = useRef<HTMLDivElement>(null)
   const mobileBoxRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -305,19 +305,14 @@ const [showBackToTop, setShowBackToTop] = useState(false)
       input.preventDefault()
       q = query.trim()
     }
-    if (onSearch) {
-      // Homepage: filter the live grid in place.
-      onSearch(q)
-      const params = new URLSearchParams()
-      if (q) params.set("q", q)
-      if (dept) params.set("dept", dept)
-      router.replace(params.size > 0 ? `/marketplace?${params.toString()}` : "/marketplace", { scroll: false })
-    } else if (dept) {
-      // Any other store page: department wins → its category page (with query).
-      router.push(q ? `/marketplace/category/${dept}?q=${encodeURIComponent(q)}` : `/marketplace/category/${dept}`)
+    // Every submit lands on the search RESULTS page (products -> product
+    // pages, categories -> category/shop pages). Never the homepage again.
+    if (dept) {
+      router.push(q ? `/marketplace/search?q=${encodeURIComponent(q)}&dept=${encodeURIComponent(dept)}` : `/marketplace/category/${dept}`)
     } else if (q) {
-      // No department picked → homepage live search.
-      router.push(`/marketplace?q=${encodeURIComponent(q)}`)
+      router.push(`/marketplace/search?q=${encodeURIComponent(q)}`)
+    } else {
+      router.push("/marketplace/search")
     }
   }
 
@@ -818,7 +813,9 @@ const [showBackToTop, setShowBackToTop] = useState(false)
       {!hideBottomNav && (
         <MarketBottomNav
           onSearchToggle={() => {
-            router.push("/marketplace?q=")
+            // Open the live-search sheet instead of dead-ending on the
+            // homepage - same suggestions as desktop, real result pages.
+            setMobileSearchOpen(true)
             setOpen(false)
           }}
           onCategoryOpen={() => {
@@ -828,6 +825,59 @@ const [showBackToTop, setShowBackToTop] = useState(false)
         />
       )}
 
+      {/* Mobile live-search sheet */}
+      {mobileSearchOpen && (
+        <div className="fixed inset-0 z-[80] flex flex-col bg-white lg:hidden" role="dialog" aria-label="Search TechPivo Market">
+          <div className="flex items-center gap-2 border-b border-[#E2E8F0] p-3">
+            <button
+              type="button"
+              aria-label="Close search"
+              onClick={() => setMobileSearchOpen(false)}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <form
+              className="relative flex flex-1 items-center rounded-full border border-[#CBD5E1] bg-white"
+              onSubmit={(e) => {
+                e.preventDefault()
+                setMobileSearchOpen(false)
+                submitSearch(query)
+              }}
+            >
+              <Search className="ml-3 h-4 w-4 shrink-0 text-slate-400" />
+              <input
+                autoFocus
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search products, categories..."
+                aria-label="Search TechPivo Market"
+                className="h-10 w-full min-w-0 rounded-full bg-transparent px-2 text-sm text-[#0F172A] outline-none placeholder:text-slate-400"
+              />
+              <button type="submit" aria-label="Search" className="mr-1 flex h-9 shrink-0 items-center justify-center rounded-full bg-[#FF6B00] px-4 text-white">
+                <Search className="h-4 w-4" />
+              </button>
+            </form>
+          </div>
+          <div className="relative flex-1 overflow-y-auto">
+            <div className="relative mx-3 mt-2">
+              <SuggestDropdown
+                items={suggestItems}
+                loading={suggestLoading}
+                query={query}
+                onPick={() => setMobileSearchOpen(false)}
+                onSubmitAll={() => {
+                  setMobileSearchOpen(false)
+                  submitSearch(query)
+                }}
+              />
+            </div>
+            <div className="px-4 py-4 text-xs text-slate-400">
+              Tip: press Enter to see every match - products, categories and shops.
+            </div>
+          </div>
+        </div>
+      )}
       {/* Back-to-top button — mobile/tablet only, sits above bottom nav */}
       {showBackToTop && (
         <button

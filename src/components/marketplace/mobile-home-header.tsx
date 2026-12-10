@@ -86,14 +86,12 @@ export function MobileHomeHeader({
     }
   }, [])
 
-  const doSearch = (q: string) => {
-    setSuggestOpen(false)
-    if (onSearch) {
-      onSearch(q)
-      return
-    }
-    window.location.assign(`/marketplace?q=${encodeURIComponent(q)}`)
-  }
+const doSearch = (q: string) => {
+  setSuggestOpen(false)
+  // Land on real search results (products -> product pages, categories ->
+  // category/shop pages) - never the homepage filter again.
+  window.location.assign(`/marketplace/search?q=${encodeURIComponent(q)}`)
+}
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
