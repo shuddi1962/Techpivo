@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/admin"
-import { flutterwaveVerify, resolveFlutterwaveWebhookHash, verifyFlutterwaveSignature } from "@/lib/flutterwave"
+import { flutterwaveVerify, resolveFlutterwaveWebhookHash, verifyFlutterwaveSignature, resolvePaymentCurrency } from "@/lib/flutterwave"
 import { fulfillMarketplaceOrder } from "@/lib/marketplace-fulfill"
 import { notifyMarketplacePaid } from "@/lib/marketplace-email"
 import { checkRateLimit, clientIp } from "@/lib/rate-limiter"
@@ -77,11 +77,22 @@ export async function POST(request: NextRequest) {
         if (tx.status !== "successful") {
           return NextResponse.json({ received: true }, { status: 200 })
         }
-        if (tx.currency && tx.currency.toUpperCase() !== "USD") {
+        // Currency + amount must match what we charged (payment_currency /
+        // payment_amount_usd = the gateway `amount` in that currency). Rows
+        // from before migration 107 have no payment_currency value - fall back
+        // to the configured charge currency and total_ngn / total_usd.
+        const o = order as Record<string, unknown>
+        const fallbackCurrency = (await resolvePaymentCurrency()).toUpperCase()
+        const expectedCurrency = String(o.payment_currency || fallbackCurrency).toUpperCase()
+        if (tx.currency && tx.currency.toUpperCase() !== expectedCurrency) {
           return NextResponse.json({ received: false }, { status: 200 })
         }
-        const expected = Number(order.total_usd) || 0
-        if (expected > 0 && tx.amount + 1 < expected) {
+        const expected =
+          Number(o.payment_amount_usd) ||
+          (expectedCurrency === "NGN" ? Number(o.total_ngn) : Number(o.total_usd)) ||
+          0
+        const tol = Math.max(1, expected * 0.01)
+        if (expected > 0 && tx.amount + tol < expected) {
           await supabase.from("marketplace_orders").update({ paystack_status: "amount_mismatch" }).eq("id", order.id)
           return NextResponse.json({ received: false }, { status: 200 })
         }

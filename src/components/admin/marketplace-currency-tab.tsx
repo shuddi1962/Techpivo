@@ -80,7 +80,7 @@ export function MarketplaceCurrencyTab() {
       const cur = sRes?.currency || {}
       setSettings({
         base: cur.base || "USD",
-        checkout: cur.checkout || "USD",
+        checkout: cur.checkout || "NGN",
         display: Array.isArray(cur.display) ? cur.display : MARKET_CURRENCIES,
         available: Array.isArray(cur.available) ? cur.available : MARKET_CURRENCIES,
       })
@@ -202,7 +202,7 @@ export function MarketplaceCurrencyTab() {
 
       <div className="grid gap-3 sm:grid-cols-3 mb-3">
         <MarketKpi label="Base currency" value={settings?.base || "USD"} sub="All product costs stored here" icon={DollarSign} />
-        <MarketKpi label="Checkout currency" value={settings?.checkout || "USD"} sub="What customers pay" />
+        <MarketKpi label="Checkout currency" value={settings?.checkout || "NGN"} sub="What the gateway charges" />
         <MarketKpi label="Display currencies" value={settings?.display.length?.toString() || "0"} sub="Shoppers can switch" icon={Globe} />
       </div>
 
@@ -326,7 +326,7 @@ export function MarketplaceCurrencyTab() {
       <div className={marketCardCls + " p-4 sm:p-5"}>
         <MarketCardHead
           title="Supported display currencies"
-          desc="Shoppers pick their display currency; checkout always charges USD. Editable in Settings → Market settings."
+          desc="Shoppers pick their display currency; checkout charges in the adaptive gateway currency (NGN default, set in Payments). Editable in Settings → Market settings."
           icon={Globe}
         />
         <div className="grid gap-2 sm:grid-cols-4 lg:grid-cols-6">

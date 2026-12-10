@@ -322,7 +322,7 @@ function CheckoutModalBody({ onClose }: { onClose: () => void }) {
           <span className="text-right">
             <MarketPrice usd={totalUsd} className="block text-2xl font-extrabold text-[#0F172A]" />
             <span className="block text-xs text-slate-500">
-              {currency === "USD" ? "Payment processed in USD" : `Converted at the live rate`}
+              {currency === "USD" ? "Order total in USD" : `Converted at the live rate`}
             </span>
           </span>
         </div>

@@ -361,10 +361,10 @@ export function CheckoutPage() {
               <MarketPrice usd={totalUsd} className="block text-2xl font-extrabold text-[#0F172A]" />
               <span className="block text-xs text-slate-500">
                 {displayCurrency === "USD" ? (
-                  "Payment processed in USD"
+                  "Order total in USD"
                 ) : (
                   <>
-                    You pay exactly <span className="font-semibold text-slate-700">${totalUsd.toFixed(2)} USD</span>
+                    Order total <span className="font-semibold text-slate-700">${totalUsd.toFixed(2)} USD</span>
                     {" "}· shown at 1 USD = {displayRate.toLocaleString()} {displayCurrency}
                   </>
                 )}

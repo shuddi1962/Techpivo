@@ -1,13 +1,39 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import { createClient as createAdmin } from "@/lib/supabase/admin"
-import { flutterwaveInit } from "@/lib/flutterwave"
+import { flutterwaveInit, resolvePaymentCurrency } from "@/lib/flutterwave"
+import { getFxRate } from "@/lib/fx"
 import { cjGetVariantsResilient, withMargin } from "@/lib/cj"
 import { storeShipOptions } from "@/lib/marketplace-shipping"
 import { supplierShipOptions } from "@/lib/marketplace-freight"
 import { checkRateLimit, clientIp } from "@/lib/rate-limiter"
 
 export const dynamic = "force-dynamic"
+
+// marketplace_orders gained payment_currency / payment_amount_usd in
+// migration 107. Deployments whose DB has not run it yet still need working
+// checkout — probe once and strip those fields from the INSERT when the
+// columns are missing (verify/webhook fall back to total_ngn / the
+// configured charge currency, so the payment checks keep working too).
+let orderPayCols: boolean | null = null
+async function hasOrderPaymentColumns(): Promise<boolean> {
+  if (orderPayCols !== null) return orderPayCols
+  try {
+    const admin = createAdmin()
+    const { error } = await admin.from("marketplace_orders").select("payment_currency").limit(1)
+    orderPayCols = !error
+  } catch {
+    orderPayCols = false
+  }
+  return orderPayCols
+}
+
+function withoutOrderPaymentCols<T extends Record<string, unknown>>(row: T): T {
+  const rest: Record<string, unknown> = { ...row }
+  delete rest.payment_currency
+  delete rest.payment_amount_usd
+  return rest as T
+}
 
 async function getFreeShipThreshold(): Promise<number> {
   try {
@@ -261,22 +287,36 @@ export async function POST(request: NextRequest) {
     }
     const totalUsd = Math.max(0, Math.round((subtotal - discountUsd + shippingUsd) * 100) / 100)
 
-    // USD is the order / checkout / payment currency. Display currency
-    // (browsing) is recorded separately and never changes the order total.
+    // USD is the ORDER BASE currency (prices are stored in USD). The gateway
+    // CHARGE currency is adaptive — NGN by default, since this store's
+    // Flutterwave account is a Nigerian account that charges NGN natively
+    // (USD charges were failing). Display currency (browsing) is recorded
+    // separately and never changes the order total.
     const reference = `TPM-${Date.now().toString(36).toUpperCase()}${Math.random().toString(36).slice(2, 6).toUpperCase()}`
 
     const admin = createAdmin()
+    const payCurrency = await resolvePaymentCurrency()
+    // Convert the USD order total into the charge currency for the gateway.
+    // getFxRate("USD", X).rate = X per 1 USD. NGN record kept for display/reports.
+    const fallbackRate = payCurrency === "USD" ? 1 : payCurrency === "NGN" ? 1600 : 1
+    const chargeFx = await getFxRate("USD", payCurrency).catch(() => ({ rate: fallbackRate }))
+    const ngnFx = payCurrency === "NGN" ? chargeFx : await getFxRate("USD", "NGN").catch(() => ({ rate: 1600 }))
+    const chargeAmount = payCurrency === "USD" ? totalUsd : Math.round(totalUsd * chargeFx.rate * 100) / 100
+    const totalNgn = Math.round(totalUsd * (payCurrency === "NGN" ? chargeFx.rate : ngnFx.rate) * 100) / 100
     const baseRow = {
       email,
       items: lines,
       subtotal_usd: Math.round(subtotal * 100) / 100,
       shipping_usd: shippingUsd,
       total_usd: totalUsd,
-      // USD is the checkout / payment currency. Display currency (browsing)
-      // is recorded separately and never changes the order total.
+      total_ngn: totalNgn,
+      // `currency` = order base (USD). `payment_currency` = the currency the
+      // gateway charges. `payment_amount_usd` = the CHARGE AMOUNT in
+      // `payment_currency` (the gateway's `amount`). Display currency is
+      // recorded separately and never changes the order total.
       currency: "USD",
-      payment_currency: "USD",
-      payment_amount_usd: totalUsd,
+      payment_currency: payCurrency,
+      payment_amount_usd: chargeAmount,
       display_currency: displayCurrency,
       fx_rate: Math.round(fxRate * 100000) / 100000,
       paystack_reference: reference,
@@ -295,9 +335,13 @@ export async function POST(request: NextRequest) {
     let order: { id: string } | null = null
     let orderError: { message?: string } | null = null
     {
+      // Strip payment_currency / payment_amount_usd when migration 107 has
+      // not been applied to this database yet (see hasOrderPaymentColumns).
+      const payCols = await hasOrderPaymentColumns()
+      const shape = <T extends Record<string, unknown>>(row: T) => (payCols ? row : withoutOrderPaymentCols(row))
       const withCoupon = couponCode
-        ? { ...baseRow, coupon_code: couponCode, discount_usd: discountUsd }
-        : { ...baseRow }
+        ? shape({ ...baseRow, coupon_code: couponCode, discount_usd: discountUsd })
+        : shape({ ...baseRow })
       const res = await admin
         .from("marketplace_orders")
         .insert(withCoupon)
@@ -306,7 +350,7 @@ export async function POST(request: NextRequest) {
       order = res.data as { id: string } | null
       orderError = (res.error as { message?: string } | null) || null
       if (orderError && couponCode && /coupon|discount_usd/i.test(orderError.message || "")) {
-        const retry = await admin.from("marketplace_orders").insert(baseRow).select("id").single()
+        const retry = await admin.from("marketplace_orders").insert(shape({ ...baseRow })).select("id").single()
         order = retry.data as { id: string } | null
         orderError = (retry.error as { message?: string } | null) || null
       }
@@ -337,8 +381,8 @@ export async function POST(request: NextRequest) {
         email,
         name: ship.name,
         phone: ship.phone,
-        amountUsd: totalUsd,
-        currency: "USD",
+        amount: chargeAmount,
+        currency: payCurrency,
         reference,
         redirectUrl: `${origin}/marketplace/checkout/success`,
         title: "TechPivo Market",
@@ -350,8 +394,10 @@ export async function POST(request: NextRequest) {
         reference,
         authorization_url: init.checkout_url,
         total_usd: totalUsd,
+        total_ngn: totalNgn,
         currency: "USD",
-        payment_currency: "USD",
+        payment_currency: payCurrency,
+        payment_amount: chargeAmount,
         coupon_code: couponCode,
         discount_usd: discountUsd,
       })

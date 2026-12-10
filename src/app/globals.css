@@ -428,7 +428,12 @@ body::-webkit-scrollbar,
   0% { transform: translateX(-120%); }
   60%, 100% { transform: translateX(140%); }
 }
-.marketplace-promo-bar { position: relative; overflow: hidden; }
+/* The shine sweeps horizontally and MUST be clipped, but the currency
+   dropdown opens downward OUT of the bar — `overflow: hidden` used to clip
+   it (the "switcher hides under the header" bug). `overflow-x: clip` with
+   `overflow-y: visible` clips the horizontal shine while letting the
+   dropdown escape vertically. */
+.marketplace-promo-bar { position: relative; overflow-x: clip; overflow-y: visible; }
 .marketplace-promo-bar::before {
   content: "";
   position: absolute; inset: 0;

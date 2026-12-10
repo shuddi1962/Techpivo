@@ -107,11 +107,11 @@ function SwipeRail({
     railRef.current?.scrollBy({ left: dir * step, behavior: "smooth" })
   }
   return (
-    <div className={`group/rail relative ${className}`}>
+    <div className={`group/rail relative min-w-0 ${className}`}>
       <div
         ref={railRef as React.Ref<HTMLDivElement>}
         aria-label={label}
-        className="mp-rail flex gap-3 overflow-x-auto pb-1 snap-x scroll-smooth overscroll-x-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="mp-rail flex min-w-0 gap-3 overflow-x-auto pb-1 snap-x scroll-smooth overscroll-x-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {children}
         {/* scroll-fade hints on mobile so shoppers know more cards exist */}
@@ -563,7 +563,7 @@ function DealPanel({
   const shown = products.slice(0, maxProducts)
 
   return (
-    <div>
+    <div className="min-w-0">
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2
           className={`flex items-center gap-1.5 text-[16px] font-bold uppercase tracking-wide text-[${accent}] ${tone === "lightning" ? "italic" : ""}`}
@@ -641,7 +641,7 @@ export function DealBands({
   if (!showLightning && !showClearance) return null
 
   return (
-    <section aria-label="Lightning and clearance deals" className="grid w-full gap-6 md:grid-cols-2">
+    <section aria-label="Lightning and clearance deals" className="grid w-full grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-2">
       {showLightning && (
         <DealPanel
           products={lightningShown}

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/admin"
-import { flutterwaveVerify } from "@/lib/flutterwave"
+import { flutterwaveVerify, resolvePaymentCurrency } from "@/lib/flutterwave"
 import { fulfillMarketplaceOrder } from "@/lib/marketplace-fulfill"
 import { notifyMarketplacePaid } from "@/lib/marketplace-email"
 import { checkRateLimit, clientIp } from "@/lib/rate-limiter"
@@ -11,9 +11,9 @@ export const dynamic = "force-dynamic"
 // the CJDropshipping fulfillment order when every line has a variant id.
 //
 // SECURITY: the transaction is verified with the gateway, the tx_ref must
-// match our stored order reference, the currency must be NGN and the paid
-// amount must cover the order total. Rate limited so nobody can probe
-// transaction ids.
+// match our stored order reference, the charged currency must match what we
+// charged (payment_currency) and the paid amount must cover the order total.
+// Rate limited so nobody can probe transaction ids.
 export async function POST(request: NextRequest) {
   try {
     const limit = checkRateLimit(`mkt_verify_${clientIp(request)}`, { limit: 30, windowMs: 15 * 60 * 1000 })
@@ -54,14 +54,28 @@ export async function POST(request: NextRequest) {
       await supabase.from("marketplace_orders").update({ paystack_status: tx.status || "failed" }).eq("id", order.id)
       return NextResponse.json({ paid: false, status: tx.status })
     }
-    // Currency must match the order — a dollar charge is the order currency.
-    if (tx.currency && tx.currency.toUpperCase() !== "USD") {
+    // Currency must match what we charged the gateway in (payment_currency —
+    // NGN by default, configurable). A mismatch means the gateway settled a
+    // different currency than the order was initialized with. Orders created
+    // before migration 107 have no payment_currency value - fall back to the
+    // configured charge currency (what checkout would have charged).
+    const o = order as Record<string, unknown>
+    const fallbackCurrency = (await resolvePaymentCurrency()).toUpperCase()
+    const expectedCurrency = String(o.payment_currency || fallbackCurrency).toUpperCase()
+    if (tx.currency && tx.currency.toUpperCase() !== expectedCurrency) {
       await supabase.from("marketplace_orders").update({ paystack_status: "currency_mismatch" }).eq("id", order.id)
       return NextResponse.json({ paid: false, status: "currency_mismatch" })
     }
-    // Amount sanity: paid USD must cover the order total (tolerate FX drift).
-    const expected = Number(order.total_usd) || 0
-    if (expected > 0 && tx.amount + 1 < expected) {
+    // Amount sanity: the charged amount (payment_amount_usd = the gateway
+    // `amount` in payment_currency) must cover the order. Small tolerance for
+    // rounding / FX drift. When the column is missing (pre-migration-107
+    // rows), compare against total_ngn for NGN charges / total_usd otherwise.
+    const expected =
+      Number(o.payment_amount_usd) ||
+      (expectedCurrency === "NGN" ? Number(o.total_ngn) : Number(o.total_usd)) ||
+      0
+    const tol = Math.max(1, expected * 0.01)
+    if (expected > 0 && tx.amount + tol < expected) {
       await supabase.from("marketplace_orders").update({ paystack_status: "amount_mismatch" }).eq("id", order.id)
       return NextResponse.json({ paid: false, status: "amount_mismatch" })
     }

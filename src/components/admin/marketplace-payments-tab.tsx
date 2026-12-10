@@ -250,7 +250,7 @@ export function MarketplacePaymentsTab() {
         <MarketPageBar
           icon={Settings}
           title="Currency & shipping"
-          desc="USD is the base and checkout currency. Display currencies and the free-shipping threshold are editable."
+          desc="USD is the base currency. The checkout CHARGE currency is adaptive (NGN default) so test and live gateway keys both work. Display currencies and the free-shipping threshold are editable."
         />
         {notice && <MarketNotice tone={noticeTone}>{notice}</MarketNotice>}
         {settings ? (
@@ -262,9 +262,22 @@ export function MarketplacePaymentsTab() {
                 <p className="text-[10px] text-slate-400">Product prices are stored in USD.</p>
               </div>
               <div className="rounded-xl border px-3 py-2.5 bg-slate-50/60">
-                <p className="text-xs text-slate-500">Checkout currency</p>
-                <p className="text-sm font-bold text-slate-800">USD</p>
-                <p className="text-[10px] text-slate-400">Flutterwave charges the USD order total.</p>
+                <p className="text-xs text-slate-500">Checkout currency (gateway charge)</p>
+                <select
+                  value={String(settings.currency?.checkout || "NGN")}
+                  onChange={(e) => setSettings({ ...settings, currency: { ...settings.currency, checkout: e.target.value } })}
+                  className="mt-1 w-full border rounded-lg px-2 py-1.5 text-sm font-bold text-slate-800 bg-white focus:outline-none focus:border-amber-500"
+                  aria-label="Checkout charge currency"
+                >
+                  <option value="NGN">NGN — Naira (recommended)</option>
+                  <option value="USD">USD — US Dollar</option>
+                  <option value="GBP">GBP — British Pound</option>
+                  <option value="EUR">EUR — Euro</option>
+                  <option value="GHS">GHS — Ghana Cedi</option>
+                  <option value="KES">KES — Kenyan Shilling</option>
+                  <option value="ZAR">ZAR — South African Rand</option>
+                </select>
+                <p className="text-[10px] text-slate-400">Flutterwave charges the order total in this currency (converted from USD at the live rate). NGN suits Nigerian gateway accounts.</p>
               </div>
               <div className="rounded-xl border px-3 py-2.5 bg-slate-50/60">
                 <p className="text-xs text-slate-500">FX provider</p>

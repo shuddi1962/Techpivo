@@ -757,7 +757,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({
         currency: (cur as { value?: unknown } | null)?.value ?? {
           base: "USD",
-          checkout: "USD",
+          checkout: "NGN",
           display: MARKET_CURRENCIES,
           available: MARKET_CURRENCIES,
         },
@@ -1010,25 +1010,31 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true })
     }
     // Save marketplace currency + shipping settings (base currency fixed to USD;
-    // checkout currency fixed to USD; display currencies + free-ship threshold editable).
+    // checkout/CHARGE currency = what Flutterwave charges - NGN by default,
+    // adaptive so both test and live gateway keys work; display currencies +
+    // free-ship threshold editable).
     if (body.action === "market-settings-save") {
       const currency = body.currency || {}
       const shipping = body.shipping || {}
       const display = Array.isArray(currency.display)
         ? currency.display.filter((c: string) => MARKET_CURRENCIES.includes(c as MarketCurrency))
         : MARKET_CURRENCIES
+      const checkout = String(currency.checkout || "").trim().toUpperCase()
+      if (!/^[A-Z]{3}$/.test(checkout)) {
+        return NextResponse.json({ error: "Checkout currency must be a 3-letter code (e.g. NGN)." }, { status: 400 })
+      }
       const threshold = Number(shipping.freeShipThresholdUsd)
       if (!Number.isFinite(threshold) || threshold < 0) {
         return NextResponse.json({ error: "Free shipping threshold must be a number ≥ 0." }, { status: 400 })
       }
       await supabase
         .from("site_settings")
-        .upsert({ key: "marketplace_currency_settings", value: { base: "USD", checkout: "USD", display, available: display } as unknown as never }, { onConflict: "key" })
+        .upsert({ key: "marketplace_currency_settings", value: { base: "USD", checkout, display, available: display } as unknown as never }, { onConflict: "key" })
       await supabase
         .from("site_settings")
         .upsert({ key: "marketplace_shipping_settings", value: { freeShipThresholdUsd: threshold, standardFlatUsd: Number(shipping.standardFlatUsd) || 9, expressFlatUsd: Number(shipping.expressFlatUsd) || 19, freightMarkup: Number(shipping.freightMarkup) || 1.35 } as unknown as never }, { onConflict: "key" })
       revalidateStore()
-      return NextResponse.json({ success: true, currency: { base: "USD", checkout: "USD", display, available: display }, shipping: { freeShipThresholdUsd: threshold } })
+      return NextResponse.json({ success: true, currency: { base: "USD", checkout, display, available: display }, shipping: { freeShipThresholdUsd: threshold } })
     }
     // Save per-product sale countdowns (productId → ISO end)
     if (body.action === "sales-save") {

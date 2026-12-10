@@ -9,12 +9,14 @@
 // NEVER in the publicly-readable `site_settings` table.
 
 import { getSecret } from "@/lib/site-secrets"
+import { createClient } from "@/lib/supabase/admin"
 
 const FLW_BASE = "https://api.flutterwave.com/v3"
 
 export async function resolveFlutterwaveSecret(): Promise<string | null> {
   if (process.env.FLUTTERWAVE_SECRET_KEY?.trim()) return process.env.FLUTTERWAVE_SECRET_KEY.trim()
-  return getSecret("flutterwave_secret_key")
+  const stored = await getSecret("flutterwave_secret_key")
+  return stored ? stored.trim() : null
 }
 
 export async function resolveFlutterwavePublic(): Promise<string | null> {
@@ -37,11 +39,44 @@ export async function resolveFlutterwaveWebhookHash(): Promise<string | null> {
 }
 
 export function isFlutterwaveConfigured(secret: string | null | undefined) {
-  return !!secret && secret.startsWith("FLWSECK")
+  // Accept both live (`FLWSECK-…`) and test (`FLWSECK_TEST-…`) secret keys,
+  // tolerant of surrounding whitespace / newlines from a paste.
+  return !!secret && secret.trim().startsWith("FLWSECK")
 }
 
 export function isFlutterwaveTestMode(secret: string | null | undefined) {
-  return !!secret && secret.includes("_TEST")
+  return !!secret && /_TEST/i.test(secret)
+}
+
+/** The currency Flutterwave charges in. NGN is the safe default for this
+ *  store (a Nigerian gateway charges NGN natively; USD needs international
+ *  payments enabled). Override via the FLUTTERWAVE_CURRENCY env or Admin ▸
+ *  Marketplace ▸ Payments ▸ "Checkout currency" (site_settings
+ *  `marketplace_currency_settings` .checkout). */
+export const DEFAULT_PAYMENT_CURRENCY = "NGN"
+
+const ISO3 = /^[A-Z]{3}$/
+
+/** Resolve the gateway charge currency (see DEFAULT_PAYMENT_CURRENCY).
+ *  Order: FLUTTERWAVE_CURRENCY env → admin "Checkout currency" setting →
+ *  legacy `marketplace_payment_currency` key → NGN. */
+export async function resolvePaymentCurrency(): Promise<string> {
+  const env = (process.env.FLUTTERWAVE_CURRENCY || "").trim().toUpperCase()
+  if (ISO3.test(env)) return env
+  try {
+    const admin = createClient()
+    const { data: cur } = await admin.from("site_settings").select("value").eq("key", "marketplace_currency_settings").maybeSingle()
+    const checkout = String(((cur as { value?: unknown } | null)?.value as { checkout?: unknown } | null)?.checkout || "").trim().toUpperCase()
+    if (ISO3.test(checkout)) return checkout
+    const { data: single } = await admin.from("site_settings").select("value").eq("key", "marketplace_payment_currency").maybeSingle()
+    const v = (single as { value?: unknown } | null)?.value
+    const raw = typeof v === "string" ? v : (v as { currency?: unknown } | null)?.currency
+    const c = String(raw || "").trim().toUpperCase()
+    if (ISO3.test(c)) return c
+  } catch {
+    // fall through to default
+  }
+  return DEFAULT_PAYMENT_CURRENCY
 }
 
 /** Validate a secret against the gateway (read-only call — no money moves).
@@ -88,9 +123,10 @@ interface FlutterwaveInitArgs {
   email: string
   name?: string
   phone?: string
-  /** Amount in USD units (Flutterwave charges the transaction currency directly). */
-  amountUsd: number
-  /** Transaction currency — USD is TechPivo's base/checkout currency. */
+  /** Charge amount in `currency` major units (e.g. Naira for NGN). Flutterwave
+   *  charges the transaction currency directly — no conversion at the gateway. */
+  amount: number
+  /** Transaction currency (NGN / USD / …). Must match `amount`. */
   currency: string
   /** Our order reference (tx_ref). */
   reference: string
@@ -103,8 +139,8 @@ interface FlutterwaveInitArgs {
 export async function flutterwaveInit(args: FlutterwaveInitArgs): Promise<FlutterwaveInit> {
   const secret = await resolveFlutterwaveSecret()
   if (!isFlutterwaveConfigured(secret)) throw new Error("Card payments are not configured yet.")
-  const amount = Math.round(args.amountUsd * 100) / 100
-  const currency = (args.currency || "USD").toUpperCase()
+  const amount = Math.round(args.amount * 100) / 100
+  const currency = (args.currency || DEFAULT_PAYMENT_CURRENCY).toUpperCase()
   if (!Number.isFinite(amount) || amount <= 0) throw new Error("Invalid payment amount.")
   const res = await fetch(`${FLW_BASE}/payments`, {
     method: "POST",
@@ -114,7 +150,10 @@ export async function flutterwaveInit(args: FlutterwaveInitArgs): Promise<Flutte
       amount,
       currency,
       redirect_url: args.redirectUrl,
-      payment_options: "card",
+      // Offer every common channel — Flutterwave automatically hides the ones
+      // the charge currency doesn't support (e.g. card-only for USD, the full
+      // set for NGN). Restricting to "card" alone left some buyers stuck.
+      payment_options: "card,banktransfer,ussd,account",
       customer: {
         email: args.email,
         ...(args.name ? { name: args.name.slice(0, 120) } : {}),
@@ -135,7 +174,10 @@ export async function flutterwaveInit(args: FlutterwaveInitArgs): Promise<Flutte
   } | null
   const link = json?.data?.link
   if (json?.status !== "success" || !link) {
-    throw new Error(`Payment could not start: ${json?.message || `gateway rejected the charge (${res.status})`}`)
+    // Surface the gateway's own message (e.g. "Invalid transaction currency")
+    // so a currency/key problem is obvious instead of a generic failure.
+    const detail = json?.message || `gateway rejected the charge (${res.status})`
+    throw new Error(`Payment could not start: ${detail}`)
   }
   return { checkout_url: link, reference: args.reference }
 }
