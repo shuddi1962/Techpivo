@@ -33,7 +33,7 @@ import { SaleCountdown, useSaleEnd } from "./sale-countdown"
 import { isNewPick, isBestsellerPick, showSaleBadge, salePctOf } from "@/lib/marketplace-merch"
 import { useMarketMerch, useSaleBadge, useProductDiscount } from "./market-flags"
 import { FeaturePanels } from "./feature-panels"
-import { FlashSalesBand, OccasionTilesRail, DealBands } from "./home-deal-sections"
+import { FlashSalesBand, OccasionTilesRail, DealBands, PromoCarousel } from "./home-deal-sections"
 import { MobileCategoryDiscovery } from "./mobile-category-discovery"
 import { MobileHeroCarousel } from "./mobile-hero-carousel"
 import { ErrorBoundary } from "./error-boundary"
@@ -1138,6 +1138,21 @@ export function MarketplaceHome() {
         </div>
         </section>
 
+        {/* Promotional category banner carousel (Image 2) — rich, swipeable
+            slides managed in Admin → Marketplace → Promotional sections. */}
+        {banners.deal_sections?.promoCarousel?.enabled !== false && (
+          <ErrorBoundary fallback={<div />}>
+            <PromoCarousel
+              slides={banners.deal_sections?.promoCarousel?.slides || []}
+              products={liveProducts}
+              title={banners.deal_sections?.promoCarousel?.title || "Shop by category"}
+              link={banners.deal_sections?.promoCarousel?.link || "/marketplace/shop"}
+              autoplay={banners.deal_sections?.promoCarousel?.autoplay !== false}
+              intervalSec={banners.deal_sections?.promoCarousel?.intervalSec || 6}
+            />
+          </ErrorBoundary>
+        )}
+
         {/* Mobile category discovery — mobile only. 16 items in a 4-col grid.
             Replaces the desktop Shop by Collection on phones. Category images
             rotate through real products from each department. */}
@@ -1150,6 +1165,9 @@ export function MarketplaceHome() {
               products={dealSplit.flash}
               href={banners.deal_sections?.flash?.link || "/marketplace/deals"}
               title={banners.deal_sections?.flash?.title || "Flash Sales"}
+              seeAllText={banners.deal_sections?.flash?.seeAllText || "See All"}
+              endAt={banners.deal_sections?.flash?.endAt || undefined}
+              maxProducts={banners.deal_sections?.flash?.maxProducts || 10}
               onAdd={addToCartLine}
             />
           </ErrorBoundary>
@@ -1198,10 +1216,17 @@ export function MarketplaceHome() {
         </ErrorBoundary>
 
         {/* flash deals — live discounted products under an editable countdown banner.
-            Admin → Marketplace → Banners → Flash sale. A banner image hides
-            the badge + headline + countdown block (image links to Specials).
-            Hidden publicly while the flash toggle is OFF. */}
-        {banners.flash_enabled !== false && flashItems.length > 0 && (
+            Admin → Marketplace → Promotional sections → Christmas Flash Sale.
+            Hidden while the toggle is off, before the start time, or after expiry. */}
+        {/* flash deals — live discounted products under an editable countdown banner.
+            Admin → Marketplace → Promotional sections → Christmas Flash Sale.
+            Hidden while the toggle is off, before the start time, or after expiry. */}
+        {(
+          banners.flash_enabled !== false &&
+          !banners.flash_hide &&
+          flashItems.length > 0 &&
+          (!banners.flash_start_at || Date.now() >= Date.parse(banners.flash_start_at))
+        ) && (
           <section id="flash-deals" className="overflow-hidden rounded-2xl bg-white shadow-sm scroll-mt-4">
             {banners.flash_banner_image?.trim() ? (
               <Link href={banners.specials_link || "/marketplace#flash-deals"} aria-label={banners.flash_title || "Flash Sale"}>
@@ -1209,39 +1234,39 @@ export function MarketplaceHome() {
                 <img src={banners.flash_banner_image.trim()} alt={banners.flash_title || "Flash Sale"} loading="lazy" decoding="async" className="block h-auto w-full" />
               </Link>
             ) : (
-            <div
-              className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between md:px-6"
-              style={{ background: `linear-gradient(100deg, ${banners.flash_bg_from || "#DC2626"} 0%, ${banners.flash_bg_to || "#991B1B"} 100%)` }}
-            >
-              <div className="flex items-center gap-3">
-                <span className="inline-flex items-center gap-1.5 rounded bg-white px-2.5 py-1 text-[11px] font-bold uppercase text-[#991B1B]">
-                  <Flame className="h-3.5 w-3.5" /> {banners.flash_badge || "Flash Sale"}
-                </span>
-                <div
-                  className={banners.flash_text_bg?.trim() ? "rounded-xl px-3 py-1.5" : undefined}
-                  style={banners.flash_text_bg?.trim() ? { background: banners.flash_text_bg.trim() } : undefined}
-                >
-                  <h3 className="text-xl font-extrabold tracking-tight text-white sm:text-2xl">{banners.flash_title || "Christmas Flash Sale - Up to 50% Off"}</h3>
-                  <p className="text-xs text-white/80">{banners.flash_subtitle || "Hurry — discounted stock goes fast"}</p>
+              <div
+                className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between md:px-6"
+                style={{ background: `linear-gradient(100deg, ${banners.flash_bg_from || "#DC2626"} 0%, ${banners.flash_bg_to || "#991B1B"} 100%)` }}
+              >
+                <div className="flex items-center gap-3">
+                  <span className="inline-flex items-center gap-1.5 rounded bg-white px-2.5 py-1 text-[11px] font-bold uppercase text-[#991B1B]">
+                    <Flame className="h-3.5 w-3.5" /> {banners.flash_badge || "Flash Sale"}
+                  </span>
+                  <div
+                    className={banners.flash_text_bg?.trim() ? "rounded-xl px-3 py-1.5" : undefined}
+                    style={banners.flash_text_bg?.trim() ? { background: banners.flash_text_bg.trim() } : undefined}
+                  >
+                    <h3 className="text-xl font-extrabold tracking-tight text-white sm:text-2xl">{banners.flash_title || "Christmas Flash Sale - Up to 50% Off"}</h3>
+                    <p className="text-xs text-white/80">{banners.flash_subtitle || "Hurry — discounted stock goes fast"}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5" aria-label="Offer countdown">
+                  {[
+                    { v: t.days, l: "Days" },
+                    { v: t.hrs, l: "Hrs" },
+                    { v: t.mins, l: "Min" },
+                    { v: t.secs, l: "Sec" },
+                  ].map((x, i, arr) => (
+                    <span key={x.l} className="flex items-center gap-1.5">
+                      <span className="min-w-12 rounded-lg bg-white/15 px-2 py-1.5 text-center backdrop-blur-sm">
+                        <span className="block text-lg font-extrabold tabular-nums text-white">{x.v}</span>
+                        <span className="block text-[9px] font-bold uppercase text-white/75">{x.l}</span>
+                      </span>
+                      {i < arr.length - 1 && <span className="font-bold text-white/60">:</span>}
+                    </span>
+                  ))}
                 </div>
               </div>
-              <div className="flex items-center gap-1.5" aria-label="Offer countdown">
-                {[
-                  { v: t.days, l: "Days" },
-                  { v: t.hrs, l: "Hrs" },
-                  { v: t.mins, l: "Min" },
-                  { v: t.secs, l: "Sec" },
-                ].map((x, i, arr) => (
-                  <span key={x.l} className="flex items-center gap-1.5">
-                    <span className="min-w-12 rounded-lg bg-white/15 px-2 py-1.5 text-center backdrop-blur-sm">
-                      <span className="block text-lg font-extrabold tabular-nums text-white">{x.v}</span>
-                      <span className="block text-[9px] font-bold uppercase text-white/75">{x.l}</span>
-                    </span>
-                    {i < arr.length - 1 && <span className="font-bold text-white/60">:</span>}
-                  </span>
-                ))}
-              </div>
-            </div>
             )}
             <div className="grid grid-cols-2 gap-3 p-4 sm:p-5 lg:grid-cols-4">
               {flashItems.map((p) => (

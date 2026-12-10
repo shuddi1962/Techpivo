@@ -14,6 +14,7 @@ import {
   Zap,
 } from "lucide-react"
 import type { DemoProduct } from "@/lib/marketplace"
+import type { PromoSlide } from "@/lib/marketplace-banners"
 import { addToCart } from "@/lib/marketplace-cart"
 import { openCartPopup } from "@/lib/marketplace-events"
 import { marketImage } from "@/lib/marketplace-images"
@@ -249,22 +250,30 @@ export function FlashSalesBand({
   products,
   href = "/marketplace/deals",
   title = "Flash Sales",
+  seeAllText = "See All",
+  endAt,
+  maxProducts = 10,
   onAdd,
 }: {
   products: DemoProduct[]
   href?: string
   title?: string
+  seeAllText?: string
+  /** ISO datetime the countdown runs to. "" = rolling 6-hour window. */
+  endAt?: string
+  /** Max cards to render. */
+  maxProducts?: number
   onAdd?: (id: string) => void
 }) {
   const railRef = useRef<HTMLDivElement>(null)
-  const endAt = useMemo(() => nextWindowEnd(6), [])
-  const left = useSecondsLeft(endAt)
+  const target = endAt ? Date.parse(endAt) : nextWindowEnd(6)
+  const left = useSecondsLeft(target)
   const items = useMemo(() => {
     const withDeal = products.filter((p) => Number(p.oldPrice || 0) > Number(p.price || 0))
     return [...withDeal]
       .sort((a, b) => discountPctOf(b, 0) - discountPctOf(a, 0))
-      .slice(0, 10)
-  }, [products])
+      .slice(0, maxProducts)
+  }, [products, maxProducts])
   if (items.length === 0) return null
 
   const h = pad(Math.floor(left / 3600))
@@ -288,7 +297,7 @@ export function FlashSalesBand({
             href={href}
             className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-[13px] font-semibold text-[#C4183E] shadow-sm transition-colors hover:bg-white/90"
           >
-            See All
+            {seeAllText}
             <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
@@ -525,19 +534,24 @@ function DealPanel({
   tone,
   title,
   href,
-  ctaLabel,
-  left,
-  total,
+  limitedText,
+  countdownHours = 3,
+  maxProducts = 6,
 }: {
   products: DemoProduct[]
   tone: "lightning" | "clearance"
   title: string
   href: string
-  ctaLabel: string
-  left: number
-  total: number
+  limitedText: string
+  /** Rolling countdown duration in hours from page load. */
+  countdownHours?: number
+  /** Max cards to render. */
+  maxProducts?: number
 }) {
   const railRef = useRef<HTMLDivElement>(null)
+  const endAt = useMemo(() => nextWindowEnd(countdownHours), [])
+  const left = useSecondsLeft(endAt)
+  const total = countdownHours * 3600
   const dd = pad(Math.floor(left / 86400))
   const hh = pad(Math.floor((left % 86400) / 3600))
   const mm = pad(Math.floor((left % 3600) / 60))
@@ -545,6 +559,8 @@ function DealPanel({
   const fillPct = Math.max(4, Math.min(100, Math.round((left / total) * 100)))
   const accent = tone === "lightning" ? "#F97316" : "#DC2626"
   const Icon = tone === "lightning" ? Zap : Flame
+
+  const shown = products.slice(0, maxProducts)
 
   return (
     <div>
@@ -560,12 +576,12 @@ function DealPanel({
           href={href}
           className="inline-flex items-center gap-0.5 text-[12px] font-medium text-slate-500 transition-colors hover:text-[#FF6B00]"
         >
-          {ctaLabel}
+          {limitedText}
           <ChevronRight className="h-3.5 w-3.5" />
         </Link>
       </div>
       <SwipeRail railRef={railRef} label={`${title} products`} step={330} autoMs={5500} className="[&>div:first-child]:gap-3">
-        {products.map((p) => (
+        {shown.map((p) => (
           <div key={p.id} className="w-[152px] shrink-0 snap-start sm:w-[calc((100%-1.5rem)/3)]">
             <DealCard p={p} tone={tone} />
             {tone === "lightning" && (
@@ -598,18 +614,15 @@ export function DealBands({
   clearanceItems,
 }: {
   products: DemoProduct[]
-  lightning?: { enabled: boolean; title: string; link: string }
-  clearance?: { enabled: boolean; title: string; link: string }
+  lightning?: { enabled: boolean; title: string; link: string; limitedText: string; countdownHours?: number; maxProducts?: number }
+  clearance?: { enabled: boolean; title: string; link: string; limitedText: string; countdownHours?: number; maxProducts?: number }
   /** Pre-picked, disjoint item lists (a product never repeats across the
       Flash band / Lightning / Clearance). When omitted the panels derive
       their own split from `products`. */
   lightningItems?: DemoProduct[]
   clearanceItems?: DemoProduct[]
 }) {
-  // Rolling 3-day window keeps both countdown bars plausible at any hour.
-  const endAt = useMemo(() => Date.now() + (3 * 86400 + 18 * 3600 + 4 * 60 + 36) * 1000, [])
-  const left = useSecondsLeft(endAt)
-  const total = 3 * 86400 + 18 * 3600 + 4 * 60 + 36
+  // Rolling window keeps both countdown bars plausible at any hour.
 
   const showLightning = lightning?.enabled !== false
   const showClearance = clearance?.enabled !== false
@@ -635,9 +648,9 @@ export function DealBands({
           tone="lightning"
           title={lightning?.title || "Lightning Deals"}
           href={lightning?.link || "/marketplace/deals"}
-          ctaLabel="Limited-time offers"
-          left={left}
-          total={total}
+          limitedText={lightning?.limitedText || "Limited-time offers"}
+          countdownHours={lightning?.countdownHours}
+          maxProducts={lightning?.maxProducts}
         />
       )}
       {showClearance && (
@@ -646,11 +659,161 @@ export function DealBands({
           tone="clearance"
           title={clearance?.title || "Clearance Deals"}
           href={clearance?.link || "/marketplace/deals"}
-          ctaLabel="Limited stock"
-          left={left}
-          total={total}
+          limitedText={clearance?.limitedText || "Limited stock"}
+          countdownHours={clearance?.countdownHours}
+          maxProducts={clearance?.maxProducts}
         />
       )}
     </section>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/*  Section 4 - Promotional category banner carousel (Image 2)        */
+/* ------------------------------------------------------------------ */
+
+function PromoProductChip({ p }: { p: DemoProduct }) {
+  const d = useProductDiscount(p, p.id)
+  const pct = discountPctOf(p, d.pct)
+  return (
+    <Link
+      href={`/marketplace/product/${p.id}`}
+      className="flex flex-col gap-1"
+    >
+      <span className="relative block aspect-square overflow-hidden rounded-lg bg-[#F8FAFC] shrink-0">
+        {p.image ? (
+          <img
+            src={marketImage(p.image)}
+            alt={p.name}
+            loading="lazy"
+            decoding="async"
+            className="h-full w-full object-cover"
+            onError={(e) => { e.currentTarget.style.display = "none" }}
+          />
+        ) : (
+          <LetterChip name={p.name} className="h-full w-full text-xl" />
+        )}
+        {pct > 0 && (
+          <span className="absolute right-1 top-1 z-10 rounded-full bg-[#16A34A] px-1.5 py-0.5 text-[9px] font-semibold text-white">-{pct}%</span>
+        )}
+      </span>
+      <span className="text-[10px] font-medium text-slate-700 line-clamp-1">{cleanProductTitle(p.name) || p.name}</span>
+    </Link>
+  )
+}
+
+export function PromoCarousel({
+  slides,
+  products,
+  title = "Shop by category",
+  link = "/marketplace/shop",
+  autoplay = true,
+  intervalSec = 6,
+}: {
+  slides: PromoSlide[]
+  /** Live catalogue pool used to resolve slide product ids. */
+  products: DemoProduct[]
+  title?: string
+  link?: string
+  autoplay?: boolean
+  intervalSec?: number
+}) {
+  const railRef = useRef<HTMLDivElement>(null)
+  const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products])
+  const items = useMemo(
+    () => (slides || []).filter((s) => s.enabled !== false).sort((a, b) => a.order - b.order),
+    [slides]
+  )
+  if (items.length === 0) return null
+
+  return (
+    <section aria-label={title} className="w-full">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h2 className="text-[20px] sm:text-[24px] font-bold tracking-tight text-[#0F172A]">{title}</h2>
+        <Link
+          href={link}
+          className="inline-flex items-center gap-1 text-[12px] font-semibold text-slate-600 hover:text-[#FF6B00]"
+        >
+          View all
+          <ChevronRight className="h-3.5 w-3.5" />
+        </Link>
+      </div>
+      <SwipeRail
+        railRef={railRef}
+        label="promotional slides"
+        step={320}
+        autoMs={autoplay ? Math.max(2, intervalSec) * 1000 : 0}
+      >
+        {items.map((s) => (
+          <PromoSlideCard key={s.id} s={s} byId={byId} />
+        ))}
+      </SwipeRail>
+    </section>
+  )
+}
+
+function PromoSlideCard({ s, byId }: { s: PromoSlide; byId: Map<string, DemoProduct> }) {
+  const external = /^https?:\/\//i.test(s.link)
+  const ctaExternal = /^https?:\/\//i.test(s.ctaLink)
+  return (
+    <Link
+      href={s.link}
+      {...(external ? { target: "_blank", rel: "noopener sponsored" } : {})}
+      className="group relative block shrink-0 snap-start overflow-hidden rounded-2xl shadow-sm border border-[#E2E8F0] bg-white transition-transform hover:-translate-y-1 hover:shadow-[0_16px_40px_-16px_rgba(15,23,42,0.2)]"
+      style={{ width: 300, minWidth: 300 }}
+    >
+      <div className="relative aspect-[4/3] overflow-hidden">
+        {s.image ? (
+          <img
+            src={marketImage(s.image)}
+            alt={s.heading}
+            loading="lazy"
+            decoding="async"
+            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+            onError={(e) => { e.currentTarget.style.display = "none" }}
+          />
+        ) : (
+          <div className="h-full w-full bg-slate-100 flex items-center justify-center">
+            <LetterChip name={s.heading} className="text-4xl" />
+          </div>
+        )}
+        <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-[#0F172A]/80 to-transparent" />
+        {(s.heading || s.sub) && (
+          <div className="absolute left-3 right-3 bottom-3 z-10">
+            {s.heading && (
+              <h3 className="text-white font-bold text-[16px] sm:text-[18px] leading-tight">{s.heading}</h3>
+            )}
+            {s.sub && <p className="mt-0.5 text-[11px] text-white/90 font-medium">{s.sub}</p>}
+          </div>
+        )}
+      </div>
+      <div className="p-3 pt-2">
+        {s.description && <p className="text-[11px] text-slate-500 line-clamp-2 mb-2">{s.description}</p>}
+        {s.products.length > 0 && (
+          <div className="grid grid-cols-2 gap-2 mb-2">
+            {s.products
+              .map((id) => byId.get(id))
+              .filter(Boolean)
+              .slice(0, 4)
+              .map((p) => (
+                <PromoProductChip key={p!.id} p={p!} />
+              ))}
+          </div>
+        )}
+        <div className="mt-2 flex items-center justify-between">
+          <button
+            type="button"
+            onClick={(e) => { e.preventDefault(); e.stopPropagation(); window.location.assign(s.ctaLink || s.link) }}
+            className="inline-flex items-center gap-1 rounded-lg border border-[#FF6B00] bg-white px-3 py-1.5 text-[11px] font-bold text-[#FF6B00] hover:bg-[#FF6B00] hover:text-white transition-colors"
+          >
+            {s.ctaText || "Shop now"}
+            <ChevronRight className="h-3.5 w-3.5" />
+          </button>
+          {s.products.length > 0 && (
+            <span className="text-[10px] text-slate-400">{s.products.length} item{s.products.length !== 1 ? "s" : ""}</span>
+          )}
+        </div>
+      </div>
+    </Link>
   )
 }

@@ -112,32 +112,170 @@ export const SLIDER_SLOT_KEYS = [
 
 export type SliderSlotKey = (typeof SLIDER_SLOT_KEYS)[number]
 
+/** Coerce any value to a string (empty string for non-strings). */
+const str = (v: unknown): string => (typeof v === "string" ? v : "")
+
+/** Validate and de-duplicate catalogue product ids (UUIDs) or objects with an id field. */
+const picks = (v: unknown): string[] => {
+  if (!Array.isArray(v)) return []
+  const out: string[] = []
+  const seen = new Set<string>()
+  for (const x of v) {
+    if (typeof x === "string") {
+      const t = x.trim()
+      if (t && !seen.has(t) && /^[0-9a-f-]{36}$/i.test(t)) {
+        seen.add(t)
+        out.push(t)
+      }
+    } else if (x && typeof x === "object") {
+      const id = String((x as Record<string, unknown>).id || "").trim()
+      if (id && !seen.has(id) && /^[0-9a-f-]{36}$/i.test(id)) {
+        seen.add(id)
+        out.push(id)
+      }
+    }
+  }
+  return out
+}
+
+/** One hand-picked catalogue product for a deal section. Falls back to the
+ *  live catalogue record for price/image/name when a field is omitted. */
+export interface DealProductPick {
+  id: string
+  /** Override display price (USD). Empty = live catalogue price. */
+  priceUsd?: string
+  /** Override original/strike price (USD). */
+  oldPriceUsd?: string
+  /** Override short promo line under the title. */
+  promoText?: string
+}
+
+export interface DealSectionBase {
+  enabled: boolean
+  title: string
+  link: string
+  /** Hand-picked catalogue product ids (empty = auto-pick from live catalog). */
+  products: string[]
+  /** Max cards to render (empty = section default). */
+  maxProducts?: number
+}
+
+export interface FlashSection extends DealSectionBase {
+  /** Text on the "See all" pill. */
+  seeAllText: string
+  /** ISO datetime the countdown runs to. "" = rolling window. */
+  endAt?: string
+}
+
+export interface TimedDealSection extends DealSectionBase {
+  /** e.g. "Limited-time offers" / "Limited stock". */
+  limitedText: string
+  /** Rolling countdown duration in hours from page load. */
+  countdownHours?: number
+}
+
+/** One rich promotional carousel slide (Image 2 - category banner carousel). */
+export interface PromoSlide {
+  id: string
+  heading: string
+  sub?: string
+  description?: string
+  image: string
+  /** Slide destination (store page / category / https). */
+  link: string
+  /** Catalogue products shown as thumbnails on this slide. */
+  products: string[]
+  ctaText: string
+  /** CTA destination. */
+  ctaLink: string
+  enabled: boolean
+  /** Display order (lower = first). */
+  order: number
+}
+
 /** Admin-editable homepage deal sections (Banners tab -> "Deal sections"). */
 export interface DealSectionsSettings {
-  flash: { enabled: boolean; title: string; link: string }
+  flash: FlashSection
   /** Occasion tile key -> destination ("" = keep the built-in link). */
   occasion: { enabled: boolean; links: Record<string, string> }
-  lightning: { enabled: boolean; title: string; link: string }
-  clearance: { enabled: boolean; title: string; link: string }
+  lightning: TimedDealSection
+  clearance: TimedDealSection
+  /** Promotional category banner carousel - rich slides with independent
+   *  content, products and destination links. */
+  promoCarousel: {
+    enabled: boolean
+    title: string
+    link: string
+    autoplay: boolean
+    intervalSec: number
+    slides: PromoSlide[]
+  }
 }
 
 export const EMPTY_DEAL_SECTIONS: DealSectionsSettings = {
-  flash: { enabled: true, title: "Flash Sales", link: "/marketplace/deals" },
+  flash: {
+    enabled: true,
+    title: "Flash Sales",
+    link: "/marketplace/deals",
+    seeAllText: "See All",
+    products: [],
+    endAt: "",
+  },
   occasion: { enabled: true, links: {} },
-  lightning: { enabled: true, title: "Lightning Deals", link: "/marketplace/deals" },
-  clearance: { enabled: true, title: "Clearance Deals", link: "/marketplace/deals" },
+  lightning: {
+    enabled: true,
+    title: "Lightning Deals",
+    link: "/marketplace/deals",
+    limitedText: "Limited-time offers",
+    products: [],
+    maxProducts: 6,
+    countdownHours: 3,
+  },
+  clearance: {
+    enabled: true,
+    title: "Clearance Deals",
+    link: "/marketplace/deals",
+    limitedText: "Limited stock",
+    products: [],
+    maxProducts: 6,
+    countdownHours: 3,
+  },
+  promoCarousel: {
+    enabled: true,
+    title: "Shop gifts by category",
+    link: "/marketplace/shop",
+    autoplay: true,
+    intervalSec: 6,
+    slides: [],
+  },
 }
 
 export function parseDealSections(raw: unknown): DealSectionsSettings {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>
-  const str = (v: unknown) => (typeof v === "string" ? v : "")
-  const part = (k: string, dflt: { enabled: boolean; title: string; link: string }) => {
+  const num = (v: unknown, fb: number) => {
+    const n = Number(v)
+    return Number.isFinite(n) ? n : fb
+  }
+  const part = (
+    k: string,
+    dflt: { enabled: boolean; title: string; link: string },
+    extras: Record<string, unknown>
+  ): Record<string, unknown> => {
     const v = (r[k] && typeof r[k] === "object" ? r[k] : {}) as Record<string, unknown>
-    return {
+    const out: Record<string, unknown> = {
       enabled: v.enabled === undefined ? dflt.enabled : v.enabled !== false,
       title: str(v.title).trim().slice(0, 60) || dflt.title,
       link: cleanBannerLink(v.link) || dflt.link,
+      products: picks(v.products),
     }
+    if (extras.maxProducts !== undefined) out.maxProducts = num(v.maxProducts, extras.maxProducts as number)
+    if (extras.countdownHours !== undefined) out.countdownHours = num(v.countdownHours, extras.countdownHours as number)
+    if (extras.seeAllText !== undefined)
+      out.seeAllText = str(v.seeAllText).trim().slice(0, 40) || (extras.seeAllText as string)
+    if (extras.limitedText !== undefined)
+      out.limitedText = str(v.limitedText).trim().slice(0, 40) || (extras.limitedText as string)
+    if (extras.endAt !== undefined) out.endAt = cleanIsoDate(v.endAt) || ""
+    return out
   }
   const occ = (r.occasion && typeof r.occasion === "object" ? r.occasion : {}) as Record<string, unknown>
   const links: Record<string, string> = {}
@@ -146,12 +284,58 @@ export function parseDealSections(raw: unknown): DealSectionsSettings {
     const link = cleanBannerLink(v)
     if (link) links[k.slice(0, 40)] = link
   }
+  const pc = (r.promoCarousel && typeof r.promoCarousel === "object" ? r.promoCarousel : {}) as Record<string, unknown>
+  const slides: PromoSlide[] = parsePromoSlides(pc.slides)
   return {
-    flash: part("flash", EMPTY_DEAL_SECTIONS.flash),
+    flash: { ...(part("flash", EMPTY_DEAL_SECTIONS.flash, { seeAllText: EMPTY_DEAL_SECTIONS.flash.seeAllText, endAt: "" }) as unknown as FlashSection) },
     occasion: { enabled: occ.enabled === undefined ? true : occ.enabled !== false, links },
-    lightning: part("lightning", EMPTY_DEAL_SECTIONS.lightning),
-    clearance: part("clearance", EMPTY_DEAL_SECTIONS.clearance),
+    lightning: { ...(part("lightning", EMPTY_DEAL_SECTIONS.lightning, { limitedText: EMPTY_DEAL_SECTIONS.lightning.limitedText, countdownHours: EMPTY_DEAL_SECTIONS.lightning.countdownHours, maxProducts: EMPTY_DEAL_SECTIONS.lightning.maxProducts }) as unknown as TimedDealSection) },
+    clearance: { ...(part("clearance", EMPTY_DEAL_SECTIONS.clearance, { limitedText: EMPTY_DEAL_SECTIONS.clearance.limitedText, countdownHours: EMPTY_DEAL_SECTIONS.clearance.countdownHours, maxProducts: EMPTY_DEAL_SECTIONS.clearance.maxProducts }) as unknown as TimedDealSection) },
+    promoCarousel: {
+      enabled: pc.enabled === undefined ? true : pc.enabled !== false,
+      title: str(pc.title).trim().slice(0, 60) || EMPTY_DEAL_SECTIONS.promoCarousel.title,
+      link: cleanBannerLink(pc.link) || EMPTY_DEAL_SECTIONS.promoCarousel.link,
+      autoplay: typeof pc.autoplay === "boolean" ? pc.autoplay : EMPTY_DEAL_SECTIONS.promoCarousel.autoplay,
+      intervalSec: num(pc.intervalSec, EMPTY_DEAL_SECTIONS.promoCarousel.intervalSec),
+      slides,
+    },
   }
+}
+
+function parsePromoSlides(raw: unknown): PromoSlide[] {
+  if (!Array.isArray(raw)) return []
+  const out: PromoSlide[] = []
+  const seenIds = new Set<string>()
+  const seenImgs = new Set<string>()
+  let order = 0
+  for (const x of raw) {
+    if (out.length >= 20) break
+    if (!x || typeof x !== "object") continue
+    const o = x as Record<string, unknown>
+    const id = str(o.id).trim() || `ps-${Date.now().toString(36)}${order}`
+    if (!/^[A-Za-z0-9_-]{1,40}$/.test(id) || seenIds.has(id)) continue
+    const image = str(o.image).trim()
+    if (!image || seenImgs.has(image)) continue
+    seenIds.add(id)
+    seenImgs.add(image)
+    const products = picks(o.products)
+    out.push({
+      id,
+      heading: str(o.heading).trim().slice(0, 60) || "Promo",
+      sub: str(o.sub).trim().slice(0, 80) || undefined,
+      description: str(o.description).trim().slice(0, 160) || undefined,
+      image,
+      link: cleanBannerLink(o.link) || "",
+      products,
+      ctaText: str(o.ctaText).trim().slice(0, 30) || "Shop now",
+      ctaLink: cleanBannerLink(o.ctaLink) || "",
+      enabled: o.enabled === undefined ? true : o.enabled !== false,
+      order: Number.isFinite(Number(o.order)) ? Math.round(Number(o.order)) : order,
+    })
+    order += 1
+  }
+  out.sort((a, b) => a.order - b.order)
+  return out
 }
 
 export interface MarketBanners {
@@ -198,6 +382,11 @@ export interface MarketBanners {
   /** ISO datetime the flash countdown runs to. "" = rolling 2-day
       countdown from when the shopper opens the page. */
   flash_end_at: string
+  /** ISO datetime the flash countdown starts at. "" = active immediately.
+      The section stays hidden until this time is reached. */
+  flash_start_at: string
+  /** Temporarily hide the flash sale section without losing its settings. */
+  flash_hide: boolean
   /** Optional artwork for the Flash Sale card inside the Departments
       dropdown. Empty = the built-in gradient card with badge + headline. */
   flash_image: string
@@ -315,6 +504,8 @@ export const EMPTY_BANNERS: MarketBanners = {
   flash_bg_from: "#DC2626",
   flash_bg_to: "#991B1B",
   flash_end_at: "",
+  flash_start_at: "",
+  flash_hide: false,
   flash_image: "",
   flash_banner_image: "",
   flash_text_bg: "",
@@ -702,6 +893,8 @@ export function parseBanners(raw: unknown): MarketBanners {
     flash_bg_from: cleanHex(r.flash_bg_from, EMPTY_BANNERS.flash_bg_from),
     flash_bg_to: cleanHex(r.flash_bg_to, EMPTY_BANNERS.flash_bg_to),
     flash_end_at: cleanIsoDate(r.flash_end_at),
+    flash_start_at: cleanIsoDate(r.flash_start_at),
+    flash_hide: typeof r.flash_hide === "boolean" ? r.flash_hide : false,
     flash_image: str(r.flash_image).trim().slice(0, 500),
     flash_banner_image: str(r.flash_banner_image).trim().slice(0, 500),
     flash_text_bg: cleanHex(r.flash_text_bg, ""),

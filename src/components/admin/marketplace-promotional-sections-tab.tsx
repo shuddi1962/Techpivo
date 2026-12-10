@@ -1,0 +1,821 @@
+"use client"
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { ChevronRight, Clock, ImagePlus, LayoutGrid, Plus, Save, Settings2, Trash2, X, Zap, Flame } from "lucide-react"
+import { createClient } from "@/lib/supabase/client"
+import { marketBtnPrimaryCls, marketBtnDarkCls, MarketBadge, MarketField, MarketLoading, MarketModal, MarketPageBar } from "@/components/admin/marketplace-ui"
+import { cleanBannerLink, isoToLocalInput, type DealSectionsSettings, type PromoSlide, type FlashSection, type TimedDealSection } from "@/lib/marketplace-banners"
+import { cn } from "@/lib/utils"
+
+const inputCls =
+  "w-full border rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:border-amber-500"
+
+const PICK_ID = /^[0-9a-f-]{36}$/
+
+function nextId(): string {
+  return `ps-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+}
+
+interface PickItem {
+  id: string
+  name: string
+  image: string | null
+  price: number
+}
+
+// ---------------------------------------------------------------------------
+// Product picker: search the live catalogue and pick products for a section.
+// ---------------------------------------------------------------------------
+function ProductPicker({
+  open,
+  onClose,
+  selected,
+  onChange,
+}: {
+  open: boolean
+  onClose: () => void
+  selected: string[]
+  onChange: (ids: string[]) => void
+}) {
+  const [q, setQ] = useState("")
+  const [items, setItems] = useState<PickItem[]>([])
+  const [loading, setLoading] = useState(false)
+  const [picked, setPicked] = useState<Set<string>>(new Set(selected))
+
+  const search = useCallback(async (text: string) => {
+    const t = text.trim()
+    if (t.length < 2) { setItems([]); return }
+    setLoading(true)
+    try {
+      const res = await fetch(`/admin/marketplace/api?section=products&q=${encodeURIComponent(t)}&size=25`)
+      const data = await res.json().catch(() => null)
+      const rows = (res.ok && data?.products) || []
+      setItems(
+        rows.map((r: { id: string; product_name: string; product_image_url: string | null; sale_price: number | null; original_price: number | null }) => ({
+          id: r.id,
+          name: r.product_name || r.id,
+          image: r.product_image_url || null,
+          price: Number(r.sale_price ?? r.original_price ?? 0),
+        }))
+      )
+    } catch {
+      setItems([])
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    const t = setTimeout(() => search(q), 250)
+    return () => clearTimeout(t)
+  }, [q, search])
+
+  const toggle = (id: string) => {
+    setPicked((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
+  }
+
+  return (
+    <MarketModal open={open} onClose={onClose} title="Pick products from the catalogue" desc="Search and select the products this section should show. Only existing catalogue products can be used.">
+      <div className="space-y-3">
+        <label className="flex items-center gap-2 text-xs font-bold text-slate-600">
+          <SearchIcon className="h-3.5 w-3.5 shrink-0" />
+          Search products
+        </label>
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Product name…"
+          className={`${inputCls} text-xs`}
+        />
+        {loading ? (
+          <p className="px-4 py-3 text-xs text-slate-400 text-center">Searching…</p>
+        ) : items.length === 0 ? (
+          q.length >= 2 ? (
+            <p className="px-4 py-3 text-xs text-slate-400 text-center">No products match.</p>
+          ) : (
+            <p className="px-4 py-3 text-xs text-slate-400 text-center">Type to search the catalogue.</p>
+          )
+        ) : (
+          <ul className="max-h-[300px] overflow-y-auto border border-slate-200 rounded-lg divide-y divide-slate-100">
+            {items.map((it) => (
+              <li key={it.id} onClick={() => toggle(it.id)} className="cursor-pointer px-3 py-2.5 hover:bg-slate-50 group" style={{ userSelect: "none" }}>
+                <div className="flex items-center gap-3">
+                  <span className="shrink-0 flex h-10 w-10 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white">
+                    {it.image ? (
+                      <img src={`/api/market-image?url=${encodeURIComponent(it.image)}&w=160&h=160`} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      <span className="h-full w-full items-center justify-center text-[10px] font-bold text-slate-200">{it.name.charAt(0).toUpperCase()}</span>
+                    )}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-medium text-slate-900 group-hover:text-[#0F172A]">{it.name}</div>
+                    <div className="text-[11px] font-bold text-[#EF4444]">${it.price.toFixed(2)}</div>
+                  </div>
+                  <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                    picked.has(it.id) ? "bg-amber-100 text-amber-800 border-amber-200" : "border-slate-200 text-slate-400"
+                  }`}>
+                    {picked.has(it.id) ? "Added" : "Add"}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="flex items-center justify-between px-3 pt-2">
+          <span className="text-xs text-slate-500">{picked.size} selected</span>
+          <button
+            type="button"
+            onClick={() => {
+              onChange(Array.from(picked))
+              onClose()
+            }}
+            disabled={picked.size === 0}
+            className={cn(marketBtnPrimaryCls, "px-4 py-2 text-xs font-bold", picked.size === 0 && "opacity-50")}
+          >
+            {picked.size === 0 ? "Pick products" : "Use selected"}
+          </button>
+        </div>
+      </div>
+    </MarketModal>
+  )
+}
+
+function SearchIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      fill="none"
+      viewBox="0 0 24 24"
+      stroke="currentColor"
+      className={className}
+    >
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+    </svg>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// ISO datetime-local input helper (stores UTC ISO, shows local wall time)
+// ---------------------------------------------------------------------------
+function DateTimeInput({
+  value,
+  onChange,
+  label,
+  hint,
+}: {
+  value: string
+  onChange: (v: string) => void
+  label: string
+  hint?: string
+}) {
+  const local = isoToLocalInput(value)
+  return (
+    <MarketField label={label} hint={hint}>
+      <input
+        type="datetime-local"
+        value={local}
+        onChange={(e) => onChange(e.target.value || "")}
+        className={`${inputCls} text-xs`}
+      />
+    </MarketField>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Section editor card (Flash / Lightning / Clearance share this shape)
+// ---------------------------------------------------------------------------
+function TimedSectionEditor({
+  key,
+  label,
+  hint,
+  icon: Icon,
+  section,
+  onChange,
+}: {
+  key: "flash" | "lightning" | "clearance"
+  label: string
+  hint: string
+  icon: any
+  section: FlashSection | TimedDealSection
+  onChange: (patch: Partial<FlashSection | TimedDealSection>) => void
+}) {
+  const [openPicker, setOpenPicker] = useState(false)
+  return (
+    <div className="rounded-xl border bg-white p-4 space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <Icon className="h-5 w-5 shrink-0 text-amber-600" />
+          <div>
+            <p className="text-sm font-semibold text-slate-900">{label}</p>
+            <p className="text-[11px] text-slate-500">{hint}</p>
+          </div>
+        </div>
+        <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+          <input
+            type="checkbox"
+            checked={section.enabled !== false}
+            onChange={(e) => onChange({ enabled: e.target.checked })}
+            className="h-4 w-4 rounded border-slate-300"
+          />
+          Show on homepage
+        </label>
+      </div>
+
+      <div className="grid gap-2 sm:grid-cols-3">
+        <label className="block">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Heading</span>
+          <input
+            value={section.title}
+            onChange={(e) => onChange({ title: e.target.value })}
+            maxLength={60}
+            className={`${inputCls} text-xs mt-1`}
+          />
+        </label>
+        <label className="block">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">&ldquo;See all&rdquo; links to</span>
+          <input
+            value={section.link}
+            onChange={(e) => onChange({ link: cleanBannerLink(e.target.value) || "" })}
+            placeholder="/marketplace/deals or /marketplace/category/…"
+            className={`${inputCls} text-xs mt-1`}
+          />
+        </label>
+        <label className="block sm:col-span-2">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Limited-time / stock text</span>
+          <input
+            value={(section as TimedDealSection).limitedText || ""}
+            onChange={(e) => onChange({ limitedText: e.target.value })}
+            maxLength={40}
+            className={`${inputCls} text-xs mt-1`}
+          />
+        </label>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        <label className="block">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Max products shown</span>
+          <input
+            type="number"
+            min="1"
+            max="24"
+            value={String((section as TimedDealSection).maxProducts || 6)}
+            onChange={(e) => {
+              const n = Math.max(1, Math.min(24, Number(e.target.value) || 6))
+              onChange({ maxProducts: n })
+            }}
+            className={`${inputCls} text-xs mt-1`}
+          />
+        </label>
+        <label className="block sm:col-span-2">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Countdown (hours)</span>
+          <input
+            type="number"
+            min="1"
+            max="168"
+            value={String((section as TimedDealSection).countdownHours || 3)}
+            onChange={(e) => {
+              const n = Math.max(1, Math.min(168, Number(e.target.value) || 3))
+              onChange({ countdownHours: n })
+            }}
+            className={`${inputCls} text-xs mt-1`}
+          />
+        </label>
+      </div>
+
+      {/* Products */}
+      <div className="border-t border-slate-100 pt-3">
+        <div className="flex items-center justify-between mb-2">
+          <p className="text-xs font-bold text-slate-600">Products from the catalogue</p>
+          <button
+            type="button"
+            onClick={() => setOpenPicker(true)}
+            className="inline-flex items-center gap-1 rounded bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
+          >
+            <Plus className="h-3.5 w-3.5" /> Pick
+          </button>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {(section.products || []).map((id) => (
+            <span key={id} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs">
+              <span className="truncate text-slate-700 font-medium max-w-[140px]">{id.slice(0, 8)}…</span>
+              <button
+                type="button"
+                onClick={() => onChange({ products: (section.products || []).filter((x) => x !== id) })}
+                aria-label="Remove product"
+                className="rounded p-1 text-slate-400 hover:bg-slate-50 hover:text-slate-700"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
+          {(section.products || []).length === 0 && (
+            <p className="text-xs text-slate-400 italic">No products picked — section auto-picks discounted live products.</p>
+          )}
+        </div>
+      </div>
+
+      {key === "flash" && (
+        <div className="border-t border-slate-100 pt-3">
+          <DateTimeInput
+            value={(section as FlashSection).endAt || ""}
+            onChange={(v) => onChange({ endAt: v })}
+            label="Countdown end date & time"
+            hint="Leave blank for a rolling countdown. The section shows until this time, then hides."
+          />
+        </div>
+      )}
+
+      <ProductPicker
+        open={openPicker}
+        onClose={() => setOpenPicker(false)}
+        selected={section.products || []}
+        onChange={(ids) => onChange({ products: ids })}
+      />
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Promo carousel editor (Image 2)
+// ---------------------------------------------------------------------------
+function PromoCarouselEditor({
+  section,
+  onChange,
+}: {
+  section: NonNullable<DealSectionsSettings["promoCarousel"]>
+  onChange: (patch: Partial<NonNullable<DealSectionsSettings["promoCarousel"]>>) => void
+}) {
+  const [editing, setEditing] = useState<PromoSlide | null>(null)
+  const [openPicker, setOpenPicker] = useState(false)
+  const pickerTarget = useRef<string | null>(null)
+
+  const slides = useMemo(() => [...(section.slides || [])].sort((a, b) => a.order - b.order), [section.slides])
+
+  const upsertSlide = (slide: PromoSlide) => {
+    const exists = slides.find((s) => s.id === slide.id)
+    const next = exists
+      ? (section.slides || []).map((s) => (s.id === slide.id ? { ...s, ...slide } : s))
+      : [...(section.slides || []), { ...slide, order: (section.slides || []).length }]
+    onChange({ slides: next })
+    setEditing(null)
+  }
+
+  const removeSlide = (id: string) => {
+    onChange({ slides: (section.slides || []).filter((s) => s.id !== id) })
+  }
+
+  const toggleSlide = (id: string) => {
+    onChange({
+      slides: (section.slides || []).map((s) => (s.id === id ? { ...s, enabled: s.enabled !== false } : s)),
+    })
+  }
+
+  const moveSlide = (id: string, dir: 1 | -1) => {
+    const list = [...(section.slides || [])].sort((a, b) => a.order - b.order)
+    const i = list.findIndex((s) => s.id === id)
+    if (i < 0) return
+    const j = i + dir
+    if (j < 0 || j >= list.length) return
+    ;[list[i], list[j]] = [list[j], list[i]]
+    list.forEach((s, k) => (s.order = k))
+    onChange({ slides: list })
+  }
+
+  const openPickFor = (id: string | null) => {
+    pickerTarget.current = id
+    setOpenPicker(true)
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-xl border bg-white p-4">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-semibold text-slate-900">Promotional banner carousel</p>
+            <p className="text-[11px] text-slate-500">Image 2 — swipeable slides, each with its own heading, products and destination.</p>
+          </div>
+          <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+            <input
+              type="checkbox"
+              checked={section.enabled !== false}
+              onChange={(e) => onChange({ enabled: e.target.checked })}
+              className="h-4 w-4 rounded border-slate-300"
+            />
+            Show on homepage
+          </label>
+        </div>
+        <div className="mt-2 grid gap-2 sm:grid-cols-3">
+          <label className="block">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Section heading</span>
+            <input
+              value={section.title}
+              onChange={(e) => onChange({ title: e.target.value })}
+              maxLength={60}
+              className={`${inputCls} text-xs mt-1`}
+            />
+          </label>
+          <label className="block">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">&ldquo;See all&rdquo; links to</span>
+            <input
+              value={section.link}
+              onChange={(e) => onChange({ link: cleanBannerLink(e.target.value) || "" })}
+              placeholder="/marketplace/shop or /marketplace/category/…"
+              className={`${inputCls} text-xs mt-1`}
+            />
+          </label>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="block">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Autoplay</span>
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-600 mt-1">
+                <input
+                  type="checkbox"
+                  checked={section.autoplay !== false}
+                  onChange={(e) => onChange({ autoplay: e.target.checked })}
+                  className="h-4 w-4 rounded border-slate-300"
+                />
+                Auto-slide
+              </label>
+            </label>
+            <label className="block">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Slide every (seconds)</span>
+              <input
+                type="number"
+                min="2"
+                max="30"
+                value={String(section.intervalSec || 6)}
+                onChange={(e) => onChange({ intervalSec: Math.max(2, Math.min(30, Number(e.target.value) || 6)) })}
+                className={`${inputCls} text-xs mt-1`}
+              />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div className="border-t border-slate-100 pt-3">
+        <div className="flex items-center justify-between mb-3">
+          <p className="text-xs font-bold text-slate-600">Slides</p>
+          <button
+            type="button"
+            onClick={() => { pickerTarget.current = null; setOpenPicker(true) }}
+            className="inline-flex items-center gap-1 rounded bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
+          >
+            <Plus className="h-3.5 w-3.5" /> Add slide
+          </button>
+        </div>
+        {slides.length === 0 ? (
+          <p className="text-xs text-slate-400 italic text-center py-4">No slides yet. Add a slide to show the carousel.</p>
+        ) : (
+          <div className="space-y-2">
+            {slides.map((s) => (
+              <div key={s.id} className="rounded-lg border border-slate-200 bg-white p-3 flex items-center gap-3 group">
+                <label className="flex items-center gap-2 text-xs font-semibold text-slate-600 flex-1">
+                  <input
+                    type="checkbox"
+                    checked={s.enabled !== false}
+                    onChange={() => toggleSlide(s.id)}
+                    className="h-4 w-4 rounded border-slate-300"
+                  />
+                  {s.heading}
+                </label>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => openPickFor(s.id)}
+                    className="rounded p-1.5 text-slate-400 hover:bg-slate-50 hover:text-slate-700"
+                    title="Edit slide"
+                  >
+                    <Settings2 className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => moveSlide(s.id, -1)}
+                    className="rounded p-1.5 text-slate-400 hover:bg-slate-50 hover:text-slate-700"
+                    disabled={slides[0]?.id === s.id}
+                    title="Move up"
+                  >
+                    <span className="h-3 w-3 rotate-180">▲</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => moveSlide(s.id, 1)}
+                    className="rounded p-1.5 text-slate-400 hover:bg-slate-50 hover:text-slate-700"
+                    disabled={slides[slides.length - 1]?.id === s.id}
+                    title="Move down"
+                  >
+                    <span className="h-3 w-3">▲</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removeSlide(s.id)}
+                    className="rounded p-1.5 text-red-600 hover:bg-red-50"
+                    title="Delete slide"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <ProductPicker
+        open={openPicker}
+        onClose={() => setOpenPicker(false)}
+        selected={editing ? editing.products : []}
+        onChange={(ids) => {
+          if (!editing) return
+          const target = pickerTarget.current || editing.id
+          const list = [...(section.slides || [])].map((s) =>
+            s.id === target ? { ...s, products: ids } : s
+          )
+          onChange({ slides: list })
+          pickerTarget.current = null
+          setEditing(null)
+        }}
+      />
+
+      {editing && (
+        <MarketModal open onClose={() => setEditing(null)} title="Edit slide" desc="Set the slide heading, image, destination and products.">
+          <div className="space-y-3">
+            <label className="block">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Heading</span>
+              <input
+                value={editing.heading}
+                onChange={(e) => upsertSlide({ ...editing, heading: e.target.value })}
+                maxLength={60}
+                className={`${inputCls} text-xs mt-1`}
+              />
+            </label>
+            <label className="block">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Sub-heading</span>
+              <input
+                value={editing.sub || ""}
+                onChange={(e) => upsertSlide({ ...editing, sub: e.target.value || undefined })}
+                maxLength={80}
+                className={`${inputCls} text-xs mt-1`}
+              />
+            </label>
+            <label className="block">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Description</span>
+              <input
+                value={editing.description || ""}
+                onChange={(e) => upsertSlide({ ...editing, description: e.target.value || undefined })}
+                maxLength={160}
+                className={`${inputCls} text-xs mt-1`}
+              />
+            </label>
+            <label className="block">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Banner image URL</span>
+              <input
+                value={editing.image}
+                onChange={(e) => upsertSlide({ ...editing, image: e.target.value.trim() })}
+                placeholder="https://…"
+                className={`${inputCls} text-xs mt-1`}
+              />
+            </label>
+            <label className="block">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Slide links to</span>
+              <input
+                value={editing.link}
+                onChange={(e) => upsertSlide({ ...editing, link: cleanBannerLink(e.target.value) || "" })}
+                placeholder="/marketplace/category/… or https://…"
+                className={`${inputCls} text-xs mt-1`}
+              />
+            </label>
+            <label className="block">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">CTA text</span>
+              <input
+                value={editing.ctaText}
+                onChange={(e) => upsertSlide({ ...editing, ctaText: e.target.value })}
+                maxLength={30}
+                className={`${inputCls} text-xs mt-1`}
+              />
+            </label>
+            <label className="block">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">CTA links to</span>
+              <input
+                value={editing.ctaLink}
+                onChange={(e) => upsertSlide({ ...editing, ctaLink: cleanBannerLink(e.target.value) || "" })}
+                placeholder="/marketplace/product/… or https://…"
+                className={`${inputCls} text-xs mt-1`}
+              />
+            </label>
+          </div>
+          <div className="mt-4 flex items-center justify-between">
+            <p className="text-xs text-slate-500">{editing.products.length} product(s)</p>
+            <button
+              type="button"
+              onClick={() => { pickerTarget.current = editing.id; setOpenPicker(true) }}
+              className={marketBtnDarkCls + " px-3 py-1.5 text-xs font-bold"}
+            >
+            Change products
+            </button>
+          </div>
+        </MarketModal>
+      )}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+export function MarketplacePromotionalSectionsTab() {
+  const [banners, setBanners] = useState<any>(null)
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [notice, setNotice] = useState("")
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      const res = await fetch("/admin/marketplace/api?section=banners")
+      const data = await res.json().catch(() => null)
+      if (res.ok && data?.banners) setBanners(data.banners)
+    } catch {
+      // keep defaults
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => { load() }, [load])
+
+  const deal = (banners?.deal_sections || {}) as Partial<DealSectionsSettings>
+  const flash = (deal.flash || {}) as FlashSection
+  const lightning = (deal.lightning || {}) as TimedDealSection
+  const clearance = (deal.clearance || {}) as TimedDealSection
+  const carousel = (deal.promoCarousel || { enabled: true, title: "Shop gifts by category", link: "/marketplace/shop", autoplay: true, intervalSec: 6, slides: [] })
+
+  const save = async () => {
+    setSaving(true)
+    try {
+      const res = await fetch("/admin/marketplace/api", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "banners-save", banners } as never),
+      })
+      const data = await res.json().catch(() => null)
+      if (!res.ok) throw new Error(data?.error || "Save failed")
+      setNotice("Saved — live on the storefront instantly")
+      setTimeout(() => setNotice(""), 3000)
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Save failed")
+      setTimeout(() => setNotice(""), 4000)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (loading) return <MarketLoading label="Loading promotional sections…" />
+
+  const noticeEl = notice ? (
+    <div className="mb-3 flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
+      <span className="h-3.5 w-3.5 shrink-0">✓</span> {notice}
+    </div>
+  ) : null
+
+  const mergeFlash = (p: Partial<FlashSection>) =>
+    setBanners((b: any) => ({
+      ...b,
+      deal_sections: { ...(b.deal_sections || {}), flash: { ...(b.deal_sections?.flash || {}), ...p } },
+    }))
+  const mergeLightning = (p: Partial<TimedDealSection>) =>
+    setBanners((b: any) => ({
+      ...b,
+      deal_sections: { ...(b.deal_sections || {}), lightning: { ...(b.deal_sections?.lightning || {}), ...p } },
+    }))
+  const mergeClearance = (p: Partial<TimedDealSection>) =>
+    setBanners((b: any) => ({
+      ...b,
+      deal_sections: { ...(b.deal_sections || {}), clearance: { ...(b.deal_sections?.clearance || {}), ...p } },
+    }))
+  const mergeCarousel = (p: any) =>
+    setBanners((b: any) => ({
+      ...b,
+      deal_sections: { ...(b.deal_sections || {}), promoCarousel: { ...(b.deal_sections?.promoCarousel || {}), ...p } },
+    }))
+
+  return (
+    <div className="w-full space-y-3">
+      <MarketPageBar
+        icon={LayoutGrid}
+        title="Promotional sections"
+        desc="Flash sales, banner carousel, lightning &amp; clearance deals, and the Christmas countdown. Changes publish instantly."
+        badge={<MarketBadge tone="amber" dot pulse>Homepage management</MarketBadge>}
+        actions={
+          <button
+            type="button"
+            onClick={save}
+            disabled={saving}
+            className={cn(marketBtnPrimaryCls, "px-5 py-2.5 font-extrabold")}
+          >
+            {saving ? <Save className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+            {saving ? "Saving…" : "Save changes"}
+          </button>
+        }
+      />
+      {noticeEl}
+
+      {/* 1 Flash sales */}
+      <TimedSectionEditor
+        key="flash"
+        label="Flash Sales"
+        icon={Flame}
+        hint="Crimson takeover band with a rolling countdown and deal cards."
+        section={flash}
+        onChange={mergeFlash}
+      />
+
+      {/* 2 Promotional carousel */}
+      <PromoCarouselEditor section={carousel} onChange={mergeCarousel} />
+
+      {/* 3 Lightning / Clearance */}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <TimedSectionEditor
+          key="lightning"
+          label="Lightning Deals"
+          icon={Zap}
+          hint="Left panel — countdown deals with a progress bar."
+          section={lightning}
+          onChange={mergeLightning}
+        />
+        <TimedSectionEditor
+          key="clearance"
+          label="Clearance Deals"
+          icon={Clock}
+          hint="Right panel — limited-stock deals."
+          section={clearance}
+          onChange={mergeClearance}
+        />
+      </div>
+
+      {/* 4 Christmas flash sale countdown */}
+      <div className="rounded-xl border bg-white p-4 space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <Settings2 className="h-5 w-5 shrink-0 text-amber-600" />
+            <div>
+              <p className="text-sm font-semibold text-slate-900">Christmas Flash Sale countdown</p>
+              <p className="text-[11px] text-slate-500">Image 4 — set the campaign window, pause or hide without losing settings.</p>
+            </div>
+          </div>
+          <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+            <input
+              type="checkbox"
+              checked={(banners.flash_enabled !== false) && !(banners.flash_hide)}
+              onChange={(e) => setBanners((b: any) => ({ ...b, flash_hide: !e.target.checked, flash_enabled: e.target.checked }))}
+              className="h-4 w-4 rounded border-slate-300"
+            />
+            Active on homepage
+          </label>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-3">
+          <label className="block">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Badge text</span>
+            <input
+              value={banners.flash_badge || "Flash Sale"}
+              onChange={(e) => setBanners((b: any) => ({ ...b, flash_badge: e.target.value.trim() || "Flash Sale" }))}
+              maxLength={40}
+              className={`${inputCls} text-xs mt-1`}
+            />
+          </label>
+          <label className="block">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Heading</span>
+            <input
+              value={banners.flash_title || "Christmas Flash Sale - Up to 50% Off"}
+              onChange={(e) => setBanners((b: any) => ({ ...b, flash_title: e.target.value.trim() }))}
+              maxLength={80}
+              className={`${inputCls} text-xs mt-1`}
+            />
+          </label>
+          <label className="block sm:col-span-2">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Subtitle / announcement</span>
+            <input
+              value={banners.flash_subtitle || "Hurry — discounted stock goes fast"}
+              onChange={(e) => setBanners((b: any) => ({ ...b, flash_subtitle: e.target.value.trim() }))}
+              maxLength={140}
+              className={`${inputCls} text-xs mt-1`}
+            />
+          </label>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <DateTimeInput
+            value={banners.flash_start_at || ""}
+            onChange={(v) => setBanners((b: any) => ({ ...b, flash_start_at: v }))}
+            label="Campaign starts at"
+            hint="Section stays hidden until this time. Blank = starts now."
+          />
+          <DateTimeInput
+            value={banners.flash_end_at || ""}
+            onChange={(v) => setBanners((b: any) => ({ ...b, flash_end_at: v }))}
+            label="Campaign ends at"
+            hint="Countdown runs to this time, then the section expires/hides."
+          />
+        </div>
+        <p className="text-[11px] text-slate-500">
+          The countdown shows days, hours, minutes and seconds to the end time. Negative values are never shown — after expiry the section follows its expiry behaviour (hide).
+        </p>
+      </div>
+    </div>
+  )
+}

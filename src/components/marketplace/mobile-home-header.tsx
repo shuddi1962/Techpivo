@@ -1,10 +1,11 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { Search } from "lucide-react"
 import { useMarketCart } from "@/lib/marketplace-cart"
 import { cn } from "@/lib/utils"
 import { SuggestDropdown, useRemoteSuggest } from "./search-suggest"
+import { useMarketplaceTree } from "./market-category-store"
 
 const WISH_KEY = "tp_market_wish_v1"
 
@@ -39,6 +40,29 @@ export function MobileHomeHeader({
   const cartLines = useMarketCart()
   const liveCartCount = cartLines.reduce((s, l) => s + l.qty, 0)
   const liveWishCount = readWishCount()
+
+  // Match marketplace departments / subcategories to the typed query so
+  // shoppers can jump straight to a category page from suggestions.
+  const departments = useMarketplaceTree()
+  const q = query.trim().toLowerCase()
+  const matchCategories = useMemo(() => {
+    if (q.length < 2) return []
+    const out: Array<{ slug: string; name: string }> = []
+    const seen = new Set<string>()
+    for (const dep of departments) {
+      if (dep.name.toLowerCase().includes(q) && !seen.has(dep.slug)) {
+        seen.add(dep.slug)
+        out.push({ slug: dep.slug, name: dep.name })
+      }
+      for (const sub of dep.subs || []) {
+        if (sub.name.toLowerCase().includes(q) && !seen.has(sub.slug)) {
+          seen.add(sub.slug)
+          out.push({ slug: sub.slug, name: `${dep.name} › ${sub.name}` })
+        }
+      }
+    }
+    return out.slice(0, 6)
+  }, [departments, q])
 
   // Open the suggestion panel once enough chars are typed; close on submit.
   useEffect(() => {
@@ -95,6 +119,7 @@ export function MobileHomeHeader({
         </form>
         <SuggestDropdown
           items={suggestItems}
+          categories={matchCategories}
           loading={suggestLoading}
           query={query}
           onPick={onPick}

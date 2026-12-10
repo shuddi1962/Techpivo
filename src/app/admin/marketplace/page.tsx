@@ -4,6 +4,7 @@ import { Suspense } from "react"
 import { useSearchParams } from "next/navigation"
 import { MarketplaceCategoriesTab } from "@/components/admin/marketplace-categories-tab"
 import { MarketplaceBannersTab } from "@/components/admin/marketplace-banners-tab"
+import { MarketplacePromotionalSectionsTab } from "@/components/admin/marketplace-promotional-sections-tab"
 import { MarketplaceCjTab } from "@/components/admin/marketplace-cj-tab"
 import { MarketplaceProfitTab } from "@/components/admin/marketplace-profit-tab"
 import { MarketplaceInventoryTab } from "@/components/admin/marketplace-inventory-tab"
@@ -68,6 +69,8 @@ function AdminMarketplacePageInner() {
         {tab === "seasonal-sales" && <MarketplaceSeasonalSalesTab />}
 
         {tab === "banners" && <MarketplaceBannersTab />}
+
+        {tab === "promotional-sections" && <MarketplacePromotionalSectionsTab />}
 
         {tab === "upsells" && <MarketplaceUpsellsTab />}
 

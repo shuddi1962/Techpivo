@@ -35,6 +35,7 @@ export const MARKET_SECTIONS: MarketSection[] = [
   { id: "promotions", label: "Promotions", desc: "Coupons & discounts", icon: BadgePercent, group: "Marketing" },
   { id: "seasonal-sales", label: "Seasonal Sales", desc: "Premium seasonal campaigns & countdown", icon: Clock, group: "Marketing" },
   { id: "banners", label: "Banners & promos", desc: "Hero, promo bar, flash sale", icon: ImagePlus, group: "Marketing" },
+  { id: "promotional-sections", label: "Promotional sections", desc: "Flash sales, banner carousel & countdown", icon: LayoutGrid, group: "Marketing" },
   { id: "upsells", label: "Upsells", desc: "Complete-your-purchase", icon: TrendingUp, group: "Marketing" },
   { id: "categories", label: "Categories", desc: "Departments & mapping", icon: LayoutGrid, group: "Marketing" },
   { id: "inventory", label: "Inventory", desc: "Warehouse stock & restocking", icon: Truck, group: "Sell" },
