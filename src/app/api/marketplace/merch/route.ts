@@ -5,7 +5,9 @@ import { parseMarketMerch, parseMarketMerchGlobal } from "@/lib/marketplace-merc
 export const dynamic = "force-dynamic"
 export const revalidate = 0
 
-const NO_STORE = { "Cache-Control": "no-store, max-age=0" }
+// Short edge cache: repeat paints are instant; admin changes still land
+// within 30s (and revalidateStore busts the storefront on every admin write).
+const NO_STORE = { "Cache-Control": "public, max-age=30, s-maxage=30, stale-while-revalidate=60" }
 
 // GET /api/marketplace/merch — public per-product merchandising flags
 // (Admin → Marketplace → Products sale/new/bestseller toggles) plus the

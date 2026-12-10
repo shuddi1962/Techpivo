@@ -48,7 +48,7 @@ let inflight: Promise<MarketMerchState> | null = null
 
 export function getMarketMerch(): Promise<MarketMerchState> {
   if (inflight) return inflight
-  inflight = fetch("/api/marketplace/merch", { cache: "no-store" })
+  inflight = fetch("/api/marketplace/merch", { cache: "default" })
     .then((r) => r.json())
     .then((d) => {
       const m = { merch: parseMarketMerch(d?.merch), saleBadges: d?.sale_badges !== false }
