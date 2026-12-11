@@ -24,9 +24,13 @@ export interface AutoPromoSettings {
 
 export const DEFAULT_AUTO_PROMO: AutoPromoSettings = {
   enabled: true,
-  sharePct: 10,
+  // Festive season (Nov-Jan): a bigger share of the catalogue carries a
+  // real price cut at once, deeper ceiling - the per-product margin floors
+  // still guarantee every cut is profitable. Windows stay short so the
+  // selection keeps rotating.
+  sharePct: 15,
   minPct: 5,
-  maxPct: 45,
+  maxPct: 50,
   days: 3,
   excludeCategories: [],
 }
@@ -196,8 +200,10 @@ export async function runAutoPromoRotation(opts?: { force?: boolean }): Promise<
     const minMarginPct = cat?.profit_margin_percent != null ? Number(cat.profit_margin_percent) : 10
     const minProfitUsd = cat?.min_profit_usd != null ? Number(cat.min_profit_usd) : 0
 
-    // Max discount that still clears the margin floor.
-    const minPrice = priceForMargin(cost, ship, minMarginPct)
+    // Max discount that still clears BOTH floors: the category margin % AND
+    // the store-wide minimum profit of $1.50 per unit (withMargin parity) -
+    // a promo must never push a product below cost + $1.50.
+    const minPrice = Math.max(priceForMargin(cost, ship, minMarginPct), cost + ship + 1.5)
     const maxPct = sale > minPrice ? (1 - minPrice / sale) * 100 : 0
     if (maxPct < s.minPct) {
       report.skipped++

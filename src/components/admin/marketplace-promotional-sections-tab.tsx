@@ -25,7 +25,8 @@ interface PickItem {
 }
 
 // ---------------------------------------------------------------------------
-// Product picker: search the live catalogue and pick products for a section.
+// Product picker: pick a CATEGORY first, then select products from it.
+// (Free-text search stays as a fallback - best sellers first everywhere.)
 // ---------------------------------------------------------------------------
 function ProductPicker({
   open,
@@ -38,64 +39,129 @@ function ProductPicker({
   selected: string[]
   onChange: (ids: string[]) => void
 }) {
+  interface CatOption {
+    value: string
+    label: string
+  }
+  const [cats, setCats] = useState<CatOption[]>([])
+  const [catPick, setCatPick] = useState("")
   const [q, setQ] = useState("")
   const [items, setItems] = useState<PickItem[]>([])
   const [loading, setLoading] = useState(false)
   const [picked, setPicked] = useState<Set<string>>(new Set(selected))
 
-  const search = useCallback(async (text: string) => {
-    const t = text.trim()
-    if (t.length < 2) { setItems([]); return }
-    setLoading(true)
-    try {
-      const res = await fetch(`/admin/marketplace/api?section=products&q=${encodeURIComponent(t)}&size=25`)
-      const data = await res.json().catch(() => null)
-      const rows = (res.ok && data?.products) || []
-      setItems(
-        rows.map((r: { id: string; product_name: string; product_image_url: string | null; sale_price: number | null; original_price: number | null }) => ({
-          id: r.id,
-          name: r.product_name || r.id,
-          image: r.product_image_url || null,
-          price: Number(r.sale_price ?? r.original_price ?? 0),
-        }))
-      )
-    } catch {
-      setItems([])
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
   useEffect(() => {
-    const t = setTimeout(() => search(q), 250)
-    return () => clearTimeout(t)
-  }, [q, search])
+    if (!open) return
+    setPicked(new Set(selected))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
+
+  // Live category tree -> flat options (departments + their subcategories).
+  useEffect(() => {
+    if (!open || cats.length > 0) return
+    let alive = true
+    fetch("/api/marketplace/categories", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!alive) return
+        const tree = (d?.tree || []) as Array<{ name: string; slug: string; subs?: Array<{ name: string; slug: string }> }>
+        const opts: CatOption[] = [{ value: "", label: "All categories (best sellers first)" }]
+        for (const dep of tree) {
+          opts.push({ value: dep.slug, label: dep.name })
+          for (const s of dep.subs || []) {
+            opts.push({ value: `${dep.slug}|${s.slug}`, label: `- ${s.name}` })
+          }
+        }
+        setCats(opts)
+      })
+      .catch(() => setCats([{ value: "", label: "All categories (best sellers first)" }]))
+    return () => {
+      alive = false
+    }
+  }, [open, cats.length])
+
+  // Products of the picked category (or global best sellers / search hits).
+  useEffect(() => {
+    if (!open) return
+    let alive = true
+    setLoading(true)
+    const [category, subcategory] = catPick.split("|")
+    const params = new URLSearchParams({ section: "products", size: "60", sort: "clicks" })
+    if (category) params.set("category", category)
+    if (subcategory) params.set("subcategory", subcategory)
+    const text = q.trim()
+    if (text.length >= 2) params.set("q", text)
+    fetch(`/admin/marketplace/api?${params.toString()}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!alive) return
+        const rows = (data?.products || []) as Array<{
+          id: string
+          product_name: string
+          product_image_url: string | null
+          sale_price: number | null
+          original_price: number | null
+        }>
+        setItems(
+          rows.map((r) => ({
+            id: r.id,
+            name: r.product_name || r.id,
+            image: r.product_image_url || null,
+            price: Number(r.sale_price ?? r.original_price ?? 0),
+          }))
+        )
+      })
+      .catch(() => {
+        if (alive) setItems([])
+      })
+      .finally(() => {
+        if (alive) setLoading(false)
+      })
+    return () => {
+      alive = false
+    }
+  }, [open, catPick, q])
 
   const toggle = (id: string) => {
     setPicked((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
   }
 
   return (
-    <MarketModal open={open} onClose={onClose} title="Pick products from the catalogue" desc="Search and select the products this section should show. Only existing catalogue products can be used.">
+    <MarketModal open={open} onClose={onClose} title="Pick products from the catalogue" desc="Choose a category first, then tick the products this section should show. Only existing catalogue products can be used.">
       <div className="space-y-3">
+        <label className="block">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Category</span>
+          <select
+            value={catPick}
+            onChange={(e) => {
+              setCatPick(e.target.value)
+              setQ("")
+            }}
+            className={`${inputCls} text-xs mt-1`}
+          >
+            {cats.map((c) => (
+              <option key={c.value || "all"} value={c.value}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="flex items-center gap-2 text-xs font-bold text-slate-600">
           <SearchIcon className="h-3.5 w-3.5 shrink-0" />
-          Search products
+          Search within {catPick ? "this category" : "the catalogue"} (optional)
         </label>
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Product name…"
+          placeholder="Product name..."
           className={`${inputCls} text-xs`}
         />
         {loading ? (
-          <p className="px-4 py-3 text-xs text-slate-400 text-center">Searching…</p>
+          <p className="px-4 py-3 text-xs text-slate-400 text-center">Loading products...</p>
         ) : items.length === 0 ? (
-          q.length >= 2 ? (
-            <p className="px-4 py-3 text-xs text-slate-400 text-center">No products match.</p>
-          ) : (
-            <p className="px-4 py-3 text-xs text-slate-400 text-center">Type to search the catalogue.</p>
-          )
+          <p className="px-4 py-3 text-xs text-slate-400 text-center">
+            {q.length >= 2 ? "No products match." : "No products in this category."}
+          </p>
         ) : (
           <ul className="max-h-[300px] overflow-y-auto border border-slate-200 rounded-lg divide-y divide-slate-100">
             {items.map((it) => (
@@ -430,7 +496,36 @@ function PromoCarouselEditor({
       ? (section.slides || []).map((s) => (s.id === slide.id ? { ...s, ...slide } : s))
       : [...(section.slides || []), { ...slide, order: (section.slides || []).length }]
     onChange({ slides: next })
-    setEditing(null)
+    // Keep the editor OPEN while typing - the modal closes only via Done.
+    setEditing(slide)
+  }
+
+  const addSlide = () => {
+    setEditing({
+      id: nextId(),
+      heading: "",
+      sub: "",
+      description: "",
+      image: "",
+      link: "/marketplace/shop",
+      products: [],
+      ctaText: "Shop now",
+      ctaLink: "",
+      enabled: true,
+      order: (section.slides || []).length,
+      style: "image",
+    })
+  }
+
+  const autoFillBest = async (slide: PromoSlide) => {
+    try {
+      const res = await fetch("/admin/marketplace/api?section=products&size=6&sort=clicks&status=active")
+      const data = await res.json().catch(() => null)
+      const ids = ((data?.products || []) as Array<{ id: string }>).map((p) => p.id).filter((id) => /^[0-9a-f-]{36}$/.test(id))
+      if (ids.length > 0) upsertSlide({ ...slide, products: ids })
+    } catch {
+      // keep existing picks
+    }
   }
 
   const removeSlide = (id: string) => {
@@ -457,6 +552,11 @@ function PromoCarouselEditor({
   const openPickFor = (id: string | null) => {
     pickerTarget.current = id
     setOpenPicker(true)
+  }
+
+  const editSlide = (s: PromoSlide) => {
+    pickerTarget.current = s.id
+    setEditing(s)
   }
 
   return (
@@ -529,7 +629,7 @@ function PromoCarouselEditor({
           <p className="text-xs font-bold text-slate-600">Slides</p>
           <button
             type="button"
-            onClick={() => { pickerTarget.current = null; setOpenPicker(true) }}
+            onClick={addSlide}
             className="inline-flex items-center gap-1 rounded bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
           >
             <Plus className="h-3.5 w-3.5" /> Add slide
@@ -553,7 +653,7 @@ function PromoCarouselEditor({
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => openPickFor(s.id)}
+                    onClick={() => editSlide(s)}
                     className="rounded p-1.5 text-slate-400 hover:bg-slate-50 hover:text-slate-700"
                     title="Edit slide"
                   >
@@ -597,14 +697,15 @@ function PromoCarouselEditor({
         onClose={() => setOpenPicker(false)}
         selected={editing ? editing.products : []}
         onChange={(ids) => {
-          if (!editing) return
-          const target = pickerTarget.current || editing.id
+          const target = pickerTarget.current || editing?.id
+          if (!target) return
           const list = [...(section.slides || [])].map((s) =>
             s.id === target ? { ...s, products: ids } : s
           )
           onChange({ slides: list })
+          if (editing && editing.id === target) setEditing({ ...editing, products: ids })
           pickerTarget.current = null
-          setEditing(null)
+          setOpenPicker(false)
         }}
       />
 
@@ -676,20 +777,65 @@ function PromoCarouselEditor({
             </label>
           </div>
           <div className="mt-4 space-y-2">
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label className="block">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Banner style</span>
+                <select
+                  value={editing.style || "image"}
+                  onChange={(e) => upsertSlide({ ...editing, style: e.target.value, color: undefined })}
+                  className={`${inputCls} text-xs mt-1`}
+                >
+                  <option value="image">Image banner (photo)</option>
+                  <option value="red">Colour takeover - Red</option>
+                  <option value="crimson">Colour takeover - Crimson</option>
+                  <option value="pink">Colour takeover - Pink</option>
+                  <option value="blue">Colour takeover - Blue</option>
+                  <option value="green">Colour takeover - Green</option>
+                  <option value="navy">Colour takeover - Navy</option>
+                </select>
+              </label>
+              <label className="block">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Custom banner colour (optional)</span>
+                <input
+                  type="color"
+                  value={/^#[0-9a-fA-F]{6}$/.test(editing.color || "") ? editing.color! : "#E11D2E"}
+                  onChange={(e) => upsertSlide({ ...editing, color: e.target.value })}
+                  className="h-8 w-full mt-1 rounded border border-slate-200 bg-white"
+                />
+              </label>
+            </div>
             <div className="flex items-center justify-between">
               <p className="text-xs text-slate-500">{editing.products.length} product(s) picked for this slide</p>
-              <button
-                type="button"
-                onClick={() => { pickerTarget.current = editing.id; setOpenPicker(true) }}
-                className={marketBtnDarkCls + " px-3 py-1.5 text-xs font-bold"}
-              >
-              Change products
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => autoFillBest(editing)}
+                  className="rounded border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50"
+                >
+                  Auto-fill best products
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { pickerTarget.current = editing.id; setOpenPicker(true) }}
+                  className={marketBtnDarkCls + " px-3 py-1.5 text-xs font-bold"}
+                >
+                Change products
+                </button>
+              </div>
             </div>
             <PickChips
               ids={editing.products}
               onRemove={(id) => upsertSlide({ ...editing, products: editing.products.filter((x) => x !== id) })}
             />
+            <div className="flex justify-end pt-2">
+              <button
+                type="button"
+                onClick={() => setEditing(null)}
+                className={marketBtnPrimaryCls + " px-4 py-2 text-xs font-bold"}
+              >
+                Done
+              </button>
+            </div>
           </div>
         </MarketModal>
       )}

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react"
 import { ArrowRight, ChevronRight, Search } from "lucide-react"
 import { MarketPrice } from "./market-price"
 import { marketImage } from "@/lib/marketplace-images"
+import { createClient } from "@/lib/supabase/client"
 
 export interface SuggestItem {
   id: string
@@ -36,7 +37,6 @@ export function useRemoteSuggest(query: string): { items: SuggestItem[]; loading
     setLoading(true)
     const t = setTimeout(async () => {
       try {
-        const { createClient } = await import("@/lib/supabase/client")
         const safe = q.replace(/[%_\\(),]/g, "")
         if (safe.length < 2) {
           if (alive) {
@@ -73,7 +73,7 @@ export function useRemoteSuggest(query: string): { items: SuggestItem[]; loading
       } finally {
         if (alive) setLoading(false)
       }
-    }, 250)
+    }, 180)
     return () => {
       alive = false
       clearTimeout(t)

@@ -13,6 +13,26 @@ interface MobileCategoryNavProps {
 
 const DEFAULT_ROTATION_INTERVAL_MS = 600_000 // 10 minutes
 
+// Module-level covers cache: the drawer's panels must paint real photos the
+// instant it opens. The header PREFETCHES the batched covers on mount (the
+// endpoint is edge-cached), and the drawer seeds from this cache before its
+// own fetch lands - no more letter-chip/text-first tiles and no slow panes.
+let coversCache: { at: number; data: Record<string, string[]> } | null = null
+const COVERS_TTL_MS = 5 * 60_000
+
+export function prefetchCategoryCovers(slugs: string[]): void {
+  const list = [...new Set(slugs.filter(Boolean))].slice(0, 300)
+  if (list.length === 0) return
+  if (coversCache && Date.now() - coversCache.at < COVERS_TTL_MS) return
+  void fetch(`/api/marketplace/category-covers?slugs=${encodeURIComponent(list.join(","))}`)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data) => {
+      const covers = (data?.covers && typeof data.covers === "object" ? data.covers : {}) as Record<string, string[]>
+      coversCache = { at: Date.now(), data: covers }
+    })
+    .catch(() => undefined)
+}
+
 /** Photo-first tile: the letter chip appears ONLY if the photo fails, so
  *  shoppers never see letter chips while images are still loading. */
 function TileImg({
@@ -112,38 +132,49 @@ export function MobileCategoryNav({ onClose }: MobileCategoryNavProps) {
     const subSlugs = departments.flatMap((d) => (d.subs || []).map((s) => s.slug))
     const all = [...deptSlugs, ...subSlugs]
     if (all.length === 0) return
+
+    const applyCovers = (covers: Record<string, string[]>) => {
+      const deptImgs = new Map<string, string[]>()
+      const deptIdx = new Map<string, number>()
+      const subImgs = new Map<string, string[]>()
+      const subIdx = new Map<string, number>()
+      for (const slug of deptSlugs) {
+        const imgs = covers[slug]
+        if (Array.isArray(imgs) && imgs.length > 0) {
+          deptImgs.set(slug, imgs)
+          deptIdx.set(slug, 0)
+        }
+      }
+      for (const slug of subSlugs) {
+        const imgs = covers[slug]
+        if (Array.isArray(imgs) && imgs.length > 0) {
+          subImgs.set(slug, imgs)
+          subIdx.set(slug, 0)
+        }
+      }
+      setDeptImages(deptImgs)
+      setDeptRotation(deptIdx)
+      setSubImages(subImgs)
+      setSubRotation(subIdx)
+    }
+
+    // 1. Instant paint from the prefetched cache (header warms it on mount).
+    if (coversCache && Date.now() - coversCache.at < COVERS_TTL_MS) {
+      applyCovers(coversCache.data)
+      return
+    }
+
+    // 2. Fetch (browser/edge cache friendly - never no-store, that bypassed
+    //    the edge-cached covers and made both panes load slowly).
     let alive = true
     const load = async () => {
       try {
-        const res = await fetch(
-          `/api/marketplace/category-covers?slugs=${encodeURIComponent(all.join(","))}`,
-          { cache: "no-store" }
-        )
+        const res = await fetch(`/api/marketplace/category-covers?slugs=${encodeURIComponent(all.join(","))}`)
         const data = await res.json().catch(() => null)
         const covers: Record<string, string[]> = data?.covers && typeof data.covers === "object" ? data.covers : {}
         if (!alive) return
-        const deptImgs = new Map<string, string[]>()
-        const deptIdx = new Map<string, number>()
-        const subImgs = new Map<string, string[]>()
-        const subIdx = new Map<string, number>()
-        for (const slug of deptSlugs) {
-          const imgs = covers[slug]
-          if (Array.isArray(imgs) && imgs.length > 0) {
-            deptImgs.set(slug, imgs)
-            deptIdx.set(slug, 0)
-          }
-        }
-        for (const slug of subSlugs) {
-          const imgs = covers[slug]
-          if (Array.isArray(imgs) && imgs.length > 0) {
-            subImgs.set(slug, imgs)
-            subIdx.set(slug, 0)
-          }
-        }
-        setDeptImages(deptImgs)
-        setDeptRotation(deptIdx)
-        setSubImages(subImgs)
-        setSubRotation(subIdx)
+        coversCache = { at: Date.now(), data: covers }
+        applyCovers(covers)
       } catch {
         // tiles fall back to letter chips
       }

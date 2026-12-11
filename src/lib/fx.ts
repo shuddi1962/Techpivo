@@ -76,3 +76,50 @@ export async function getFxRate(from: string, to: string): Promise<{ rate: numbe
   const b = Number(rates[to]) || Number(rates[from]) || 1
   return { rate: a / b, updatedAt, source }
 }
+
+// ---- Admin manual overrides (USD base) -------------------------------------
+// The storefront prices with fetchManualRates() (fx-shared): manual rows in
+// `marketplace_exchange_rates` ALWAYS beat the automatic feed. The checkout
+// charge must use the SAME numbers, or the shopper sees one total and the
+// gateway charges another (the "checkout price != payment portal price" bug).
+let manualCache: { t: number; rates: Record<string, number> } | null = null
+const MANUAL_CACHE_MS = 60 * 1000
+
+async function getManualUsdRates(): Promise<Record<string, number>> {
+  const now = Date.now()
+  if (manualCache && now - manualCache.t < MANUAL_CACHE_MS) return manualCache.rates
+  const out: Record<string, number> = {}
+  try {
+    const { createClient } = await import("@/lib/supabase/admin")
+    const supabase = createClient()
+    const { data } = await supabase
+      .from("marketplace_exchange_rates")
+      .select("quote_currency,rate")
+      .eq("base_currency", "USD")
+      .limit(60)
+    for (const row of (data || []) as Array<{ quote_currency?: string; rate?: number | string }>) {
+      const code = String(row.quote_currency || "").toUpperCase()
+      const r = Number(row.rate)
+      if (!code || code === "USD" || !Number.isFinite(r) || r <= 0) continue
+      out[code] = r
+    }
+  } catch {
+    // no manual rows - pure live rates
+  }
+  manualCache = { t: now, rates: out }
+  return out
+}
+
+/** USD -> `to` rate AS THE STOREFRONT SHOWS IT: admin manual override wins,
+ *  otherwise the live feed. This is what the gateway must be charged with so
+ *  the payable total is exactly the total the shopper was shown. */
+export async function getMarketRate(to: string): Promise<{ rate: number; source: "manual" | "live" | "fallback" }> {
+  const code = (to || "USD").toUpperCase()
+  if (code === "USD") return { rate: 1, source: "manual" }
+  const manual = await getManualUsdRates()
+  if (Number.isFinite(manual[code]) && manual[code] > 0) {
+    return { rate: manual[code], source: "manual" }
+  }
+  const live = await getFxRate("USD", code).catch(() => null)
+  return { rate: live?.rate || (code === "NGN" ? 1600 : 1), source: live ? "live" : "fallback" }
+}

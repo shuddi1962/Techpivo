@@ -17,7 +17,7 @@ import { addToCart as addLine } from "@/lib/marketplace-cart"
 import { openCartPopup } from "@/lib/marketplace-events"
 import { marketImage } from "@/lib/marketplace-images"
 import { cleanProductTitle } from "@/lib/marketplace-copy"
-import { formatMarketPrice, useMarketCurrency } from "@/lib/marketplace-pricing"
+import { formatMarketPrice, useMarketCurrency, useFxRate } from "@/lib/marketplace-pricing"
 import { MarketPrice } from "./market-price"
 import { useLiveNgnRate } from "@/lib/fx-client"
 
@@ -200,7 +200,9 @@ function CarouselProducts({
           const reviewCount = st?.n ?? 0
           const sale = Number(cp.promotionalPrice ?? p.sale_price ?? p.original_price ?? 0)
           const orig = Number(p.original_price ?? 0)
-          const showStrike = orig > sale && orig > 0
+          // Strike ONLY for a real discount (>=2%) - never "₦X ≈ ₦X" with a
+          // struck price identical to the current one.
+          const showStrike = orig > sale * 1.02 && orig > 0
           const href = /^[0-9a-f-]{36}$/i.test(p.id) ? `/marketplace/product/${p.id}` : undefined
           return (
             <div key={p.id} className="shrink-0 w-[200px] sm:w-[220px] md:w-[240px] flex flex-col h-full group">
@@ -256,7 +258,7 @@ function CarouselProducts({
                   <span className="text-[16px] font-bold tabular-nums" style={{ color: String(campaignSettings?.priceColor ?? accent) }}>
                     {formatPrice(sale)}
                   </span>
-                  {currency === "NGN" && (
+                  {currency !== "NGN" && (
                     <span className="text-[10px] text-slate-500 ml-1">
                       ≈ ₦{Math.max(1, Math.round(sale * ngnRate)).toLocaleString()}
                     </span>
@@ -295,6 +297,7 @@ export function SeasonalSalesSection() {
   const [reviews, setReviews] = useState<Record<string, { sum: number; n: number }>>({})
   const currency = useMarketCurrency()
   const ngnRate = useLiveNgnRate()
+  const rate = useFxRate(currency)
   const carouselRef = useRef<HTMLDivElement>(null)
   const [scrollPos, setScrollPos] = useState(0)
   const [impressionLogged, setImpressionLogged] = useState(false)
@@ -450,7 +453,7 @@ export function SeasonalSalesSection() {
     .slice(0, displayLimit)
 
   const formatPrice = (usd: number | null | undefined) =>
-    formatMarketPrice(usd, ngnRate, currency)
+    formatMarketPrice(usd, rate, currency)
 
   const trackClick = (productId: string, event: "click" | "addToCart") => {
     if (!campaign) return

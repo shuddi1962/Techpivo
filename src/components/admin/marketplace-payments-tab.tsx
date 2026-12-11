@@ -168,7 +168,7 @@ export function MarketplacePaymentsTab() {
           <strong>Webhooks are not set up yet.</strong> Without the Secret Hash, orders are only confirmed when the
           buyer returns from the payment page. Copy the “Secret Hash” from your Flutterwave dashboard
           (Settings → API Keys) into the webhook field below and point the webhook URL at
-          <code className="rounded bg-slate-200/70 px-1">https://techpivo.com/api/marketplace/webhook</code>.
+          <code className="rounded bg-slate-200/70 px-1">https://shop.techpivo.com/api/marketplace/webhook</code> (the apex techpivo.com/api/marketplace/webhook works too - both hosts serve the same route).
         </MarketNotice>
       )}
 
@@ -241,7 +241,8 @@ export function MarketplacePaymentsTab() {
             <code className="rounded bg-slate-100 px-1">site_secrets</code> table — never in a publicly readable
             setting, so nobody can copy your keys. The secret key is verified against the gateway the moment you save
             it, so a typo can never silently break checkout. Point your payment dashboard webhook at
-            <code className="rounded bg-slate-100 px-1">https://techpivo.com/api/marketplace/webhook</code>.
+            <code className="rounded bg-slate-100 px-1">https://shop.techpivo.com/api/marketplace/webhook</code>
+            (or the apex <code className="rounded bg-slate-100 px-1">techpivo.com/api/marketplace/webhook</code> - identical route on both hosts).
           </p>
           </div>
         </div>

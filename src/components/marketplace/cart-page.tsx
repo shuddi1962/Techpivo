@@ -11,6 +11,8 @@ import { MarketPrice } from "./market-price"
 import { useShippingOptions, useShippingCountry } from "@/lib/marketplace-shipping-client"
 import { FREE_SHIP_THRESHOLD_USD } from "@/lib/marketplace-shipping"
 import { useMarketCurrency, useLiveNgnRate } from "@/lib/marketplace-pricing"
+import { CouponBox } from "./coupon-box"
+import { readStoredCoupon, storeCoupon, validateCouponCode, type AppliedCoupon } from "@/lib/marketplace-coupon"
 
 interface Row {
   id: string
@@ -71,6 +73,41 @@ export function CartPage() {
     0
   )
 
+  // Promo / coupon code - applied here, in the checkout modal AND at payment.
+  // The code persists across every surface (same localStorage key) and the
+  // server re-validates + deducts before the gateway charge is created.
+  const [coupon, setCoupon] = useState<AppliedCoupon | null>(null)
+  useEffect(() => {
+    const stored = readStoredCoupon()
+    if (stored) setCoupon(stored)
+  }, [])
+  const applyCoupon = (c: AppliedCoupon | null) => {
+    setCoupon(c)
+    storeCoupon(c)
+  }
+  // Re-check the code whenever the basket value changes (a min-spend coupon
+  // can stop qualifying) - the displayed discount always matches reality.
+  useEffect(() => {
+    const stored = readStoredCoupon()
+    if (!stored || subtotal <= 0) return
+    let alive = true
+    validateCouponCode(stored.code, subtotal).then((res) => {
+      if (!alive) return
+      if (res.ok) {
+        const next = { code: res.code, discountUsd: res.discountUsd }
+        setCoupon(next)
+        storeCoupon(next)
+      } else {
+        setCoupon(null)
+        storeCoupon(null)
+      }
+    })
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subtotal])
+
   // Shipping lines sent to the quote endpoint (identical shape to checkout).
   const shipLines = useMemo(
     () => cart.map((l) => ({ product_id: l.id, variant_vid: (l.variant?.vid || ""), qty: l.qty })),
@@ -85,7 +122,8 @@ export function CartPage() {
     subtotal,
   })
 
-  const totalUsd = Math.max(0, subtotal + shipping)
+  const discountUsd = coupon ? Math.min(subtotal, coupon.discountUsd) : 0
+  const totalUsd = Math.max(0, subtotal - discountUsd + shipping)
 
   if (loading) {
     return (
@@ -179,6 +217,13 @@ export function CartPage() {
             <span>Subtotal</span>
             <MarketPrice usd={subtotal} className="font-semibold text-[#0F172A]" />
           </div>
+          <CouponBox subtotal={subtotal} coupon={coupon} onChange={applyCoupon} />
+          {discountUsd > 0 && (
+            <div className="flex justify-between text-sm text-[#047857]">
+              <span>Discount{coupon ? ` (${coupon.code})` : ""}</span>
+              <span className="font-semibold">-<MarketPrice usd={discountUsd} /></span>
+            </div>
+          )}
           <div className="flex justify-between text-sm text-slate-600">
             <span>Shipping{activePick ? ` (${activePick.name})` : ""}</span>
             {shipping === 0 ? (

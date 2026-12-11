@@ -189,23 +189,63 @@ footer,
   }
 }
 
-/* Hide scrollbars on the root scroller so no reserved gutter strip appears
-   at the right edge (the light vertical line beside the dark footer on
-   Windows Chrome/Edge, which use CLASSIC scrollbars that reserve space -
-   unlike the overlay scrollbars on macOS). */
+/* Root scroller: no reserved gutter strip on MOBILE (the old light line
+   beside the dark footer on Windows classic scrollbars); on DESKTOP show a
+   slim styled right-side scrollbar as the scroll affordance. */
 html,
 body,
 .marketplace-body {
-  scrollbar-width: none !important;      /* Firefox */
-  -ms-overflow-style: none !important;   /* IE/Edge legacy */
-  scrollbar-gutter: auto !important;     /* never reserve a gutter strip */
+  scrollbar-gutter: auto !important;
 }
-html::-webkit-scrollbar,
-body::-webkit-scrollbar,
-.marketplace-body::-webkit-scrollbar {
-  width: 0 !important;
-  height: 0 !important;
-  display: none !important;              /* Chrome / Edge / Safari */
+@media (max-width: 767px) {
+  html,
+  body,
+  .marketplace-body {
+    scrollbar-width: none !important;    /* Firefox */
+    -ms-overflow-style: none !important; /* IE/Edge legacy */
+  }
+  html::-webkit-scrollbar,
+  body::-webkit-scrollbar,
+  .marketplace-body::-webkit-scrollbar {
+    width: 0 !important;
+    height: 0 !important;
+    display: none !important;            /* Chrome / Edge / Safari */
+  }
+}
+@media (min-width: 768px) {
+  html,
+  body,
+  .marketplace-body {
+    scrollbar-width: thin !important;
+    scrollbar-color: #CBD5E1 transparent !important;
+  }
+  html::-webkit-scrollbar,
+  body::-webkit-scrollbar,
+  .marketplace-body::-webkit-scrollbar {
+    width: 10px !important;
+    height: 10px !important;
+    display: block !important;
+    background: transparent !important;
+  }
+  html::-webkit-scrollbar-track,
+  body::-webkit-scrollbar-track,
+  .marketplace-body::-webkit-scrollbar-track {
+    background: transparent !important;
+  }
+  html::-webkit-scrollbar-thumb,
+  body::-webkit-scrollbar-thumb,
+  .marketplace-body::-webkit-scrollbar-thumb {
+    background: #CBD5E1 !important;
+    border-radius: 8px !important;
+    border: 2px solid transparent !important;
+    background-clip: padding-box !important;
+  }
+  html::-webkit-scrollbar-thumb:hover,
+  body::-webkit-scrollbar-thumb:hover,
+  .marketplace-body::-webkit-scrollbar-thumb:hover {
+    background: #94A3B8 !important;
+    background-clip: padding-box !important;
+  }
 }
 
 /* Right-edge seam guard. Fractional viewport widths (Windows display
@@ -2024,13 +2064,13 @@ body::-webkit-scrollbar,
 .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
-/* Marketplace: hide scrollbars on all horizontal product/category rails */
+/* Marketplace: hide scrollbars on all horizontal product/category rails
+   (the root scroller keeps its slim desktop scrollbar - see above). */
 .super-deals-rail,
 .showcase-rail,
 .trend-rail,
 .stores-rail,
-.tab-rail,
-.marketplace-body {
+.tab-rail {
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
@@ -2038,12 +2078,11 @@ body::-webkit-scrollbar,
 .showcase-rail::-webkit-scrollbar,
 .trend-rail::-webkit-scrollbar,
 .stores-rail::-webkit-scrollbar,
-.tab-rail::-webkit-scrollbar,
-.marketplace-body::-webkit-scrollbar {
+.tab-rail::-webkit-scrollbar {
   display: none;
 }
 
-/* Ensure no vertical scrollbar gutter appears on marketplace body */
+/* Root marketplace body scrolls with the slim desktop scrollbar */
 .marketplace-body {
   overflow-y: auto;
 }

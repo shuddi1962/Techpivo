@@ -72,10 +72,17 @@ export async function GET(request: NextRequest) {
       if (status === "active") query = query.eq("is_active", true)
       if (status === "hidden") query = query.eq("is_active", false)
       if (status === "featured") query = query.eq("is_featured", true)
-      const { data, error, count } = await query
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: true })
-        .range(from, from + size - 1)
+      // Category-first picking: list products of one category (dept or sub).
+      const cat = (url.searchParams.get("category") || "").trim()
+      const sub = (url.searchParams.get("subcategory") || "").trim()
+      if (cat) query = query.eq("category_slug", cat)
+      if (sub) query = query.eq("subcategory_slug", sub)
+      const sort = url.searchParams.get("sort") || "newest"
+      const ordered =
+        sort === "clicks"
+          ? query.order("clicks", { ascending: false, nullsFirst: false }).order("id", { ascending: true })
+          : query.order("created_at", { ascending: false }).order("id", { ascending: true })
+      const { data, error, count } = await ordered.range(from, from + size - 1)
       if (error) throw error
       return NextResponse.json({ products: data || [], total: count ?? 0, page, size })
     }

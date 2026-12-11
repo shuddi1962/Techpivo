@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import { createClient as createAdmin } from "@/lib/supabase/admin"
 import { flutterwaveInit, resolvePaymentCurrency } from "@/lib/flutterwave"
-import { getFxRate } from "@/lib/fx"
+import { getMarketRate } from "@/lib/fx"
 import { cjGetVariantsResilient, withMargin } from "@/lib/cj"
 import { storeShipOptions } from "@/lib/marketplace-shipping"
 import { supplierShipOptions } from "@/lib/marketplace-freight"
@@ -166,6 +166,38 @@ export async function POST(request: NextRequest) {
 
     let subtotal = 0
     const lines = []
+
+    // Supplier variant prices are re-verified in PARALLEL with a hard 6s
+    // per-call budget — sequential CJ lookups (each retrying up to 3x) could
+    // stall the whole POST for a minute and the pay button "loaded forever".
+    const variantWanted = items
+      .map((it) => {
+        const p = byId.get(String(it.id))
+        const vid = typeof it.variant?.vid === "string" ? it.variant.vid.slice(0, 80) : ""
+        const cjPid = p ? ((p as { cj_pid?: string }).cj_pid || null) : null
+        return vid && cjPid ? { vid, cjPid } : null
+      })
+      .filter((v): v is { vid: string; cjPid: string } => v !== null)
+    const variantMap = new Map<string, number | null>()
+    await Promise.all(
+      variantWanted.map(async ({ vid, cjPid }) => {
+        if (variantMap.has(vid)) return
+        variantMap.set(vid, null)
+        try {
+          const variants = await Promise.race([
+            cjGetVariantsResilient(cjPid),
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), 6000)),
+          ])
+          const match = (variants || []).find((v) => String(v.vid) === vid)
+          const cost = match ? Number(match.variantSellPrice) : 0
+          variantMap.set(vid, Number.isFinite(cost) && cost > 0 ? cost : null)
+        } catch {
+          // Supplier unreachable — charge the base product price.
+          variantMap.set(vid, null)
+        }
+      })
+    )
+
     for (const it of items) {
       const p = byId.get(String(it.id))
       const qty = Math.max(1, Math.min(99, Math.floor(Number(it.qty) || 1)))
@@ -187,31 +219,19 @@ export async function POST(request: NextRequest) {
           { status: 400 }
         )
       }
-      // Selected option: verify its live price when the product is linked
-      // to a supplier catalog, otherwise charge the base product price.
+      // Selected option: live price from the parallel lookup above when the
+      // product is linked to a supplier catalog, else the base product price.
       let unit = base
       let vid = (p as { cj_vid?: string }).cj_vid || null
       const wantVid = typeof it.variant?.vid === "string" ? it.variant.vid.slice(0, 80) : ""
       const wantLabel = typeof it.variant?.label === "string" ? it.variant.label.slice(0, 120) : ""
       const cjPid = (p as { cj_pid?: string }).cj_pid || null
       if (wantVid && cjPid) {
-        try {
-          // CJ throttles variant lookups — a busy supplier API must not
-          // silently strip the variant the shopper chose.
-          const variants = await cjGetVariantsResilient(cjPid)
-          const match = (variants || []).find((v) => String(v.vid) === wantVid)
-          if (match) {
-            const cost = Number(match.variantSellPrice)
-            if (Number.isFinite(cost) && cost > 0) unit = withMargin(cost)
-            // The shopper picked this variant — keep it whatever the price
-            // lookup did, otherwise the order can never be fulfilled.
-            vid = wantVid
-          }
-        } catch {
-          // Supplier unreachable — keep the chosen variant and the base
-          // price. The order still reaches CJ for fulfillment.
-          vid = wantVid
-        }
+        const liveCost = variantMap.get(wantVid)
+        if (liveCost != null && liveCost > 0) unit = withMargin(liveCost)
+        // The shopper picked this variant — keep it whatever the price
+        // lookup did, otherwise the order can never be fulfilled.
+        vid = wantVid
       }
       subtotal += unit * qty
       lines.push({
@@ -288,10 +308,14 @@ export async function POST(request: NextRequest) {
       shipMethodName = "Express"
       shipEta = opt?.eta || "3–7 days"
     } else if (shippingId.startsWith("supplier:")) {
-      const live = await supplierShipOptions(
-        lines.map((l) => ({ product_id: l.id as string, variant_vid: (l.cj_vid as string) || "", qty: l.qty as number })),
-        ship.country
-      )
+      // CJ freight can be slow — never let the quote stall the order POST.
+      const live = await Promise.race([
+        supplierShipOptions(
+          lines.map((l) => ({ product_id: l.id as string, variant_vid: (l.cj_vid as string) || "", qty: l.qty as number })),
+          ship.country
+        ),
+        new Promise<[]>((resolve) => setTimeout(() => resolve([]), 8000)),
+      ])
       const match = live.find((o) => o.id === shippingId)
       if (match) {
         shippingUsd = match.feeUsd
@@ -317,13 +341,14 @@ export async function POST(request: NextRequest) {
 
     const admin = createAdmin()
     const payCurrency = await resolvePaymentCurrency()
-    // Convert the USD order total into the charge currency for the gateway.
-    // getFxRate("USD", X).rate = X per 1 USD. NGN record kept for display/reports.
-    const fallbackRate = payCurrency === "USD" ? 1 : payCurrency === "NGN" ? 1600 : 1
-    const chargeFx = await getFxRate("USD", payCurrency).catch(() => ({ rate: fallbackRate }))
-    const ngnFx = payCurrency === "NGN" ? chargeFx : await getFxRate("USD", "NGN").catch(() => ({ rate: 1600 }))
-    const chargeAmount = payCurrency === "USD" ? totalUsd : Math.round(totalUsd * chargeFx.rate * 100) / 100
-    const totalNgn = Math.round(totalUsd * (payCurrency === "NGN" ? chargeFx.rate : ngnFx.rate) * 100) / 100
+    // Convert the USD order total into the charge currency with the SAME
+    // rate the storefront displays (getMarketRate = admin manual overrides
+    // merged over the live feed) — the gateway charge must equal the total
+    // the shopper was shown, never a second, different FX source.
+    const chargeQuote = await getMarketRate(payCurrency).catch(() => ({ rate: payCurrency === "USD" ? 1 : payCurrency === "NGN" ? 1600 : 1 }))
+    const ngnQuote = payCurrency === "NGN" ? chargeQuote : await getMarketRate("NGN").catch(() => ({ rate: 1600 }))
+    const chargeAmount = payCurrency === "USD" ? totalUsd : Math.round(totalUsd * chargeQuote.rate * 100) / 100
+    const totalNgn = Math.round(totalUsd * (payCurrency === "NGN" ? chargeQuote.rate : ngnQuote.rate) * 100) / 100
     const baseRow = {
       email,
       items: lines,

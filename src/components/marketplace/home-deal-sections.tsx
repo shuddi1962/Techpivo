@@ -755,6 +755,16 @@ export function PromoCarousel({
 function PromoSlideCard({ s, byId }: { s: PromoSlide; byId: Map<string, DemoProduct> }) {
   const external = /^https?:\/\//i.test(s.link)
   const ctaExternal = /^https?:\/\//i.test(s.ctaLink)
+  // Banner style: a colour takeover (Image 1) or the photo banner (default).
+  const STYLE_COLORS: Record<string, string> = {
+    red: "#E11D2E",
+    crimson: "#B91C3B",
+    pink: "#EC4899",
+    blue: "#3B82F6",
+    green: "#166534",
+    navy: "#0F172A",
+  }
+  const colorStyle = s.color || (s.style && s.style !== "image" ? STYLE_COLORS[s.style] : null)
   return (
     <Link
       href={s.link}
@@ -762,33 +772,40 @@ function PromoSlideCard({ s, byId }: { s: PromoSlide; byId: Map<string, DemoProd
       className="group relative block shrink-0 snap-start overflow-hidden rounded-2xl shadow-sm border border-[#E2E8F0] bg-white transition-transform hover:-translate-y-1 hover:shadow-[0_16px_40px_-16px_rgba(15,23,42,0.2)]"
       style={{ width: 300, minWidth: 300 }}
     >
-      <div className="relative aspect-[4/3] overflow-hidden">
-        {s.image ? (
-          <img
-            src={marketImage(s.image)}
-            alt={s.heading}
-            loading="lazy"
-            decoding="async"
-            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-            onError={(e) => { e.currentTarget.style.display = "none" }}
-          />
-        ) : (
-          <div className="h-full w-full bg-slate-100 flex items-center justify-center">
-            <LetterChip name={s.heading} className="text-4xl" />
-          </div>
-        )}
-        <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-[#0F172A]/80 to-transparent" />
-        {(s.heading || s.sub) && (
-          <div className="absolute left-3 right-3 bottom-3 z-10">
-            {s.heading && (
-              <h3 className="text-white font-bold text-[16px] sm:text-[18px] leading-tight">{s.heading}</h3>
-            )}
-            {s.sub && <p className="mt-0.5 text-[11px] text-white/90 font-medium">{s.sub}</p>}
-          </div>
-        )}
-      </div>
+      {colorStyle ? (
+        <div className="relative px-4 pb-6 pt-4" style={{ backgroundColor: colorStyle }}>
+          {s.sub && <p className="text-[11px] font-semibold text-white/85">{s.sub}</p>}
+          <h3 className="mt-1 text-white font-bold text-[18px] leading-tight">{s.heading}</h3>
+        </div>
+      ) : (
+        <div className="relative aspect-[4/3] overflow-hidden">
+          {s.image ? (
+            <img
+              src={marketImage(s.image)}
+              alt={s.heading}
+              loading="lazy"
+              decoding="async"
+              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+              onError={(e) => { e.currentTarget.style.display = "none" }}
+            />
+          ) : (
+            <div className="h-full w-full bg-slate-100 flex items-center justify-center">
+              <LetterChip name={s.heading} className="text-4xl" />
+            </div>
+          )}
+          <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-[#0F172A]/80 to-transparent" />
+          {(s.heading || s.sub) && (
+            <div className="absolute left-3 right-3 bottom-3 z-10">
+              {s.heading && (
+                <h3 className="text-white font-bold text-[16px] sm:text-[18px] leading-tight">{s.heading}</h3>
+              )}
+              {s.sub && <p className="mt-0.5 text-[11px] text-white/90 font-medium">{s.sub}</p>}
+            </div>
+          )}
+        </div>
+      )}
       <div className="p-3 pt-2">
-        {s.description && <p className="text-[11px] text-slate-500 line-clamp-2 mb-2">{s.description}</p>}
+        {!colorStyle && s.description && <p className="text-[11px] text-slate-500 line-clamp-2 mb-2">{s.description}</p>}
         {s.products.length > 0 && (
           <div className="grid grid-cols-2 gap-2 mb-2">
             {s.products

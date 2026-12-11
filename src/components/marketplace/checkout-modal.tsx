@@ -13,6 +13,8 @@ import { marketImage } from "@/lib/marketplace-images"
 import { useMarketCurrency, useFxRate } from "@/lib/marketplace-pricing"
 import { MarketPrice } from "./market-price"
 import { ModalShell } from "./modal-shell"
+import { CouponBox } from "./coupon-box"
+import { readStoredCoupon, storeCoupon, type AppliedCoupon } from "@/lib/marketplace-coupon"
 import { TPM_CHECKOUT, trackMarket } from "@/lib/marketplace-events"
 import {
   readShipSelection, saveShipSelection, storeShipOptions, visibleShipOptions,
@@ -120,7 +122,16 @@ function CheckoutModalBody({ onClose }: { onClose: () => void }) {
   }, [activePick?.id])
 
   const shipping = activePick ? activePick.feeUsd : 0
-  const totalUsd = subtotal + shipping
+  // Promo / coupon code - shared with the cart page and the checkout page
+  // (same stored code), re-validated live here and DEDUCTED SERVER-SIDE at
+  // payment: the gateway charge is created from the discounted total.
+  const [coupon, setCoupon] = useState<AppliedCoupon | null>(null)
+  useEffect(() => {
+    const stored = readStoredCoupon()
+    if (stored) setCoupon(stored)
+  }, [])
+  const discountUsd = coupon ? Math.min(subtotal, coupon.discountUsd) : 0
+  const totalUsd = Math.max(0, subtotal - discountUsd + shipping)
 
   useEffect(() => {
     getGeoOnce()
@@ -164,6 +175,7 @@ function CheckoutModalBody({ onClose }: { onClose: () => void }) {
           ship_country: form.country,
           items: lines.map((l) => ({ id: l.id, qty: l.qty, variant: l.variant ? { vid: l.variant.vid, label: l.variant.label } : null })),
           shipping_id: activePick?.id || "standard",
+          coupon_code: coupon?.code || "",
           // Display-only record (see checkout route): never changes the total.
           display_currency: currency,
           fx_rate: rate,
@@ -316,6 +328,20 @@ function CheckoutModalBody({ onClose }: { onClose: () => void }) {
           <span>Subtotal</span>
           <MarketPrice usd={subtotal} className="font-semibold text-[#0F172A]" />
         </div>
+        <CouponBox
+          subtotal={subtotal}
+          coupon={coupon}
+          onChange={(c) => {
+            setCoupon(c)
+            storeCoupon(c)
+          }}
+        />
+        {discountUsd > 0 && (
+          <div className="flex justify-between text-sm text-[#047857]">
+            <span>Discount{coupon ? ` (${coupon.code})` : ""}</span>
+            <span className="font-semibold">-<MarketPrice usd={discountUsd} /></span>
+          </div>
+        )}
         <div className="flex justify-between text-sm text-slate-600">
           <span>Shipping{activePick ? ` (${activePick.name})` : ""}</span>
           {shipping === 0 ? <span className="font-semibold text-[#0F172A]">FREE</span> : <MarketPrice usd={shipping} className="font-semibold text-[#0F172A]" />}

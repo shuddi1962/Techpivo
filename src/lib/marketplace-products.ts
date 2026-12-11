@@ -166,8 +166,173 @@ export async function fetchStoreProducts(opts?: {
   }
 }
 
+export type SectionKey = "shop" | "new" | "best" | "deals"
+
+/** Deterministic 10-minute rotation bucket - every visitor inside a window
+ *  sees the same set (cacheable) but windows deal different products. */
+function sectionBucket(): number {
+  return Math.floor(Date.now() / 600_000)
+}
+
+function discountOfRaw(p: { sale_price: number | null; original_price: number | null }): number {
+  const sale = Number(p.sale_price ?? 0)
+  const old = Number(p.original_price ?? 0)
+  return old > sale && sale > 0 ? Math.round((1 - sale / old) * 100) : 0
+}
+
+/** Category-balanced, rotating product window for the shelf pages
+ *  (Shop / New Arrivals / Best Sellers / Deals). Each section draws from a
+ *  DISTINCT basis so the four pages never show the same lineup, every
+ *  department contributes (never one import batch's category cluster), and
+ *  the set re-deals every 10 minutes. Never throws - empty state instead. */
+export async function fetchSectionWindow(opts: {
+  section: SectionKey
+  limit?: number
+  timeoutMs?: number
+}): Promise<StoreProduct[]> {
+  const limit = Math.min(Math.max(opts?.limit ?? 60, 12), 200)
+  const timeout = opts?.timeoutMs ?? 20000
+  const bucket = sectionBucket()
+  try {
+    const supabase = createPublicClient()
+
+    const attachStats = async (rows: RawProduct[]): Promise<StoreProduct[]> => {
+      const revRes = await fetchWithTimeout(
+        Promise.resolve(supabase.from("marketplace_reviews").select("product_id,rating").limit(2000)),
+        timeout
+      ) as { data: Array<{ product_id: string; rating: number }> | null } | null
+      const stats = new Map<string, { sum: number; n: number }>()
+      for (const r of revRes?.data || []) {
+        const cur = stats.get(r.product_id) || { sum: 0, n: 0 }
+        cur.sum += Number(r.rating) || 0
+        cur.n += 1
+        stats.set(r.product_id, cur)
+      }
+      return rows.map((p) => {
+        const st = stats.get(p.id)
+        return sanitize(p, st && st.n > 0 ? st.sum / st.n : 0, st?.n ?? 0)
+      })
+    }
+
+    // ---- DEALS: the live promo rotation is the exact discounted set ----
+    if (opts.section === "deals") {
+      const nowIso = new Date().toISOString()
+      const promoRes = (await fetchWithTimeout(
+        Promise.resolve(
+          supabase.from("marketplace_product_promos").select("product_id,pct").gt("ends_at", nowIso).order("pct", { ascending: false }).limit(600)
+        ),
+        timeout
+      )) as { data: Array<{ product_id: string; pct: number }> | null } | null
+      const promoRows = promoRes?.data || []
+      const ids = promoRows.map((r: { product_id: string }) => String(r.product_id))
+      const pctById = new Map<string, number>(
+        promoRows.map((r: { product_id: string; pct: number }): [string, number] => [String(r.product_id), Number(r.pct) || 0])
+      )
+      const rows: RawProduct[] = []
+      for (let i = 0; i < ids.length && rows.length < limit * 3; i += 200) {
+        const chunk = ids.slice(i, i + 200)
+        const res = await fetchWithTimeout(
+          Promise.resolve(
+            supabase.from("affiliate_products").select(COLS).in("id", chunk).eq("is_active", true).or("stock.is.null,stock.gt.0")
+          ),
+          timeout
+        ) as { data: RawProduct[] | null } | null
+        rows.push(...(res?.data || []))
+      }
+      // Organic markdowns (original > sale) top up when the rotation is thin.
+      if (rows.length < limit) {
+        const extra = await fetchWithTimeout(
+          Promise.resolve(
+            supabase.from("affiliate_products").select(COLS).eq("is_active", true).or("stock.is.null,stock.gt.0").order("clicks", { ascending: false, nullsFirst: false }).limit(300)
+          ),
+          timeout
+        ) as { data: RawProduct[] | null } | null
+        const seen = new Set(rows.map((r) => r.id))
+        for (const p of extra?.data || []) {
+          if (!seen.has(p.id) && discountOfRaw(p) > 0) {
+            rows.push(p)
+            seen.add(p.id)
+          }
+        }
+      }
+      // Score: discount depth (promo pct wins) + real popularity.
+      const score = (p: RawProduct) =>
+        (pctById.get(String(p.id)) || discountOfRaw(p)) * 2 + Math.min(15, (Number(p.clicks) || 0) / 60)
+      rows.sort((a, b) => score(b) - score(a))
+      // Category balance + 10-minute rotation.
+      const byDept = new Map<string, RawProduct[]>()
+      for (const p of rows) {
+        const k = p.category_slug || "_mixed"
+        const list = byDept.get(k) || []
+        list.push(p)
+        byDept.set(k, list)
+      }
+      const perDept = Math.max(2, Math.ceil(limit / Math.max(1, byDept.size)))
+      const picked: RawProduct[] = []
+      const deptKeys = [...byDept.keys()].sort()
+      let round = 0
+      while (picked.length < limit && round < perDept) {
+        for (const k of deptKeys) {
+          const list = byDept.get(k) || []
+          if (!list.length) continue
+          const item = list[(bucket + round) % list.length]
+          if (item && !picked.includes(item)) picked.push(item)
+          if (picked.length >= limit) break
+        }
+        round++
+      }
+      return attachStats(picked.slice(0, limit))
+    }
+
+    // ---- SHOP / NEW / BEST: per-department balanced windows ----
+    const deptRes = (await fetchWithTimeout(
+      Promise.resolve(supabase.from("marketplace_categories").select("slug").eq("depth", 0).order("sort").limit(30)),
+      timeout
+    )) as { data: Array<{ slug: string }> | null } | null
+    const depts = (deptRes?.data || []).map((d: { slug: string }) => String(d.slug)).filter(Boolean)
+    if (depts.length === 0) return fetchStoreProducts({ limit, timeoutMs: timeout })
+
+    const perDept = Math.ceil(limit / depts.length) + 2
+    const order = opts.section === "new" ? "newest" : "popular"
+    const pulls = depts.map((slug: string, i: number) => {
+      let q = supabase
+        .from("affiliate_products")
+        .select(COLS)
+        .eq("is_active", true)
+        .or("stock.is.null,stock.gt.0")
+        .eq("category_slug", slug)
+      q = order === "popular" ? q.order("clicks", { ascending: false, nullsFirst: false }) : q.order("created_at", { ascending: false })
+      // Deterministic per-bucket jitter: rotation without randomness at render.
+      const offset = (bucket * 7 + i * 13) % 24
+      return fetchWithTimeout(Promise.resolve(q.range(offset, offset + perDept - 1)), timeout) as Promise<{
+        data: RawProduct[] | null
+      } | null>
+    })
+    const pulled = await Promise.all(pulls)
+    const pools = pulled.map((r) => r?.data || [])
+
+    // Round-robin interleave - every department contributes before any
+    // department gets a second slot (kills the "one category cluster" look).
+    const out: RawProduct[] = []
+    const seen = new Set<string>()
+    const maxLen = Math.max(...pools.map((p) => p.length), 0)
+    for (let row = 0; row < maxLen && out.length < limit; row++) {
+      for (let d = 0; d < pools.length && out.length < limit; d++) {
+        const item = pools[d][row]
+        if (item && !seen.has(item.id)) {
+          seen.add(item.id)
+          out.push(item)
+        }
+      }
+    }
+    return attachStats(out)
+  } catch {
+    return []
+  }
+}
+
 // Admin merchandising flags + store-wide sale-badge switch (public
-// site_settings read). Never throws — pages fall back to defaults
+// site_settings read). Never throws - pages fall back to defaults
 // (sale badges on, no pins) instead.
 export async function fetchMarketMerch(): Promise<{ merch: import("@/lib/marketplace-merch").MarketMerch; saleBadges: boolean }> {
   const { parseMarketMerch, parseMarketMerchGlobal } = await import("@/lib/marketplace-merch")

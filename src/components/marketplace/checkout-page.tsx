@@ -17,6 +17,7 @@ import {
 import { useShippingOptions, useShippingCountry } from "@/lib/marketplace-shipping-client"
 import { countryPreset, DIAL_CODES } from "@/lib/marketplace-locale"
 import { DeliveryPicker } from "./delivery-picker"
+import { readStoredCoupon, storeCoupon } from "@/lib/marketplace-coupon"
 
 interface Row {
   id: string
@@ -51,6 +52,11 @@ export function CheckoutPage() {
   const [coupon, setCoupon] = useState<{ code: string; discountUsd: number } | null>(null)
   const [couponMsg, setCouponMsg] = useState("")
   const [couponBusy, setCouponBusy] = useState(false)
+  // A code applied in the cart or the checkout modal carries over here.
+  useEffect(() => {
+    const stored = readStoredCoupon()
+    if (stored) setCoupon(stored)
+  }, [])
 
   useEffect(() => {
     const ids = getCart().map((l) => l.id)
@@ -106,10 +112,13 @@ export function CheckoutPage() {
       })
       const data = await res.json().catch(() => null)
       if (data?.ok) {
-        setCoupon({ code: String(data.code || code), discountUsd: Number(data.discount_usd) || 0 })
+        const applied = { code: String(data.code || code), discountUsd: Number(data.discount_usd) || 0 }
+        setCoupon(applied)
+        storeCoupon(applied)
         setCouponMsg("Coupon applied.")
       } else {
         setCoupon(null)
+        storeCoupon(null)
         setCouponMsg(data?.message || "That code is not valid.")
       }
     } catch {
@@ -314,7 +323,7 @@ export function CheckoutPage() {
                 <span className="text-xs font-bold text-[#047857] font-mono tracking-wide">{coupon.code} applied</span>
                 <button
                   type="button"
-                  onClick={() => { setCoupon(null); setCouponInput(""); setCouponMsg("") }}
+                  onClick={() => { setCoupon(null); storeCoupon(null); setCouponInput(""); setCouponMsg("") }}
                   className="text-xs font-semibold text-slate-500 hover:text-[#EF4444]"
                 >
                   Remove

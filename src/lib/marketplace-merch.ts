@@ -45,7 +45,9 @@ export function productDiscount(
   if (optedIn && Number.isFinite(pct) && pct > 0 && pct < 100) {
     return { pct, oldPrice: computeOldPrice(p.price, pct) ?? null }
   }
-  if (optedIn && p.oldPrice && p.oldPrice > p.price) {
+  // Derived (price-difference) discounts need a REAL gap (>=2%) - a strike
+  // price that equals (or nearly equals) the current price is not a deal.
+  if (optedIn && p.oldPrice && p.oldPrice > p.price * 1.02) {
     return { pct: Math.round((1 - p.price / p.oldPrice) * 100), oldPrice: p.oldPrice }
   }
   return { pct: 0, oldPrice: null }

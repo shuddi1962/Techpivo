@@ -890,13 +890,21 @@ export function MarketplaceHome() {
 
   // Real product photo per department for Shop-by-Department tiles
   // (CJ-style: actual catalog photos, not generic stock).
-  const deptCover = useMemo(() => {
+  const coverMaps = useMemo(() => {
     // Real product photos for every category slug (department AND
     // subcategory) - the mobile browse tiles and collections use these
-    // instead of stock imagery.
+    // instead of stock imagery. `multi` keeps up to 4 covers per slug so
+    // the essentials grid can ROTATE its tile photos.
     const m = new Map<string, string>()
+    const multi = new Map<string, string[]>()
     const set = (slug: string | null | undefined, img: string | null | undefined) => {
-      if (slug && img && !m.has(slug)) m.set(slug, img)
+      if (!slug || !img) return
+      if (!m.has(slug)) m.set(slug, img)
+      const list = multi.get(slug) || []
+      if (list.length < 4 && !list.includes(img)) {
+        list.push(img)
+        multi.set(slug, list)
+      }
     }
     for (const r of scopeRows) {
       set(r.category_slug, r.product_image_url)
@@ -904,14 +912,16 @@ export function MarketplaceHome() {
       set(r.leaf_slug, r.product_image_url)
     }
     // Top up any slug the scopeRows window missed (PostgREST caps every
-    // query at 1000 rows) — fill gaps, never replace existing photos.
+    // query at 1000 rows) - fill gaps, never replace existing photos.
     pool.forEach((d) => {
       if (!d.product_image_url) return
       set(d.category_slug, d.product_image_url)
       set(d.subcategory_slug, d.product_image_url)
     })
-    return m
+    return { single: m, multi }
   }, [scopeRows, pool])
+  const deptCover = coverMaps.single
+  const deptCoverMulti = coverMaps.multi
 
   const heroImg = banners.hero_image || MARKETPLACE_HERO.image
   // Banner slides per slot: cover first, then extra admin uploads, each
@@ -1208,7 +1218,7 @@ export function MarketplaceHome() {
         {/* Mobile category discovery — mobile only. 16 items in a 4-col grid.
             Replaces the desktop Shop by Collection on phones. Category images
             rotate through real products from each department. */}
-        <MobileCategoryDiscovery className="md:hidden" covers={deptCover} />
+        <MobileCategoryDiscovery className="md:hidden" covers={deptCoverMulti} />
 
         {/* Flash Sales band - crimson takeover with live deal cards */}
         {banners.deal_sections?.flash?.enabled !== false && (

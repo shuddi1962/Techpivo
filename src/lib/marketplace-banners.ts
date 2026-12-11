@@ -191,6 +191,11 @@ export interface PromoSlide {
   enabled: boolean
   /** Display order (lower = first). */
   order: number
+  /** Banner style: "image" (photo banner) or a colour takeover preset
+   *  ("red" | "crimson" | "pink" | "blue" | "green" | "navy") - Image 1. */
+  style?: string
+  /** Custom banner colour (hex) - wins over the style preset. */
+  color?: string
 }
 
 /** Admin-editable homepage deal sections (Banners tab -> "Deal sections"). */
@@ -336,6 +341,8 @@ function parsePromoSlides(raw: unknown): PromoSlide[] {
       ctaLink: cleanBannerLink(o.ctaLink) || "",
       enabled: o.enabled === undefined ? true : o.enabled !== false,
       order: Number.isFinite(Number(o.order)) ? Math.round(Number(o.order)) : order,
+      style: str(o.style).trim().slice(0, 20) || undefined,
+      color: /^#[0-9a-fA-F]{6}$/.test(str(o.color).trim()) ? str(o.color).trim() : undefined,
     })
     order += 1
   }

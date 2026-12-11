@@ -1,7 +1,11 @@
 import { Resend } from "resend"
+import { createClient } from "@/lib/supabase/admin"
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://techpivo.com"
-export const BRAND_FROM = "Techpivo <newsletter@newsletter.techpivo.com>"
+export const BRAND_FROM = "TechPivo Market <newsletter@newsletter.techpivo.com>"
+// PNG logo (SVG never renders in Gmail/Outlook). Alt text + styled wordmark
+// behind it keep the header readable when images are blocked.
+const LOGO_URL = `${SITE}/icon.png`
 
 export interface BrandedEmailOptions {
   title: string
@@ -24,43 +28,115 @@ export function brandedEmail(opts: BrandedEmailOptions): string {
 
   return `<!DOCTYPE html>
 <html>
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-<body style="margin:0;padding:0;background:#0B1120;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="color-scheme" content="light"></head>
+<body style="margin:0;padding:0;background:#F1F5F9;font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;">
   ${preheader ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">${preheader}</div>` : ""}
-  <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
-    <tr><td align="center" style="padding:32px 16px;">
-      <table width="600" cellpadding="0" cellspacing="0" role="presentation" style="max-width:600px;width:100%;">
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#F1F5F9;">
+    <tr><td align="center" style="padding:36px 16px;">
+      <table width="600" cellpadding="0" cellspacing="0" role="presentation" style="max-width:600px;width:100%;background:#FFFFFF;border-radius:18px;border:1px solid #E2E8F0;overflow:hidden;">
+
+        <!-- Brand header -->
         <tr>
-          <td style="padding:24px;background:#0F172A;border-radius:16px;border:1px solid #1E2D42;">
-            <h1 style="color:#F0F4FF;font-size:22px;font-weight:700;margin:0 0 4px;letter-spacing:-0.5px;">TECH<span style="color:#F59E0B;">◈</span>PIVO</h1>
-            <p style="color:#64748B;font-size:11px;margin:0 0 24px;letter-spacing:1.5px;text-transform:uppercase;">Tech, decoded. Fast.</p>
+          <td style="padding:22px 28px;border-bottom:1px solid #EEF2F7;">
+            <table cellpadding="0" cellspacing="0" role="presentation">
+              <tr>
+                <td valign="middle" style="padding-right:12px;">
+                  <img src="${LOGO_URL}" alt="TechPivo Market" width="46" height="46" style="display:block;width:46px;height:46px;border-radius:12px;" />
+                </td>
+                <td valign="middle">
+                  <h1 style="margin:0;font-size:20px;font-weight:800;letter-spacing:-0.4px;color:#0F172A;">TechPivo Market</h1>
+                  <p style="margin:2px 0 0;font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#94A3B8;">Tech, decoded. Fast.</p>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
 
-            <h2 style="color:#F59E0B;font-size:19px;font-weight:600;margin:0 0 16px;line-height:1.35;">${title}</h2>
-
-            <div style="color:#94A3B8;font-size:14px;line-height:1.65;">${bodyHtml}</div>
+        <!-- Body -->
+        <tr>
+          <td style="padding:28px;">
+            <h2 style="margin:0 0 14px;font-size:21px;line-height:1.3;font-weight:800;color:#0F172A;">${title}</h2>
+            <div style="font-size:14.5px;line-height:1.7;color:#334155;">${bodyHtml}</div>
 
             ${cta ? `
-            <table cellpadding="0" cellspacing="0" role="presentation" style="margin:24px 0 0;">
+            <table cellpadding="0" cellspacing="0" role="presentation" style="margin:26px 0 0;width:100%;">
               <tr>
-                <td style="background:#F59E0B;border-radius:8px;padding:12px 24px;">
-                  <a href="${cta.url}" style="color:#0B1120;font-size:14px;font-weight:600;text-decoration:none;">${cta.label} →</a>
+                <td align="center" style="background:#FF6B00;border-radius:12px;padding:15px 28px;">
+                  <a href="${cta.url}" style="color:#FFFFFF;font-size:15px;font-weight:700;text-decoration:none;letter-spacing:0.2px;">${cta.label} &rarr;</a>
                 </td>
               </tr>
             </table>` : ""}
           </td>
         </tr>
+
+        <!-- Footer -->
         <tr>
-          <td style="padding:16px 24px;text-align:center;">
-            <p style="color:#475569;font-size:11px;margin:0 0 4px;">${footerNote}</p>
-            ${unsubscribeUrl ? `<p style="color:#475569;font-size:11px;margin:0;">Want to stop receiving these emails? <a href="${unsubscribeUrl}" style="color:#64748B;text-decoration:underline;">Unsubscribe</a></p>` : ""}
-            <p style="color:#334155;font-size:10px;margin:8px 0 0;">© ${new Date().getFullYear()} Techpivo · <a href="${SITE}" style="color:#475569;text-decoration:none;">${SITE.replace("https://", "")}</a></p>
+          <td style="padding:20px 28px 26px;border-top:1px solid #EEF2F7;background:#F8FAFC;border-radius:0 0 18px 18px;">
+            <p style="margin:0 0 6px;font-size:12px;color:#64748B;line-height:1.6;">${footerNote}</p>
+            ${unsubscribeUrl ? `<p style="margin:0 0 6px;font-size:12px;color:#94A3B8;">Prefer fewer emails? <a href="${unsubscribeUrl}" style="color:#64748B;text-decoration:underline;">Unsubscribe</a></p>` : ""}
+            <p style="margin:8px 0 0;font-size:11px;color:#94A3B8;">&copy; ${new Date().getFullYear()} TechPivo Market &middot; <a href="${SITE}/marketplace" style="color:#64748B;text-decoration:none;">techpivo.com/marketplace</a></p>
           </td>
         </tr>
+
       </table>
     </td></tr>
   </table>
 </body>
 </html>`
+}
+
+/** Branded email events (one active template per event in
+ *  marketplace_email_templates; the built-in layout is the fallback). */
+export type EmailEventType =
+  | "order_confirmed"
+  | "order_shipped"
+  | "order_delivered"
+  | "order_cancelled"
+  | "tracking_update"
+  | "welcome"
+  | "admin_new_order"
+  | "generic"
+
+async function resolveTemplate(eventType?: string): Promise<{ id: string; subject?: string; html: string } | null> {
+  if (!eventType || eventType === "generic") return null
+  try {
+    const supabase = createClient()
+    const { data } = await supabase
+      .from("marketplace_email_templates")
+      .select("id,subject,html_content")
+      .eq("event_type", eventType)
+      .eq("is_active", true)
+      .limit(1)
+      .maybeSingle()
+    const row = data as { id: string; subject?: string | null; html_content?: string | null } | null
+    if (!row?.html_content) return null
+    return { id: row.id, subject: row.subject || undefined, html: row.html_content }
+  } catch {
+    return null
+  }
+}
+
+function fillVars(html: string, vars: Record<string, string>): string {
+  return html.replace(/\{\{\s*(\w+)\s*\}\}/g, (_m, k: string) => (k in vars ? vars[k] : ""))
+}
+
+/** Fire-and-forget send log so Admin > Email Management shows every send. */
+function logEmail(eventType: string, to: string, status: "sent" | "failed", providerMessageId: string | null, error: string | null, templateId: string | null): void {
+  try {
+    void createClient()
+      .from("marketplace_email_logs")
+      .insert({
+        template_id: templateId,
+        recipient_email: to.slice(0, 200),
+        event_type: eventType.slice(0, 60),
+        status,
+        provider_message_id: providerMessageId,
+        error: error ? error.slice(0, 500) : null,
+      })
+      .then(() => undefined)
+  } catch {
+    // logging must never break sending
+  }
 }
 
 export async function sendBrandedEmail(input: {
@@ -73,19 +149,49 @@ export async function sendBrandedEmail(input: {
   footerNote?: string
   unsubscribeUrl?: string
   replyTo?: string
+  /** Template event (order_confirmed, order_shipped, ...) - an active custom
+   *  template for this event replaces the built-in subject + body. */
+  eventType?: EmailEventType | string
+  /** {{variable}} values for a custom template body. */
+  vars?: Record<string, string>
 }): Promise<{ ok: boolean; error?: string; id?: string }> {
   const apiKey = process.env.RESEND_API_KEY
-  if (!apiKey) return { ok: false, error: "RESEND_API_KEY not configured" }
+  if (!apiKey) {
+    logEmail(input.eventType || "generic", input.to, "failed", null, "RESEND_API_KEY not configured", null)
+    return { ok: false, error: "RESEND_API_KEY not configured" }
+  }
+
+  // Custom template override (designed + activated in Admin > Email Mgmt).
+  let subject = input.subject
+  let html = brandedEmail(input)
+  let templateId: string | null = null
+  const tpl = await resolveTemplate(input.eventType)
+  if (tpl) {
+    templateId = tpl.id
+    if (tpl.subject) subject = fillVars(tpl.subject, input.vars || {})
+    html = fillVars(tpl.html, input.vars || {})
+  }
 
   const resend = new Resend(apiKey)
   const { data, error } = await resend.emails.send({
     from: BRAND_FROM,
     to: input.to,
-    subject: input.subject,
+    subject,
     replyTo: input.replyTo,
-    html: brandedEmail(input),
+    html,
+    text: subject, // plain-text fallback improves deliverability
+    headers: {
+      // One-click unsubscribe (RFC 8058) - inbox providers reward this and
+      // it stops "appears suspicious" flags on bulk-similar mail.
+      "List-Unsubscribe": `<${SITE}/unsubscribe?email=${encodeURIComponent(input.to)}>`,
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    },
   })
 
-  if (error) return { ok: false, error: error.message }
+  if (error) {
+    logEmail(input.eventType || "generic", input.to, "failed", null, error.message, templateId)
+    return { ok: false, error: error.message }
+  }
+  logEmail(input.eventType || "generic", input.to, "sent", data?.id || null, null, templateId)
   return { ok: true, id: data?.id }
 }

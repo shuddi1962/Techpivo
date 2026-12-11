@@ -22,6 +22,7 @@ import {
   cjGetProductDetail,
   pickDefaultVariant,
 } from "@/lib/cj"
+import { notifyOrderStatus } from "@/lib/marketplace-email"
 
 export interface SyncReport {
   pushed: number
@@ -264,7 +265,7 @@ export async function syncOrderStatuses(
   const limit = Math.min(opts?.limit ?? 20, 60)
   const { data } = await supabase
     .from("marketplace_orders")
-    .select("id,cj_order_id,cj_order_ref,cj_status,status")
+    .select("id,cj_order_id,cj_order_ref,cj_status,status,email,paystack_reference,ship_name,total_usd")
     .not("cj_order_id", "is", null)
     .in("status", ["paid", "fulfilled"])
     .limit(200)
@@ -274,6 +275,10 @@ export async function syncOrderStatuses(
     cj_order_ref: string | null
     cj_status: string | null
     status: string
+    email: string | null
+    paystack_reference: string | null
+    ship_name: string | null
+    total_usd: number | string | null
   }>
   let synced = 0
   let failed = 0
@@ -296,7 +301,23 @@ export async function syncOrderStatuses(
       if (Object.keys(patch).length > 0) {
         const { error } = await supabase.from("marketplace_orders").update(patch).eq("id", o.id)
         if (error) failed++
-        else synced++
+        else {
+          synced++
+          // Status emails (shipped / delivered / cancelled) with the live
+          // CJ tracking number - fire-and-forget, never blocks the sync.
+          const nextStatus = String(patch.status || "")
+          if (o.email && (nextStatus === "fulfilled" || nextStatus === "delivered" || nextStatus === "cancelled")) {
+            void notifyOrderStatus({
+              email: o.email,
+              reference: String(o.paystack_reference || o.id.slice(0, 8)),
+              name: o.ship_name,
+              status: nextStatus as "fulfilled" | "delivered" | "cancelled",
+              trackNumber: snap.trackNumber || null,
+              trackingUrl: snap.trackingUrl || null,
+              totalUsd: o.total_usd,
+            }).catch(() => {})
+          }
+        }
       } else {
         synced++
       }

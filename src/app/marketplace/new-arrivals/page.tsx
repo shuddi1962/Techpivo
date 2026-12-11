@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { fetchStoreProducts, fetchMarketBanners, fetchMarketMerch } from "@/lib/marketplace-products"
+import { fetchSectionWindow, fetchMarketBanners, fetchMarketMerch } from "@/lib/marketplace-products"
 import { pageBannerOf } from "@/lib/marketplace-banners"
 import { isNewPick } from "@/lib/marketplace-merch"
 import { ProductListing } from "@/components/marketplace/product-listing"
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 export default async function MarketplaceNewArrivalsPage() {
   const [all, banners, merchState] = await Promise.all([
-    fetchStoreProducts({ order: "newest", limit: 100 }),
+    fetchSectionWindow({ section: "new", limit: 100 }),
     fetchMarketBanners(),
     fetchMarketMerch(),
   ])
