@@ -65,7 +65,7 @@ export async function fetchStoreProducts(opts?: {
    *  same slice of the catalogue over and over (default ON). */
   rotate?: boolean
 }): Promise<StoreProduct[]> {
-  const timeout = opts?.timeoutMs ?? 20000
+  const timeout = opts?.timeoutMs ?? 8000
   const rotate = opts?.rotate !== false
   // 10-minute rotation bucket: the same page shows a different window of the
   // catalogue each bucket (order changes -> different slice).
@@ -110,70 +110,81 @@ export async function fetchStoreProducts(opts?: {
     }
     q = q.limit(Math.min(opts?.limit ?? 100, 200))
 
-  const [prodRes, revRes, invRes] = await Promise.all([
-    fetchWithTimeout(Promise.resolve(q), timeout) as Promise<{ data: RawProduct[] | null; error: { message: string } | null } | null>,
-    fetchWithTimeout(
-      Promise.resolve(supabase.from("marketplace_reviews").select("product_id,rating").limit(2000)),
-      timeout
-    ) as Promise<{ data: Array<{ product_id: string; rating: number }> | null } | null>,
-    // TechPivo-owned warehouse stock (fulfilment_type = inventory) sells on
-    // the same shelves as the CJ catalogue (same category scoping).
-    (() => {
-      let invQ = supabase
-        .from("marketplace_products")
-        .select("id,name,description,main_image_url,compare_at_price_usd,sale_price_usd,is_featured,stock_quantity,created_at,category_slug,subcategory_slug")
-        .eq("is_active", true)
-        .eq("fulilment_type", "inventory")
-        .gt("stock_quantity", 0)
-      if (opts?.categorySlug) invQ = invQ.eq("category_slug", opts.categorySlug)
-      if (opts?.subcategorySlug) invQ = invQ.eq("subcategory_slug", opts.subcategorySlug)
-      if (opts?.slugs && opts.slugs.length > 0) {
-        invQ = invQ.or(`category_slug.in.(${opts.slugs.join(",")}),subcategory_slug.in.(${opts.slugs.join(",")})`)
-      }
-      return fetchWithTimeout(
-        Promise.resolve(invQ.order("created_at", { ascending: false }).limit(100)),
+    // Products + inventory in parallel (independent of each other).
+    const [prodRes, invRes] = await Promise.all([
+      fetchWithTimeout(Promise.resolve(q), timeout) as Promise<{ data: RawProduct[] | null; error: { message: string } | null } | null>,
+      // TechPivo-owned warehouse stock (fulfilment_type = inventory) sells on
+      // the same shelves as the CJ catalogue (same category scoping).
+      (() => {
+        let invQ = supabase
+          .from("marketplace_products")
+          .select("id,name,description,main_image_url,compare_at_price_usd,sale_price_usd,is_featured,stock_quantity,created_at,category_slug,subcategory_slug")
+          .eq("is_active", true)
+          .eq("fulilment_type", "inventory")
+          .gt("stock_quantity", 0)
+        if (opts?.categorySlug) invQ = invQ.eq("category_slug", opts.categorySlug)
+        if (opts?.subcategorySlug) invQ = invQ.eq("subcategory_slug", opts.subcategorySlug)
+        if (opts?.slugs && opts.slugs.length > 0) {
+          invQ = invQ.or(`category_slug.in.(${opts.slugs.join(",")}),subcategory_slug.in.(${opts.slugs.join(",")})`)
+        }
+        return fetchWithTimeout(
+          Promise.resolve(invQ.order("created_at", { ascending: false }).limit(100)),
+          timeout
+        ) as Promise<{ data: Array<Record<string, unknown>> | null } | null>
+      })(),
+    ])
+    // Never throw on a slow/unavailable database — render the page with an
+    // honest empty state instead of the route error page.
+    if (!prodRes || prodRes.error) return []
+    const products = (prodRes.data || []) as RawProduct[]
+
+    // Reviews only for the products we actually return (tiny IN query
+    // instead of fetching 2000+ rows every call).
+    const stats = new Map<string, { sum: number; n: number }>()
+    if (products.length > 0) {
+      const ids = products.map((p) => p.id)
+      const revRes = await fetchWithTimeout(
+        Promise.resolve(
+          supabase.from("marketplace_reviews").select("product_id,rating").in("product_id", ids),
+        ),
         timeout
-      ) as Promise<{ data: Array<Record<string, unknown>> | null } | null>
-    })(),
-  ])
-  // Never throw on a slow/unavailable database — render the page with an
-  // honest empty state instead of the route error page.
-  if (!prodRes || prodRes.error) return []
-  const stats = new Map<string, { sum: number; n: number }>()
-  for (const r of revRes?.data || []) {
-    const cur = stats.get(r.product_id) || { sum: 0, n: 0 }
-    cur.sum += Number(r.rating) || 0
-    cur.n += 1
-    stats.set(r.product_id, cur)
-  }
-  const out: StoreProduct[] = ((prodRes.data || []) as RawProduct[]).map((p) => {
-    const st = stats.get(p.id)
-    return sanitize(p, st && st.n > 0 ? st.sum / st.n : 0, st?.n ?? 0)
-  })
-  for (const r of invRes?.data || []) {
-    const id = String(r.id || "")
-    if (!id || out.some((p) => p.id === id)) continue
-    const sale = Number(r.sale_price_usd ?? 0) || null
-    const compare = Number(r.compare_at_price_usd ?? 0) || null
-    out.push({
-      id,
-      product_name: String(r.name || "TechPivo product"),
-      product_description: typeof r.description === "string" ? r.description : "",
-      product_image_url: typeof r.main_image_url === "string" ? marketImage(r.main_image_url) : null,
-      original_price: compare != null && sale != null && compare > sale ? compare : sale,
-      sale_price: sale,
-      program_key: "TechPivo Market",
-      is_featured: !!r.is_featured,
-      stock: Number(r.stock_quantity ?? 0),
-      clicks: 0,
-      created_at: String(r.created_at || ""),
-      category_slug: (r.category_slug as string | null) ?? null,
-      subcategory_slug: (r.subcategory_slug as string | null) ?? null,
-      rating: 0,
-      reviews: 0,
+      ) as { data: Array<{ product_id: string; rating: number }> | null } | null
+      for (const r of revRes?.data || []) {
+        const cur = stats.get(r.product_id) || { sum: 0, n: 0 }
+        cur.sum += Number(r.rating) || 0
+        cur.n += 1
+        stats.set(r.product_id, cur)
+      }
+    }
+
+    const out: StoreProduct[] = products.map((p) => {
+      const st = stats.get(p.id)
+      return sanitize(p, st && st.n > 0 ? st.sum / st.n : 0, st?.n ?? 0)
     })
-  }
-  return out
+    for (const r of invRes?.data || []) {
+      const id = String(r.id || "")
+      if (!id || out.some((p) => p.id === id)) continue
+      const sale = Number(r.sale_price_usd ?? 0) || null
+      const compare = Number(r.compare_at_price_usd ?? 0) || null
+      out.push({
+        id,
+        product_name: String(r.name || "TechPivo product"),
+        product_description: typeof r.description === "string" ? r.description : "",
+        product_image_url: typeof r.main_image_url === "string" ? marketImage(r.main_image_url) : null,
+        original_price: compare != null && sale != null && compare > sale ? compare : sale,
+        sale_price: sale,
+        program_key: "TechPivo Market",
+        is_featured: !!r.is_featured,
+        stock: Number(r.stock_quantity ?? 0),
+        clicks: 0,
+        created_at: String(r.created_at || ""),
+        category_slug: (r.category_slug as string | null) ?? null,
+        subcategory_slug: (r.subcategory_slug as string | null) ?? null,
+        rating: 0,
+        reviews: 0,
+      })
+    }
+    return out
   }
 
   // Retry once on failure OR a suspiciously empty result - a single slow
@@ -244,7 +255,7 @@ export async function fetchSectionWindow(opts: {
       const nowIso = new Date().toISOString()
       const promoRes = (await fetchWithTimeout(
         Promise.resolve(
-          supabase.from("marketplace_product_promos").select("product_id,pct").gt("ends_at", nowIso).order("pct", { ascending: false }).limit(600)
+          supabase.from("marketplace_product_promos").select("product_id,pct").gt("ends_at", nowIso).order("pct", { ascending: false }).limit(200)
         ),
         timeout
       )) as { data: Array<{ product_id: string; pct: number }> | null } | null
@@ -254,8 +265,8 @@ export async function fetchSectionWindow(opts: {
         promoRows.map((r: { product_id: string; pct: number }): [string, number] => [String(r.product_id), Number(r.pct) || 0])
       )
       const rows: RawProduct[] = []
-      for (let i = 0; i < ids.length && rows.length < limit * 3; i += 200) {
-        const chunk = ids.slice(i, i + 200)
+      for (let i = 0; i < ids.length && rows.length < limit * 3; i += 100) {
+        const chunk = ids.slice(i, i + 100)
         const res = await fetchWithTimeout(
           Promise.resolve(
             supabase.from("affiliate_products").select(COLS).in("id", chunk).eq("is_active", true).or("stock.is.null,stock.gt.0")

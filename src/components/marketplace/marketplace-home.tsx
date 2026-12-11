@@ -456,8 +456,8 @@ export function MarketplaceHome() {
             ? poolQ.order("id", { ascending: false })
             : poolQ.order("created_at", { ascending: false })
       void fetchWithTimeout(
-        orderedPoolQ.limit(240),
-        10000
+        orderedPoolQ.limit(120),
+        8000
       ).then((result) => {
         try {
           if (!alive) return
@@ -475,8 +475,8 @@ export function MarketplaceHome() {
           .neq("product_image_url", "")
           .order("is_featured", { ascending: false })
           .order("id", { ascending: true })
-          .limit(3000),
-        10000
+          .limit(800),
+        8000
       ).then((result) => {
         try {
           const data = result?.data
@@ -485,8 +485,8 @@ export function MarketplaceHome() {
       }).catch(() => {})
       // Real review aggregates for honest ratings (public read policy).
       void fetchWithTimeout(
-        supabase.from("marketplace_reviews").select("product_id,rating").limit(500),
-        10000
+        supabase.from("marketplace_reviews").select("product_id,rating").limit(300),
+        8000
       ).then((result) => {
         try {
           if (!alive || !result?.data) return
@@ -575,8 +575,8 @@ export function MarketplaceHome() {
           .eq("category_slug", dep.slug)
           .order("is_featured", { ascending: false })
           .order("id", { ascending: true })
-          .limit(24),
-        10000
+          .limit(12),
+        8000
       ).then((result) => {
         const rows = (result?.data ?? null) as DbProduct[] | null
         if (!rows || rows.length === 0) return
