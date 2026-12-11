@@ -168,10 +168,11 @@ export async function fetchStoreProducts(opts?: {
 
 export type SectionKey = "shop" | "new" | "best" | "deals"
 
-/** Deterministic 10-minute rotation bucket - every visitor inside a window
- *  sees the same set (cacheable) but windows deal different products. */
+/** Deterministic 5-minute rotation bucket - matches the shelf pages'
+ *  `revalidate = 300` so every ISR regeneration deals a fresh, still-
+ *  cacheable product set. Every visitor inside a window sees the same set. */
 function sectionBucket(): number {
-  return Math.floor(Date.now() / 600_000)
+  return Math.floor(Date.now() / 300_000)
 }
 
 function discountOfRaw(p: { sale_price: number | null; original_price: number | null }): number {
