@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { Loader2, PackageSearch, Truck, CheckCircle2, Clock, MapPin, AlertTriangle, ShieldCheck, RefreshCw } from "lucide-react"
 
@@ -94,7 +94,7 @@ export function TrackPage() {
   const [error, setError] = useState("")
   const [order, setOrder] = useState<TrackedOrder | null>(null)
 
-  const lookup = async (quiet = false) => {
+  const lookup = useCallback(async (quiet = false) => {
     setError("")
     if (!quiet) setOrder(null)
     if (!reference.trim() || !email.trim()) {
@@ -166,11 +166,30 @@ export function TrackPage() {
       if (!quiet) setLoading(false)
       else setRefreshing(false)
     }
-  }
-
-  useEffect(() => {
-    if (reference.trim() && email.trim()) lookup(true)
   }, [reference, email])
+
+  // Initial lookup when arriving with a pre-filled reference + email (e.g. from
+  // a "track your order" email link). Runs once - not again on every keystroke.
+  const didAuto = useRef(false)
+  useEffect(() => {
+    if (didAuto.current) return
+    if (reference.trim() && email.trim()) {
+      didAuto.current = true
+      lookup(true)
+    }
+  }, [lookup, reference, email])
+
+  // Live auto-update (P8): while the order is still in motion, quietly refresh
+  // its status every 15s so tracking moves forward without a manual reload.
+  const orderStatus = order?.status
+  useEffect(() => {
+    if (!orderStatus) return
+    if (["delivered", "cancelled", "refunded"].includes(orderStatus)) return
+    const t = setInterval(() => {
+      void lookup(true)
+    }, 15000)
+    return () => clearInterval(t)
+  }, [orderStatus, lookup])
 
   const stepOf = (status: string): number => {
     const order = ["pending", "paid", "fulfilled", "dispatched", "in_transit", "out_for_delivery", "delivered"]
@@ -230,6 +249,12 @@ export function TrackPage() {
                   }`}>
                     {STATUS_LABEL[order.status] || order.status}
                   </span>
+                  {!["delivered", "cancelled", "refunded"].includes(order.status) && (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                      Live
+                    </span>
+                  )}
                 </div>
               </div>
               <div className="flex items-center gap-2">
