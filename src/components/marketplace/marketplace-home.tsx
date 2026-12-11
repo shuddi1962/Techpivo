@@ -995,6 +995,11 @@ export function MarketplaceHome() {
   const strip1Slides = slidesOfObjects(banners.strip1_image, banners.strip1_slides, banners.links)
   const strip2Slides = slidesOfObjects(banners.strip2_image, banners.strip2_slides, banners.links)
   const heroProps = slotSliderProps(banners, "hero_slides")
+  // Hero defaults to "blocks" (Block Reveal) so the full artwork reveals cleanly
+  // with no cropping. Admin can still override via slot_settings.hero_slides.
+  if (!banners?.slot_settings?.hero_slides?.transition) {
+    heroProps.transition = "blocks"
+  }
   const promoStripProps = slotSliderProps(banners, "promo_slides")
   const dealsProps = slotSliderProps(banners, "promo_deals_slides")
   const newProps = slotSliderProps(banners, "promo_new_slides")
@@ -1171,7 +1176,12 @@ export function MarketplaceHome() {
         ) : heroSlides.length > 0 ? (
           <div className="lg:col-span-2 overflow-hidden rounded-lg bg-white shadow-sm aspect-[16/10] sm:aspect-[21/9] lg:aspect-auto lg:h-[380px] xl:h-[440px]">
             <div className="relative block h-full w-full">
-              <BannerSlider slides={heroSlides} alt="TechPivo Market — shop the collection" {...heroProps} />
+              <BannerSlider
+                slides={heroSlides}
+                alt="TechPivo Market — shop the collection"
+                {...heroProps}
+                objectFit="contain"
+              />
             </div>
           </div>
         ) : (

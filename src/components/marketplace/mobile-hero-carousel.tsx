@@ -273,7 +273,7 @@ export function MobileHeroCarousel({
                           alt={s.name || ""}
                           loading={i === 0 ? "eager" : "lazy"}
                           decoding="async"
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-500"
                         />
                         <span className="absolute inset-0 bg-black/10 group-hover:bg-black/5 transition-colors" />
                       </div>
@@ -285,7 +285,7 @@ export function MobileHeroCarousel({
                         alt={s.name || ""}
                         loading={i === 0 ? "eager" : "lazy"}
                         decoding="async"
-                        className="w-full h-full object-cover"
+                        className="w-full h-full object-contain"
                       />
                       <span className="absolute inset-0 bg-black/5" />
                     </div>
@@ -318,25 +318,6 @@ export function MobileHeroCarousel({
           </>
         )}
 
-        {/* Pagination dots - only when more than one slide and showDots */}
-        {showDots && slides.length > 1 && (
-          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 flex gap-1.5">
-            {slides.map((s, i) => (
-              <button
-                key={`dot-${s.id}-${i}`}
-                type="button"
-                onClick={() => goTo(i)}
-                aria-label={`Slide ${i + 1}`}
-                aria-current={i === active ? "true" : undefined}
-                className={`w-2 h-2 rounded-full transition-all duration-300 ${
-                  i === active
-                    ? "bg-[#FF6B00] w-6 shadow-[0_0_0_4px_rgba(255,107,0,0.3)]"
-                    : "bg-white/60 hover:bg-white/80 w-2"
-                }`}
-              />
-            ))}
-          </div>
-        )}
       </div>
     </section>
   )
