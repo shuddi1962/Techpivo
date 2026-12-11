@@ -456,6 +456,10 @@ export function ProductDetail({
   const basePrice = Number(p.sale_price ?? p.original_price ?? 0)
   const price = selected?.price ?? basePrice
   const showSale = discount > 0
+  // Strike price must be a REAL gap above the RENDERED price - a variant can
+  // override `price` up to (or past) original_price, which showed the same
+  // figure twice ("₦104,190 ₦104,190 regular price").
+  const strike = showSale && oldPrice != null && oldPrice > price * 1.02 ? oldPrice : null
   const avg = useMemo(
     () => (reviews.length ? reviews.reduce((s, r) => s + r.rating, 0) / reviews.length : 0),
     [reviews]
@@ -585,8 +589,10 @@ export function ProductDetail({
               ) : (
                 <div className="w-full h-full flex items-center justify-center text-slate-300 text-sm">No image</div>
               )}
-              {showSale && (
-                <span className="absolute top-3 left-3 bg-[#EF4444] text-white text-xs font-bold px-2 py-1 rounded-full">-{discount}%</span>
+              {strike && (
+                <span className="absolute top-3 left-3 bg-[#EF4444] text-white text-xs font-bold px-2 py-1 rounded-full">
+                  -{discount > 0 ? discount : Math.round((1 - price / strike) * 100)}%
+                </span>
               )}
             </div>
           </div>
@@ -615,18 +621,18 @@ export function ProductDetail({
             </span>
           </div>
           <div className="flex items-baseline gap-2 mt-4 flex-wrap">
-            <MarketPrice usd={price} className={`text-3xl font-extrabold ${showSale ? "text-[#EF4444]" : "text-[#0F172A]"}`} />
-            {oldPrice && showSale && (
+            <MarketPrice usd={price} className={`text-3xl font-extrabold ${strike ? "text-[#EF4444]" : "text-[#0F172A]"}`} />
+            {strike && (
               <span className="flex items-baseline gap-1.5">
-                <MarketPrice usd={oldPrice} className="text-lg text-slate-400 line-through" title="Regular price" />
+                <MarketPrice usd={strike} className="text-lg text-slate-400 line-through" title="Regular price" />
                 <span className="text-xs text-slate-400">regular price</span>
               </span>
             )}
-            {showSale && saleEnd.trim() && <SaleCountdown endAt={saleEnd} prefix="Sale ends in" />}
+            {strike && saleEnd.trim() && <SaleCountdown endAt={saleEnd} prefix="Sale ends in" />}
           </div>
-          {showSale && oldPrice && oldPrice > price && (
+          {strike && (
             <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg bg-[#ECFDF5] border border-[#A7F3D0] px-2.5 py-1 text-xs font-bold text-[#047857]">
-              You save <MarketPrice usd={Math.round((oldPrice - price) * 100) / 100} /> ({discount > 0 ? `${discount}%` : `${Math.round((1 - price / oldPrice) * 100)}%`} off)
+              You save <MarketPrice usd={Math.round((strike - price) * 100) / 100} /> ({discount > 0 ? `${discount}%` : `${Math.round((1 - price / strike) * 100)}%`} off)
             </p>
           )}
           {rewritten.paras.length > 0 && (
@@ -820,7 +826,7 @@ export function ProductDetail({
               productId={p.id}
               mainName={p.product_name}
               mainPrice={price}
-              mainWas={oldPrice != null ? oldPrice * qty : null}
+              mainWas={strike ? strike * qty : null}
               mainVariant={selected ? { vid: selected.vid, label: selected.label } : null}
               mainQty={qty}
             />

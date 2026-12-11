@@ -399,11 +399,10 @@ export function CheckoutPage() {
               <MarketPrice usd={totalUsd} rate={chargeRate} currency={chargeCur} className="block text-2xl font-extrabold text-[#0F172A]" />
               <span className="block text-xs text-slate-500">
                 {chargeCur === "USD" ? (
-                  "Order total in USD — exactly what the payment page charges"
+                  "Order total in USD"
                 ) : (
                   <>
                     Order total <span className="font-semibold text-slate-700">${totalUsd.toFixed(2)} USD</span>
-                    {" "}· charged at 1 USD = {chargeRate.toLocaleString()} {chargeCur} — the payment page shows this exact figure
                     {displayCurrency !== chargeCur ? <> (≈ {formatMarketPrice(totalUsd, displayRate, displayCurrency)} in {displayCurrency})</> : null}
                   </>
                 )}

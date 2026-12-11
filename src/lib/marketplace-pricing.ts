@@ -113,7 +113,9 @@ export function formatMarketPrice(usd: number | null | undefined, rate: number, 
   if (!Number.isFinite(u) || u <= 0) return "—"
   if (currency === "USD") return fxFormat(u, "USD")
   const converted = Math.round(u * rate * 100) / 100
-  return fxFormat(converted, currency, { maxFrac: currency === "JPY" ? 0 : 2 })
+  // NGN charges are whole naira at the gateway - the figure here must be
+  // the identical integer the payment page shows (no kobo drift).
+  return fxFormat(converted, currency, { maxFrac: currency === "JPY" || currency === "NGN" ? 0 : 2 })
 }
 
 /** Dual display: "$4.92 · ₦7,872". NGN has no kobo. */

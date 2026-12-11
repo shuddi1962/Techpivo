@@ -10,7 +10,7 @@ import { marketImage } from "@/lib/marketplace-images"
 import { MarketPrice } from "./market-price"
 import { useShippingOptions, useShippingCountry } from "@/lib/marketplace-shipping-client"
 import { FREE_SHIP_THRESHOLD_USD } from "@/lib/marketplace-shipping"
-import { useMarketCurrency, useLiveNgnRate } from "@/lib/marketplace-pricing"
+import { useMarketCurrency, useLiveNgnRate, fetchChargeQuote } from "@/lib/marketplace-pricing"
 import { CouponBox } from "./coupon-box"
 import { readStoredCoupon, storeCoupon, validateCouponCode, type AppliedCoupon } from "@/lib/marketplace-coupon"
 
@@ -32,12 +32,15 @@ export function CartPage() {
   // (and the store fallback) is the same in cart and checkout.
   const shipCountry = useShippingCountry()
 
+  // Cross-tab + same-tab cart changes flow through useMarketCart's store
+  // (storage event + write notifications) - the page re-renders live, no
+  // reload needed. A full window.location.reload() here used to flash the
+  // whole site whenever another tab touched the cart.
+
+  // Prewarm the charge quote so the checkout page opens with the rate
+  // already resolved (no "Confirming today's rate..." pause).
   useEffect(() => {
-    const handleStorage = (e: StorageEvent) => {
-      if (e.key === "tp_market_cart_v1") window.location.reload()
-    }
-    window.addEventListener("storage", handleStorage)
-    return () => window.removeEventListener("storage", handleStorage)
+    void fetchChargeQuote()
   }, [])
 
   // Load live product details for cart items so prices/names resolve correctly.

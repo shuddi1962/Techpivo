@@ -12,6 +12,8 @@ import {
 import type { MarketDepartment } from "@/lib/marketplace-categories"
 import type { DemoProduct } from "@/lib/marketplace"
 import { marketImage } from "@/lib/marketplace-images"
+import { createClient } from "@/lib/supabase/client"
+import { fetchWithTimeout } from "@/lib/fetch-timeout"
 import { openQuickView } from "@/lib/marketplace-events"
 import { readCompare, toggleCompareStored } from "@/lib/marketplace-compare"
 import { MarketPrice } from "./market-price"
@@ -19,6 +21,24 @@ import { useSaleEnd } from "./sale-countdown"
 import { useProductDiscount } from "./market-flags"
 import { cleanProductTitle } from "@/lib/marketplace-copy"
 import { ErrorBoundary } from "./error-boundary"
+
+/** DB row -> DemoProduct for the sub-filter top-up fetch. */
+function subRowToDemo(r: Record<string, unknown>): DemoProduct {
+  const sale = Number(r.sale_price ?? 0) || Number(r.original_price ?? 0) || 0
+  const compare = Number(r.original_price ?? 0)
+  return {
+    id: String(r.id),
+    name: cleanProductTitle(String(r.product_name || "")) || "Product",
+    category: "",
+    price: sale,
+    oldPrice: compare > sale * 1.02 ? compare : undefined,
+    rating: 0,
+    reviews: 0,
+    image: marketImage(String(r.product_image_url || "")),
+    category_slug: (r.category_slug as string | null) ?? null,
+    subcategory_slug: (r.subcategory_slug as string | null) ?? null,
+  }
+}
 
 const DEPT_ICON_MAP: Record<string, any> = {
   Cpu, Smartphone, Laptop, Wrench, Shirt, Baby, Hammer, Book, ShoppingBag,
@@ -223,19 +243,61 @@ export function CategoryShoppingSection({
     [products, deptOf, dept.slug]
   )
 
-  // Selected subcategory filter — null means show all department products.
+  // Selected subcategory filter - null means show all department products.
   const [selectedSub, setSelectedSub] = useState<string | null>(null)
+  // Live top-up for a sub filter whose slice of the page pool is thin: the
+  // home pool only holds ~240 rows across 14 departments, so filtering by a
+  // sub in-place often showed zero products ("no product in this page").
+  const [subExtra, setSubExtra] = useState<Record<string, DemoProduct[]>>({})
 
   // Filtered product set based on selected subcategory, rotated every 10 minutes
   // so different products within the department get their turn over time.
   const bucket = rotationBucket()
+  const filteredSub = useMemo(
+    () => (selectedSub ? deptProducts.filter((p) => p.subcategory_slug === selectedSub) : deptProducts),
+    [deptProducts, selectedSub]
+  )
+  useEffect(() => {
+    if (!selectedSub) return
+    if (filteredSub.length >= 6) {
+      setSubExtra((st) => (st[selectedSub] ? { ...st, [selectedSub]: [] } : st))
+      return
+    }
+    if ((subExtra[selectedSub] || []).length > 0) return
+    let alive = true
+    const supabase = createClient()
+    void fetchWithTimeout(
+      supabase
+        .from("affiliate_products")
+        .select("id,product_name,product_image_url,original_price,sale_price,category_slug,subcategory_slug")
+        .eq("is_active", true)
+        .eq("category_slug", dept.slug)
+        .eq("subcategory_slug", selectedSub)
+        .or("stock.is.null,stock.gt.0")
+        .order("clicks", { ascending: false, nullsFirst: false })
+        .limit(12),
+      8000
+    )
+      .then((r) => {
+        const data = (r as { data?: Record<string, unknown>[] } | null)?.data
+        if (!alive || !data || data.length === 0) return
+        setSubExtra((st) => ({ ...st, [selectedSub]: data.map(subRowToDemo) }))
+      })
+      .catch(() => undefined)
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedSub, filteredSub.length, dept.slug])
+
   const shownProducts = useMemo(() => {
-    let pool: DemoProduct[] = deptProducts
+    let pool: DemoProduct[] = filteredSub
     if (selectedSub) {
-      pool = deptProducts.filter((p) => p.subcategory_slug === selectedSub)
+      const extra = (subExtra[selectedSub] || []).filter((x) => !pool.some((f) => f.id === x.id))
+      pool = [...pool, ...extra]
     }
     return takeTimeRotated(pool, bucket, pool.length)
-  }, [deptProducts, selectedSub, bucket])
+  }, [filteredSub, selectedSub, subExtra, bucket])
 
   const Icon = resolveDeptIcon(dept.icon)
   const promoImage = sideBanner || dept.banner_image || dept.image

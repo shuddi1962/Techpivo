@@ -364,8 +364,8 @@ function CheckoutModalBody({ onClose }: { onClose: () => void }) {
             <MarketPrice usd={totalUsd} rate={chargeRate} currency={chargeCur} className="block text-2xl font-extrabold text-[#0F172A]" />
             <span className="block text-xs text-slate-500">
               {chargeCur === "USD"
-                ? "Order total in USD — exactly what the payment page charges"
-                : `Charged at 1 USD = ${chargeRate.toLocaleString()} ${chargeCur} · the payment page shows this exact figure${
+                ? "Order total in USD"
+                : `Order total $${totalUsd.toFixed(2)} USD${
                     currency !== chargeCur ? ` (≈ ${formatMarketPrice(totalUsd, rate, currency)} in ${currency})` : ""
                   }`}
             </span>

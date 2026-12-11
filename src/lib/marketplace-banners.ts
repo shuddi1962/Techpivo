@@ -214,6 +214,9 @@ export interface OccasionTileOverride {
   bg2?: string
   /** hero = one big photo; grid = 2x2 photo grid. */
   layout?: "hero" | "grid"
+  /** Picked catalogue products whose photos fill this tile (admin picker) -
+   *  resolved live on the storefront; empty = automatic catalogue photos. */
+  products?: string[]
   /** Pinned product photo URLs (up to 4); empty = auto from the catalogue. */
   images?: string[]
 }
@@ -344,6 +347,8 @@ export function parseDealSections(raw: unknown): DealSectionsSettings {
     const bg2 = str(t.bg2).trim()
     if (/^#[0-9a-fA-F]{6}$/.test(bg2)) out.bg2 = bg2
     if (t.layout === "hero" || t.layout === "grid") out.layout = t.layout
+    const prodPicks = picks(t.products)
+    if (prodPicks.length > 0) out.products = prodPicks
     if (Array.isArray(t.images)) {
       const imgs = t.images
         .map((x) => str(x).trim())

@@ -179,6 +179,9 @@ export function ProductDetailMobile({
         }) || null
       : null
   const price = selected?.price ?? basePrice
+  // Strike only for a REAL gap above the rendered price (variant prices can
+  // override up to original_price — that showed the same figure twice).
+  const strike = showSale && oldPrice != null && oldPrice > price * 1.02 ? oldPrice : null
   // NULL stock = the supplier doesn't report availability = buyable (the
   // CJ catalog never fills stock). Only an explicit 0 (or less) is sold
   // out — same rule as the desktop PDP and server checkout.
@@ -478,17 +481,19 @@ export function ProductDetailMobile({
         </div>
 
         <div className="flex items-baseline gap-2 mt-3">
-          <MarketPrice usd={price} className={`text-[22px] font-bold tabular-nums ${showSale ? "text-[#EF4444]" : "text-[#0F172A]"}`} />
-          {oldPrice && showSale && (
-            <MarketPrice usd={oldPrice} className="text-xs text-slate-400 line-through" title="Regular price" />
+          <MarketPrice usd={price} className={`text-[22px] font-bold tabular-nums ${strike ? "text-[#EF4444]" : "text-[#0F172A]"}`} />
+          {strike && (
+            <MarketPrice usd={strike} className="text-xs text-slate-400 line-through" title="Regular price" />
           )}
-          {showSale && (
-            <span className="text-[10px] font-semibold text-white bg-[#EF4444] px-1.5 py-0.5 rounded">-{discount}%</span>
+          {strike && (
+            <span className="text-[10px] font-semibold text-white bg-[#EF4444] px-1.5 py-0.5 rounded">
+              -{discount > 0 ? discount : Math.round((1 - price / strike) * 100)}%
+            </span>
           )}
         </div>
-        {showSale && oldPrice && oldPrice > price && (
+        {strike && (
           <p className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-[#ECFDF5] border border-[#A7F3D0] px-2 py-0.5 text-[11px] font-bold text-[#047857]">
-            You save <MarketPrice usd={Math.round((oldPrice - price) * 100) / 100} /> ({discount > 0 ? `${discount}%` : `${Math.round((1 - price / oldPrice) * 100)}%`} off)
+            You save <MarketPrice usd={Math.round((strike - price) * 100) / 100} /> ({discount > 0 ? `${discount}%` : `${Math.round((1 - price / strike) * 100)}%`} off)
           </p>
         )}
 
@@ -582,7 +587,7 @@ export function ProductDetailMobile({
           productId={p.id}
           mainName={p.product_name}
           mainPrice={price}
-          mainWas={oldPrice && showSale ? oldPrice : undefined}
+          mainWas={strike ? strike : undefined}
           mainVariant={
             selected
               ? { vid: selected.vid, label: selected.label, image: selected.image || null }

@@ -448,12 +448,15 @@ export function OccasionTilesRail({
   products,
   links,
   tiles: tileOverrides,
+  picked,
 }: {
   products: DemoProduct[]
   /** Admin override: tile key -> destination URL. */
   links?: Record<string, string>
   /** Admin override: tile key -> text/colour/photo/visibility edits. */
   tiles?: Record<string, OccasionTileOverride>
+  /** Resolved photos of the admin-picked products per tile key. */
+  picked?: Record<string, string[]>
 }) {
   const railRef = useRef<HTMLDivElement>(null)
   const merged = useMemo(() => {
@@ -475,9 +478,10 @@ export function OccasionTilesRail({
               ? `linear-gradient(160deg, ${o.bg1} 0%, ${o.bg1} 100%)`
               : t.bg,
       }
-      // Photos: pinned admin picks first, else auto from the catalogue pool
-      // (that department's products, falling back to any product photo).
-      let imgs = (o?.images || []).filter(Boolean)
+      // Photos: admin-picked products first (their live photos), then pinned
+      // URL overrides, then the automatic catalogue pool for the department.
+      let imgs = (picked?.[t.key] || []).filter(Boolean)
+      if (imgs.length === 0) imgs = (o?.images || []).filter(Boolean)
       if (imgs.length === 0) {
         const byDept = products.filter((p) => p.category_slug === t.deptSlug && p.image)
         const fallback = products.filter((p) => p.image)
@@ -486,7 +490,7 @@ export function OccasionTilesRail({
       out.push({ tile, imgs: imgs.slice(0, 4) })
     }
     return out
-  }, [products, links, tileOverrides])
+  }, [products, links, tileOverrides, picked])
   if (merged.length === 0) return null
 
   return (

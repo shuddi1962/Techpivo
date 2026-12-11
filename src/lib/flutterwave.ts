@@ -139,8 +139,10 @@ interface FlutterwaveInitArgs {
 export async function flutterwaveInit(args: FlutterwaveInitArgs): Promise<FlutterwaveInit> {
   const secret = await resolveFlutterwaveSecret()
   if (!isFlutterwaveConfigured(secret)) throw new Error("Card payments are not configured yet.")
-  const amount = Math.round(args.amount * 100) / 100
   const currency = (args.currency || DEFAULT_PAYMENT_CURRENCY).toUpperCase()
+  // NGN charges are whole naira (no kobo on the hosted page - decimal kobo
+  // amounts have caused the v2 checkout to hang on the review step).
+  const amount = currency === "NGN" ? Math.round(args.amount) : Math.round(args.amount * 100) / 100
   if (!Number.isFinite(amount) || amount <= 0) throw new Error("Invalid payment amount.")
   const res = await fetch(`${FLW_BASE}/payments`, {
     method: "POST",
@@ -151,10 +153,10 @@ export async function flutterwaveInit(args: FlutterwaveInitArgs): Promise<Flutte
       amount,
       currency,
       redirect_url: args.redirectUrl,
-      // Offer every common channel — Flutterwave automatically hides the ones
-      // the charge currency doesn't support (e.g. card-only for USD, the full
-      // set for NGN). Restricting to "card" alone left some buyers stuck.
-      payment_options: "card,banktransfer,ussd,account",
+      // NOTE: deliberately NO payment_options field. Listing options the
+      // account hasn't enabled (e.g. "account") made the hosted checkout
+      // v2 page spin forever on "begin payment". Flutterwave shows every
+      // channel the account + currency supports when the field is omitted.
       customer: {
         email: args.email,
         ...(args.name ? { name: args.name.slice(0, 120) } : {}),

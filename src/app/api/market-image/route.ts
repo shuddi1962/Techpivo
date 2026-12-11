@@ -33,6 +33,21 @@ function decodeRef(t: string): string | null {
   }
 }
 
+// Some supplier CDNs serve perfectly valid images with a wrong or generic
+// content-type (binary/octet-stream). Sniff the magic bytes instead of
+// placeholdering a real photo - that was the "products without images" bug.
+function sniffImage(buf: Buffer): string | null {
+  if (buf.length < 12) return null
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "image/jpeg"
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return "image/png"
+  if (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46) return "image/gif"
+  if (buf[0] === 0x42 && buf[1] === 0x4d) return "image/bmp"
+  if (buf.toString("latin1", 0, 4) === "RIFF" && buf.toString("latin1", 8, 12) === "WEBP") return "image/webp"
+  const head = buf.toString("latin1", 0, Math.min(buf.length, 300)).toLowerCase()
+  if (head.includes("<svg") || head.startsWith("<?xml")) return "image/svg+xml"
+  return null
+}
+
 export async function GET(req: NextRequest) {
   const t = new URL(req.url).searchParams.get("t")
   if (!t) return new NextResponse("Missing image", { status: 404 })
@@ -56,12 +71,20 @@ export async function GET(req: NextRequest) {
       return placeholder()
     }
     const ct = upstream.headers.get("content-type") || "image/jpeg"
+    let outType = ct
+    let body: BodyInit = upstream.body
     if (!ct.startsWith("image/")) {
-      return placeholder()
+      // Wrong/missing upstream content-type: sniff the actual bytes before
+      // giving up and serving the placeholder.
+      const buf = Buffer.from(await upstream.arrayBuffer())
+      const sniffed = sniffImage(buf)
+      if (!sniffed) return placeholder()
+      outType = sniffed
+      body = buf
     }
-    return new NextResponse(upstream.body, {
+    return new NextResponse(body, {
       headers: {
-        "Content-Type": ct,
+        "Content-Type": outType,
         // Edge-cache every supplier image aggressively: the proxy is the
         // single biggest first-paint cost on category/product pages.
         "Cache-Control": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=2592000, immutable",

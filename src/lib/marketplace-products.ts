@@ -52,18 +52,25 @@ function sanitize(p: RawProduct, rating: number, reviews: number): StoreProduct 
 
 export async function fetchStoreProducts(opts?: {
   slugs?: string[]
-  /** Exact department slug — matches category_slug only (prevents leaks). */
+  /** Exact department slug - matches category_slug only (prevents leaks). */
   categorySlug?: string
-  /** Exact subcategory slug — matches subcategory_slug only. */
+  /** Exact subcategory slug - matches subcategory_slug only. */
   subcategorySlug?: string
-  /** CJ leaf categories (third level) — the finest grain in the store. */
+  /** CJ leaf categories (third level) - the finest grain in the store. */
   leafSlugs?: string[]
   order?: "newest" | "popular"
   limit?: number
   timeoutMs?: number
+  /** Rotate the window every 10 minutes so repeat visitors don't see the
+   *  same slice of the catalogue over and over (default ON). */
+  rotate?: boolean
 }): Promise<StoreProduct[]> {
   const timeout = opts?.timeoutMs ?? 20000
-  try {
+  const rotate = opts?.rotate !== false
+  // 10-minute rotation bucket: the same page shows a different window of the
+  // catalogue each bucket (order changes -> different slice).
+  const bucket = Math.floor(Date.now() / 600000)
+  const attempt = async (): Promise<StoreProduct[]> => {
     const supabase = createPublicClient()
     let q = supabase
       .from("affiliate_products")
@@ -82,7 +89,7 @@ export async function fetchStoreProducts(opts?: {
       q = q.eq("subcategory_slug", opts.subcategorySlug)
     }
     // Legacy slugs array (backward compat): match either field but only
-    // against explicitly passed slugs — callers must ensure slugs belong
+    // against explicitly passed slugs - callers must ensure slugs belong
     // to the same department subtree to avoid cross-department leaks.
     if (opts?.slugs && opts.slugs.length > 0) {
       const list = opts.slugs.join(",")
@@ -91,8 +98,16 @@ export async function fetchStoreProducts(opts?: {
     if (opts?.leafSlugs && opts.leafSlugs.length > 0) {
       q = q.in("leaf_slug", opts.leafSlugs.slice(0, 100))
     }
-    if (opts?.order === "popular") q = q.order("clicks", { ascending: false, nullsFirst: false })
-    else q = q.order("created_at", { ascending: false })
+    // Rotating order: the 10-min bucket picks the sort, so each window is a
+    // different slice of the category (newest -> most clicked -> a stable
+    // uuid-ordered spread -> newest...). Stable within a bucket.
+    if (opts?.order === "popular" || (rotate && bucket % 3 === 1)) {
+      q = q.order("clicks", { ascending: false, nullsFirst: false })
+    } else if (rotate && bucket % 3 === 2) {
+      q = q.order("id", { ascending: bucket % 2 === 0 })
+    } else {
+      q = q.order("created_at", { ascending: false })
+    }
     q = q.limit(Math.min(opts?.limit ?? 100, 200))
 
   const [prodRes, revRes, invRes] = await Promise.all([
@@ -159,6 +174,15 @@ export async function fetchStoreProducts(opts?: {
     })
   }
   return out
+  }
+
+  // Retry once on failure OR a suspiciously empty result - a single slow
+  // query must not bake an empty page into the ISR cache ("no products on
+  // this department"). Only a genuinely empty category returns [] twice.
+  try {
+    const first = await attempt()
+    if (first.length > 0) return first
+    return await attempt()
   } catch {
     // Client construction or network failure - same honest empty state
     // (never surface the route error page for a slow database).

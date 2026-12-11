@@ -439,16 +439,24 @@ export function MarketplaceHome() {
     let alive = true
     const load = () => {
       // Each query is time-boxed so a slow database renders skeletons fast
-      // instead of hanging the whole homepage.
-      void fetchWithTimeout(
-        supabase
+      // instead of hanging the whole homepage. The pool window ROTATES every
+      // 10 minutes (bucket picks the sort) so repeat visitors don't see the
+      // same 240 products over and over.
+      const rot = Math.floor(Date.now() / 600000)
+      const poolQ = supabase
           .from("affiliate_products")
           .select("id,product_name,product_description,product_image_url,original_price,sale_price,program_key,is_featured,stock,clicks,created_at,category_slug,subcategory_slug")
           .eq("is_active", true)
           .or("stock.is.null,stock.gt.0")
           .order("is_featured", { ascending: false })
-          .order("id", { ascending: true })
-          .limit(240),
+      const orderedPoolQ =
+        rot % 3 === 0
+          ? poolQ.order("id", { ascending: true })
+          : rot % 3 === 1
+            ? poolQ.order("id", { ascending: false })
+            : poolQ.order("created_at", { ascending: false })
+      void fetchWithTimeout(
+        orderedPoolQ.limit(240),
         10000
       ).then((result) => {
         try {
@@ -709,6 +717,58 @@ export function MarketplaceHome() {
   const flashPicked = resolvePicks(banners.deal_sections?.flash?.products)
   const lightningPicked = resolvePicks(banners.deal_sections?.lightning?.products)
   const clearancePicked = resolvePicks(banners.deal_sections?.clearance?.products)
+
+  // Occasion-tile product picks (admin picker): resolve the picked products'
+  // photos - from the page pool when possible, plus one top-up query for the
+  // rest - so a picked product always fills its tile.
+  const [tileImgs, setTileImgs] = useState<Record<string, string[]>>({})
+  useEffect(() => {
+    const tiles = banners.deal_sections?.occasion?.tiles
+    if (!tiles) {
+      setTileImgs({})
+      return
+    }
+    const out: Record<string, string[]> = {}
+    const needByTile: Record<string, string[]> = {}
+    for (const [k, o] of Object.entries(tiles)) {
+      const ids = ((o as { products?: string[] } | undefined)?.products || []).filter(Boolean)
+      if (ids.length === 0) continue
+      const imgs: string[] = []
+      const need: string[] = []
+      for (const id of ids) {
+        const p = liveProducts.find((x) => x.id === id)
+        if (p?.image) imgs.push(p.image)
+        else need.push(id)
+      }
+      out[k] = imgs
+      if (need.length > 0) needByTile[k] = need
+    }
+    setTileImgs(out)
+    const allNeed = [...new Set(Object.values(needByTile).flat())].slice(0, 40)
+    if (allNeed.length === 0) return
+    const supabase = createClient()
+    void (async () => {
+      try {
+        const { data } = await supabase
+          .from("affiliate_products")
+          .select("id,product_image_url")
+          .in("id", allNeed)
+        const map = new Map<string, string>()
+        for (const r of (data || []) as Array<{ id: string; product_image_url: string | null }>) {
+          if (r.product_image_url) map.set(String(r.id), r.product_image_url)
+        }
+        setTileImgs((prev) => {
+          const next = { ...prev }
+          for (const [k, need] of Object.entries(needByTile)) {
+            next[k] = [...(prev[k] || []), ...need.map((id) => map.get(id)).filter((x): x is string => Boolean(x))]
+          }
+          return next
+        })
+      } catch {
+        // pool photos already shown; ignore
+      }
+    })()
+  }, [banners.deal_sections, liveProducts])
 
   const clicksById = new Map<string, number>(
     pool.map((d) => [d.id, Number(d.clicks) || 0])
@@ -1242,6 +1302,7 @@ export function MarketplaceHome() {
               products={dealSplit.tilePool}
               links={banners.deal_sections?.occasion?.links}
               tiles={banners.deal_sections?.occasion?.tiles}
+              picked={tileImgs}
             />
           </ErrorBoundary>
         )}

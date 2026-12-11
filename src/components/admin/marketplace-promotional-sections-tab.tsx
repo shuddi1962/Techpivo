@@ -924,6 +924,8 @@ function OccasionTilesEditor({
   onChange: (patch: Partial<NonNullable<DealSectionsSettings["occasion"]>>) => void
 }) {
   const [openKey, setOpenKey] = useState<string>(OCCASION_TILE_META[0]?.key || "")
+  const [openPicker, setOpenPicker] = useState(false)
+  const pickerTarget = useRef<string | null>(null)
   const tiles = occasion.tiles || {}
   const links = occasion.links || {}
 
@@ -946,7 +948,6 @@ function OccasionTilesEditor({
     else delete out[key]
     onChange({ links: out })
   }
-  const setImages = (key: string, imgs: string[]) => setTile(key, { images: imgs.filter(Boolean).slice(0, 4) })
 
   return (
     <div className="rounded-xl border bg-white p-4 space-y-3">
@@ -1079,37 +1080,25 @@ function OccasionTilesEditor({
                   <div>
                     <div className="flex items-center justify-between">
                       <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                        Product photos (up to 4 — empty = live catalogue photos)
+                        Products — their photos fill this tile
                       </span>
-                      {(t.images || []).length < 4 && (
-                        <button
-                          type="button"
-                          onClick={() => setImages(meta.key, [...(t.images || []), ""])}
-                          className="text-[11px] font-bold text-amber-600 hover:text-amber-700"
-                        >
-                          + Add photo
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          pickerTarget.current = meta.key
+                          setOpenPicker(true)
+                        }}
+                        className="rounded border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50"
+                      >
+                        Pick products
+                      </button>
                     </div>
-                    <div className="mt-1 space-y-1.5">
-                      {(t.images || []).map((img, i) => (
-                        <div key={i} className="flex items-center gap-1.5">
-                          <ImageUploadField
-                            value={img}
-                            onChange={(url) => setImages(meta.key, (t.images || []).map((x, j) => (j === i ? url : x)))}
-                            placeholder="https://... product photo"
-                          />
-                          <button
-                            type="button"
-                            aria-label="Remove photo"
-                            onClick={() => setImages(meta.key, (t.images || []).filter((_, j) => j !== i))}
-                            className="shrink-0 rounded p-1 text-slate-400 hover:text-red-600"
-                          >
-                            <X className="h-4 w-4" />
-                          </button>
-                        </div>
-                      ))}
-                      {(t.images || []).length === 0 && (
+                    <div className="mt-1.5">
+                      <PickChips
+                        ids={t.products || []}
+                        onRemove={(id) => setTile(meta.key, { products: (t.products || []).filter((x) => x !== id) })}
+                      />
+                      {(t.products || []).length === 0 && (
                         <p className="text-[11px] text-slate-400 italic">Using automatic product photos from the live catalogue.</p>
                       )}
                     </div>
@@ -1135,6 +1124,18 @@ function OccasionTilesEditor({
           )
         })}
       </div>
+
+      <ProductPicker
+        open={openPicker}
+        onClose={() => setOpenPicker(false)}
+        selected={(pickerTarget.current && tiles[pickerTarget.current]?.products) || []}
+        onChange={(ids) => {
+          const k = pickerTarget.current
+          if (k) setTile(k, { products: ids })
+          pickerTarget.current = null
+          setOpenPicker(false)
+        }}
+      />
     </div>
   )
 }
