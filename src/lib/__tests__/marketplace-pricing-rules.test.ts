@@ -3,13 +3,13 @@ import { withMargin, withFreightMarkup, MARKET_MIN_MARGIN_USD } from "@/lib/cj"
 import { standardFee, STANDARD_FLAT_USD, FREE_SHIP_THRESHOLD_USD } from "@/lib/marketplace-shipping"
 
 describe("marketplace pricing rules", () => {
-  it("applies a 20% margin on expensive items", () => {
-    expect(withMargin(100)).toBe(120)
+  it("applies the fee-aware 45% markup on expensive items", () => {
+    expect(withMargin(100)).toBe(145)
   })
 
   it(`floors cheap items at cost + $${MARKET_MIN_MARGIN_USD}`, () => {
     // $1.79 × 1.2 = $2.15 would leave pennies after gateway fees
-    expect(withMargin(1.79)).toBe(3.29)
+    expect(withMargin(1.79)).toBe(4.29)
     expect(withMargin(1.79) - 1.79).toBeGreaterThanOrEqual(MARKET_MIN_MARGIN_USD)
   })
 

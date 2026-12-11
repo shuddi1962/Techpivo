@@ -6,6 +6,7 @@ import { LayoutGrid } from "lucide-react"
 import { useMarketplaceTree } from "@/components/marketplace/market-category-store"
 import type { MarketDepartment, MarketSub } from "@/lib/marketplace-categories"
 import { marketImage } from "@/lib/marketplace-images"
+import { useBodyScrollLock } from "@/lib/use-body-scroll-lock"
 
 interface MobileCategoryNavProps {
   onClose: () => void
@@ -89,6 +90,7 @@ function TileImg({
  */
 export function MobileCategoryNav({ onClose }: MobileCategoryNavProps) {
   const departments = useMarketplaceTree()
+  useBodyScrollLock(true)
   const [selectedDept, setSelectedDept] = useState<MarketDepartment | null>(
     null
   )
@@ -281,7 +283,7 @@ export function MobileCategoryNav({ onClose }: MobileCategoryNavProps) {
 
       <div className="flex-1 overflow-hidden flex">
         {/* LEFT: Main categories sidebar — real product images per dept */}
-        <div className="w-[115px] border-r border-[#E2E8F0] bg-[#F8FAFC] overflow-y-auto shrink-0">
+        <div className="w-[115px] border-r border-[#E2E8F0] bg-[#F8FAFC] overflow-y-auto overscroll-contain shrink-0">
           <div className="py-2">
             {deptList.map((dept) => {
               const isActive = selectedDept?.slug === dept.slug
@@ -321,7 +323,7 @@ export function MobileCategoryNav({ onClose }: MobileCategoryNavProps) {
         </div>
 
         {/* RIGHT: Subcategories grid — real product images only */}
-        <div className="flex-1 overflow-y-auto bg-white">
+        <div className="flex-1 overflow-y-auto overscroll-contain bg-white">
           {selectedDept ? (
             <div className="px-3 py-3">
               <div className="mb-3 flex items-center justify-between">

@@ -7,7 +7,7 @@ import { ArrowLeft, Loader2, Lock, RotateCcw, ShieldCheck, Truck } from "lucide-
 import { createClient } from "@/lib/supabase/client"
 import { marketImage } from "@/lib/marketplace-images"
 import { clearCart, getCart, useMarketCart } from "@/lib/marketplace-cart"
-import { useMarketCurrency, useFxRate } from "@/lib/marketplace-pricing"
+import { useMarketCurrency, useFxRate, useChargeQuote, formatMarketPrice, MARKET_CURRENCIES, type MarketCurrency } from "@/lib/marketplace-pricing"
 import { MarketPrice } from "./market-price"
 import {
   SHIP_COUNTRIES, FREE_SHIP_THRESHOLD_USD,
@@ -34,6 +34,15 @@ export function CheckoutPage() {
   // shown next to the USD charge so the shopper knows precisely what they pay.
   const displayCurrency = useMarketCurrency()
   const displayRate = useFxRate(displayCurrency)
+  // The EXACT quote the checkout route will charge (payment currency + FX
+  // rate from the server). Every total below is converted with THIS rate so
+  // the Pay figure equals the Flutterwave figure to the kobo — the old
+  // client-side fallback rate was why "Pay ₦167,625" met "NGN 173,655".
+  const quote = useChargeQuote()
+  const chargeCur: MarketCurrency = MARKET_CURRENCIES.includes(quote.currency as MarketCurrency)
+    ? (quote.currency as MarketCurrency)
+    : displayCurrency
+  const chargeRate = quote.rate > 0 ? quote.rate : displayRate
   const [rows, setRows] = useState<Row[]>([])
   const [loading, setLoading] = useState(true)
   const [paying, setPaying] = useState(false)
@@ -98,6 +107,10 @@ export function CheckoutPage() {
   })
   const discountUsd = coupon ? Math.min(subtotal, coupon.discountUsd) : 0
   const totalUsd = Math.max(0, subtotal - discountUsd + shipping)
+  // The free-shipping meter only makes sense when store Standard is one of
+  // the shown options. With live supplier couriers only, the flat "FREE over
+  // $35" promise would be a lie — show the courier explainer instead.
+  const showFreeMeter = shownOptions.some((o) => o.id === "standard")
 
   const applyCoupon = async () => {
     const code = couponInput.trim().toUpperCase()
@@ -165,6 +178,11 @@ export function CheckoutPage() {
           // order total - the server charges in its own payment currency.
           display_currency: displayCurrency,
           fx_rate: displayRate,
+          // The exact quote the totals above were converted with — the server
+          // charges at this rate (when it agrees with its own quote) so the
+          // payment page shows the identical figure.
+          client_rate: chargeRate,
+          shipping_fee_usd: shipping,
         }),
       })
       const data = await res.json()
@@ -280,9 +298,15 @@ export function CheckoutPage() {
         <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5 sticky top-4 space-y-3">
           <h2 className="font-bold text-[#0F172A]">Order summary · {lines.reduce((s, l) => s + l.qty, 0)} item(s)</h2>
           {/* free-shipping meter */}
-          {subtotal < FREE_SHIP_THRESHOLD_USD ? (
+          {!showFreeMeter ? (
+            <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3">
+              <p className="text-xs text-slate-600">
+                <strong className="text-[#0F172A]">Live courier rates</strong> for your address — tracked, and one fee covers your whole order.
+              </p>
+            </div>
+          ) : subtotal < FREE_SHIP_THRESHOLD_USD ? (
             <div className="rounded-xl bg-[#FFFBEB] border border-[#FED7AA] p-3">
-              <p className="text-xs text-slate-600">Add <MarketPrice usd={FREE_SHIP_THRESHOLD_USD - subtotal} className="font-bold text-[#0F172A]" /> more for <strong className="text-[#10B981]">FREE Standard shipping</strong></p>
+              <p className="text-xs text-slate-600">Add <MarketPrice usd={FREE_SHIP_THRESHOLD_USD - subtotal} rate={chargeRate} currency={chargeCur} className="font-bold text-[#0F172A]" /> more for <strong className="text-[#10B981]">FREE Standard shipping</strong></p>
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#FDEBD3]">
                 <div className="h-full rounded-full bg-gradient-to-r from-[#F59E0B] to-[#EF4444] transition-all" style={{ width: `${Math.min(100, Math.round((subtotal / FREE_SHIP_THRESHOLD_USD) * 100))}%` }} />
               </div>
@@ -307,14 +331,14 @@ export function CheckoutPage() {
                   {l.variant?.label && <span className="block truncate text-[11px] text-slate-400">{l.variant.label}</span>}
                 </span>
                 <span className="whitespace-nowrap text-sm font-semibold text-[#0F172A]">
-                  <MarketPrice usd={Number(l.product!.sale_price ?? l.product!.original_price ?? 0) * l.qty} />
+                  <MarketPrice usd={Number(l.product!.sale_price ?? l.product!.original_price ?? 0) * l.qty} rate={chargeRate} currency={chargeCur} />
                 </span>
               </div>
             ))}
           </div>
           <div className="flex justify-between text-sm text-slate-600 border-t border-[#E2E8F0] pt-2">
             <span>Subtotal</span>
-            <MarketPrice usd={subtotal} className="font-semibold text-[#0F172A]" />
+            <MarketPrice usd={subtotal} rate={chargeRate} currency={chargeCur} className="font-semibold text-[#0F172A]" />
           </div>
           {/* coupon */}
           <div>
@@ -355,13 +379,13 @@ export function CheckoutPage() {
             {shipping === 0 ? (
               <span className="font-semibold text-[#0F172A]">FREE</span>
             ) : (
-              <MarketPrice usd={shipping} className="font-semibold text-[#0F172A]" />
+              <MarketPrice usd={shipping} rate={chargeRate} currency={chargeCur} className="font-semibold text-[#0F172A]" />
             )}
           </div>
           {discountUsd > 0 && (
             <div className="flex justify-between text-sm text-[#047857]">
               <span>Coupon{coupon ? ` (${coupon.code})` : ""}</span>
-              <span className="font-semibold">−<MarketPrice usd={discountUsd} /></span>
+              <span className="font-semibold">−<MarketPrice usd={discountUsd} rate={chargeRate} currency={chargeCur} /></span>
             </div>
           )}
           {lines.length > 1 && (
@@ -372,21 +396,22 @@ export function CheckoutPage() {
           <div className="flex justify-between items-baseline">
             <span className="text-sm font-bold text-[#0F172A]">Total</span>
             <span className="text-right">
-              <MarketPrice usd={totalUsd} className="block text-2xl font-extrabold text-[#0F172A]" />
+              <MarketPrice usd={totalUsd} rate={chargeRate} currency={chargeCur} className="block text-2xl font-extrabold text-[#0F172A]" />
               <span className="block text-xs text-slate-500">
-                {displayCurrency === "USD" ? (
-                  "Order total in USD"
+                {chargeCur === "USD" ? (
+                  "Order total in USD — exactly what the payment page charges"
                 ) : (
                   <>
                     Order total <span className="font-semibold text-slate-700">${totalUsd.toFixed(2)} USD</span>
-                    {" "}· shown at 1 USD = {displayRate.toLocaleString()} {displayCurrency}
+                    {" "}· charged at 1 USD = {chargeRate.toLocaleString()} {chargeCur} — the payment page shows this exact figure
+                    {displayCurrency !== chargeCur ? <> (≈ {formatMarketPrice(totalUsd, displayRate, displayCurrency)} in {displayCurrency})</> : null}
                   </>
                 )}
               </span>
             </span>
           </div>
-          <button onClick={pay} disabled={paying || lines.length === 0} className="w-full bg-[#10B981] hover:bg-[#059669] text-white text-sm font-bold py-3 rounded-lg disabled:opacity-60 flex items-center justify-center gap-2">
-            {paying ? <><Loader2 className="h-4 w-4 animate-spin" /> Starting payment...</> : <><Lock className="h-4 w-4" /> Pay <MarketPrice usd={totalUsd} className="block text-2xl font-extrabold text-[#0F172A]" /></>}
+          <button onClick={pay} disabled={paying || lines.length === 0 || quote.loading} className="w-full bg-[#10B981] hover:bg-[#059669] text-white text-sm font-bold py-3 rounded-lg disabled:opacity-60 flex items-center justify-center gap-2">
+            {paying ? <><Loader2 className="h-4 w-4 animate-spin" /> Starting payment...</> : quote.loading ? <><Loader2 className="h-4 w-4 animate-spin" /> Confirming today&apos;s rate...</> : <><Lock className="h-4 w-4" /> Pay <MarketPrice usd={totalUsd} rate={chargeRate} currency={chargeCur} className="block text-2xl font-extrabold text-[#0F172A]" /></>}
           </button>
           <div className="flex items-center justify-center gap-1.5">
             {["VISA", "MASTERCARD", "VERVE"].map((b) => (

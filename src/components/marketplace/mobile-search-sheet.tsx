@@ -4,9 +4,10 @@
 // query so typing re-renders just this sheet (not the whole header) and the
 // keyboard stays snappy. Submit lands on /marketplace/search results.
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Search, X } from "lucide-react"
 import { SuggestDropdown, useRemoteSuggest } from "./search-suggest"
+import { useBodyScrollLock } from "@/lib/use-body-scroll-lock"
 
 export function MobileSearchSheet({
   onClose,
@@ -17,6 +18,7 @@ export function MobileSearchSheet({
 }) {
   const [q, setQ] = useState("")
   const { items, loading } = useRemoteSuggest(q)
+  useBodyScrollLock(true)
 
   return (
     <div className="fixed inset-0 z-[80] flex flex-col bg-white lg:hidden" role="dialog" aria-label="Search TechPivo Market">
@@ -37,7 +39,6 @@ export function MobileSearchSheet({
             onSubmit(q)
           }}
         >
-          <Search className="ml-3 h-4 w-4 shrink-0 text-slate-400" />
           <input
             autoFocus
             value={q}
@@ -45,7 +46,7 @@ export function MobileSearchSheet({
             placeholder="Search products, categories..."
             aria-label="Search TechPivo Market"
             enterKeyHint="search"
-            className="h-10 w-full min-w-0 rounded-full bg-transparent px-2 text-sm text-[#0F172A] outline-none placeholder:text-slate-400"
+            className="h-10 w-full min-w-0 rounded-full bg-transparent px-4 text-sm text-[#0F172A] outline-none placeholder:text-slate-400"
           />
           <button type="submit" aria-label="Search" className="mr-1 flex h-9 shrink-0 items-center justify-center rounded-full bg-[#FF6B00] px-4 text-white">
             <Search className="h-4 w-4" />

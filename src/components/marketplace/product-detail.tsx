@@ -118,6 +118,8 @@ export interface ProductDetailData {
   short: string
   paras: string[]
   images: string[]
+  /** Supplier description visuals (design banners, product samples). */
+  descriptionImages?: string[]
   video?: string
   material?: string
   weightGrams?: number | null
@@ -127,10 +129,12 @@ function ProductDetailsTabs({
   description,
   paras,
   specs,
+  descriptionImages,
 }: {
   description: string | null
   paras: string[]
   specs: Array<{ k: string; v: string }>
+  descriptionImages?: string[]
 }) {
   const [tab, setTab] = useState<"desc" | "ship">("desc")
   const long = paras.length > 0 ? paras : description ? [description] : []
@@ -160,7 +164,29 @@ function ProductDetailsTabs({
               <p key={i} className="text-sm leading-relaxed text-slate-700">{para}</p>
             ))
           ) : (
-            <p className="pt-4 text-sm text-slate-500">Full details for this product are on the way — check back soon.</p>
+            <p className="pt-4 text-sm text-slate-500">Full details for this product are on the way - check back soon.</p>
+          )}
+          {(descriptionImages || []).length > 0 && (
+            <div>
+              <p className="pt-1 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Product guide &amp; samples
+              </p>
+              <div className="mt-2 space-y-2">
+                {(descriptionImages || []).map((src, i) => (
+                  <figure key={i} className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={src}
+                      alt={`Product detail ${i + 1}`}
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-auto"
+                      onError={(e) => { e.currentTarget.closest("figure")?.remove() }}
+                    />
+                  </figure>
+                ))}
+              </div>
+            </div>
           )}
           <ul className="grid grid-cols-1 gap-1.5 pt-1 sm:grid-cols-2">
             {["Quality-checked before dispatch", "Secure payment on TechPivo Market", "Tracked delivery on every order", "30-day easy returns"].map((h) => (
@@ -590,9 +616,19 @@ export function ProductDetail({
           </div>
           <div className="flex items-baseline gap-2 mt-4 flex-wrap">
             <MarketPrice usd={price} className={`text-3xl font-extrabold ${showSale ? "text-[#EF4444]" : "text-[#0F172A]"}`} />
-            {oldPrice && showSale && <MarketPrice usd={oldPrice} className="text-lg text-slate-400 line-through" />}
+            {oldPrice && showSale && (
+              <span className="flex items-baseline gap-1.5">
+                <MarketPrice usd={oldPrice} className="text-lg text-slate-400 line-through" title="Regular price" />
+                <span className="text-xs text-slate-400">regular price</span>
+              </span>
+            )}
             {showSale && saleEnd.trim() && <SaleCountdown endAt={saleEnd} prefix="Sale ends in" />}
           </div>
+          {showSale && oldPrice && oldPrice > price && (
+            <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg bg-[#ECFDF5] border border-[#A7F3D0] px-2.5 py-1 text-xs font-bold text-[#047857]">
+              You save <MarketPrice usd={Math.round((oldPrice - price) * 100) / 100} /> ({discount > 0 ? `${discount}%` : `${Math.round((1 - price / oldPrice) * 100)}%`} off)
+            </p>
+          )}
           {rewritten.paras.length > 0 && (
             <div className="mt-4">
               <button
@@ -865,6 +901,7 @@ export function ProductDetail({
       <ProductDetailsTabs
         description={p.product_description}
         paras={detailEff.paras}
+        descriptionImages={detailEff.descriptionImages || []}
         specs={[
           { k: "SKU", v: neutralSku(p.id) },
           ...(detailEff.material ? [{ k: "Material", v: detailEff.material }] : []),

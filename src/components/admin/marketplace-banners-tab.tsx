@@ -345,6 +345,24 @@ function SlideExtras({
   onChange: (next: BannerSlide[]) => void
 }) {
   const [extraUrl, setExtraUrl] = useState("")
+  const extraFileRef = useRef<HTMLInputElement>(null)
+  const [extraBusy, setExtraBusy] = useState(false)
+  const uploadExtra = async (file: File) => {
+    if (slides.length >= 10) return
+    setExtraBusy(true)
+    try {
+      const fd = new FormData()
+      fd.append("file", file)
+      const res = await fetch("/api/upload", { method: "POST", body: fd })
+      const data = await res.json().catch(() => null)
+      const url = String(data?.url || data?.path || "")
+      if (res.ok && url) onChange([...slides, { image: url, link: "" }])
+    } catch {
+      // keep the form as-is
+    } finally {
+      setExtraBusy(false)
+    }
+  }
   const move = (i: number, dir: -1 | 1) => {
     const j = i + dir
     if (j < 0 || j >= slides.length) return
@@ -403,6 +421,25 @@ function SlideExtras({
           onChange={(e) => setExtraUrl(e.target.value)}
           placeholder="Paste image URL, then Add"
           className={`${inputCls} min-w-0 flex-1 text-xs`}
+        />
+        <button
+          type="button"
+          disabled={extraBusy}
+          onClick={() => extraFileRef.current?.click()}
+          className={miniBtn + " disabled:opacity-50"}
+        >
+          {extraBusy ? "Uploading..." : "Upload"}
+        </button>
+        <input
+          ref={extraFileRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0]
+            e.target.value = ""
+            if (f) void uploadExtra(f)
+          }}
         />
         <button
           type="button"
@@ -1443,16 +1480,21 @@ export function MarketplaceBannersTab() {
       },
     }))
   const setOccasionPart = (patch: Partial<{ enabled: boolean; links: Record<string, string> }>) =>
-    setBanners((b) => ({
-      ...b,
-      deal_sections: {
-        ...(b.deal_sections ?? EMPTY_DEAL_SECTIONS),
-        occasion: {
-          enabled: patch.enabled ?? b.deal_sections?.occasion?.enabled ?? true,
-          links: { ...(b.deal_sections?.occasion?.links ?? {}), ...(patch.links ?? {}) },
+    setBanners((b) => {
+      const cur = b.deal_sections?.occasion ?? EMPTY_DEAL_SECTIONS.occasion
+      return {
+        ...b,
+        deal_sections: {
+          ...(b.deal_sections ?? EMPTY_DEAL_SECTIONS),
+          occasion: {
+            ...cur,
+            enabled: patch.enabled ?? cur.enabled ?? true,
+            links: { ...(cur.links ?? {}), ...(patch.links ?? {}) },
+            tiles: cur.tiles ?? {},
+          },
         },
-      },
-    }))
+      }
+    })
   const OCCASION_TILES_ADMIN: Array<{ key: string; label: string; fallback: string }> = [
     { key: "gifts", label: "Holiday deals for all", fallback: "/marketplace/shop" },
     { key: "decor", label: "Holiday decor for every room", fallback: "/marketplace/category/home-garden" },

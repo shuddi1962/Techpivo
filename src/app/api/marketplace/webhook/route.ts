@@ -92,7 +92,8 @@ export async function POST(request: NextRequest) {
           (expectedCurrency === "NGN" ? Number(o.total_ngn) : Number(o.total_usd)) ||
           0
         const tol = Math.max(1, expected * 0.01)
-        if (expected > 0 && tx.amount + tol < expected) {
+        // Symmetric amount check (over- or under-charge both flagged).
+        if (expected > 0 && Math.abs(Number(tx.amount) - expected) > tol) {
           await supabase.from("marketplace_orders").update({ paystack_status: "amount_mismatch" }).eq("id", order.id)
           return NextResponse.json({ received: false }, { status: 200 })
         }

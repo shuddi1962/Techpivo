@@ -128,4 +128,64 @@ export function usdToNgnAmount(usd: number): number {
   return usdToNgn(usd)
 }
 
+// ---------------------------------------------------------------------------
+// Charge quote — the single source of truth for the amount the gateway will
+// charge. The checkout route converts the USD total with getMarketRate() on
+// the server; this hook fetches that SAME rate (no-store) so the totals the
+// shopper sees are byte-for-byte the totals Flutterwave shows. Never use the
+// fx-store fallback (1600) on checkout surfaces — that was the "pay ₦167,625
+// but the gateway says ₦173,655" bug.
+// ---------------------------------------------------------------------------
+
+export type ChargeQuote = { currency: string; rate: number; loading: boolean }
+
+let chargeQuoteCache: { currency: string; rate: number; at: number } | null = null
+let chargeQuoteInFlight: Promise<{ currency: string; rate: number }> | null = null
+
+export async function fetchChargeQuote(force = false): Promise<{ currency: string; rate: number }> {
+  if (!force && chargeQuoteCache && Date.now() - chargeQuoteCache.at < 30_000) {
+    return { currency: chargeQuoteCache.currency, rate: chargeQuoteCache.rate }
+  }
+  if (chargeQuoteInFlight) return chargeQuoteInFlight
+  chargeQuoteInFlight = (async () => {
+    try {
+      const res = await fetch("/api/marketplace/charge-quote", { cache: "no-store" })
+      const d = await res.json().catch(() => null)
+      const q = { currency: String(d?.currency || "").toUpperCase().slice(0, 3), rate: Number(d?.rate) || 0 }
+      if (q.currency && q.rate > 0) {
+        chargeQuoteCache = { ...q, at: Date.now() }
+        return q
+      }
+    } catch {
+      // fall through to cache/zero
+    } finally {
+      chargeQuoteInFlight = null
+    }
+    return chargeQuoteCache
+      ? { currency: chargeQuoteCache.currency, rate: chargeQuoteCache.rate }
+      : { currency: "", rate: 0 }
+  })()
+  return chargeQuoteInFlight
+}
+
+/** Live charge quote (payment currency + exact FX rate the checkout route
+ *  will use). `loading` is true only until the first fetch settles. */
+export function useChargeQuote(): ChargeQuote {
+  const [q, setQ] = useState<ChargeQuote>(() =>
+    chargeQuoteCache
+      ? { currency: chargeQuoteCache.currency, rate: chargeQuoteCache.rate, loading: false }
+      : { currency: "", rate: 0, loading: true }
+  )
+  useEffect(() => {
+    let alive = true
+    fetchChargeQuote().then((r) => {
+      if (alive) setQ({ currency: r.currency, rate: r.rate, loading: false })
+    })
+    return () => {
+      alive = false
+    }
+  }, [])
+  return q
+}
+
 export { getLiveNgnRate, getLiveRate, usdToNgn }

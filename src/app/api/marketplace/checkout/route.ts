@@ -117,6 +117,14 @@ export async function POST(request: NextRequest) {
     // order but never changes the USD order total — no double conversion.
     const displayCurrency = String(body?.display_currency || "USD").toUpperCase().slice(0, 3)
     const fxRate = Number(body?.fx_rate ?? 1) || 1
+    // The exact quote the shopper was shown (from /api/marketplace/charge-quote).
+    // When it agrees with the server's own rate (within 1%) it WINS — the
+    // gateway then charges the identical figure the Pay button displayed.
+    const clientRateRaw = Number(body?.client_rate)
+    const clientRate = Number.isFinite(clientRateRaw) && clientRateRaw > 0 && clientRateRaw < 1e7 ? clientRateRaw : 0
+    // Shipping fee the shopper was shown — the charge can never exceed it.
+    const clientShipRaw = Number(body?.shipping_fee_usd)
+    const clientShipUsd = Number.isFinite(clientShipRaw) && clientShipRaw >= 0 && clientShipRaw < 100000 ? clientShipRaw : null
 
     const supabase = await createClient()
     const ids = [...new Set(items.map((i) => String(i.id)).filter(Boolean))].slice(0, 50)
@@ -228,7 +236,10 @@ export async function POST(request: NextRequest) {
       const cjPid = (p as { cj_pid?: string }).cj_pid || null
       if (wantVid && cjPid) {
         const liveCost = variantMap.get(wantVid)
-        if (liveCost != null && liveCost > 0) unit = withMargin(liveCost)
+        // Never charge MORE than the listed price — a supplier cost move can
+        // shrink our margin but can't push the total above what the shopper
+        // saw on the Pay button (displayed = charged, always).
+        if (liveCost != null && liveCost > 0) unit = Math.min(withMargin(liveCost), base)
         // The shopper picked this variant — keep it whatever the price
         // lookup did, otherwise the order can never be fulfilled.
         vid = wantVid
@@ -330,6 +341,10 @@ export async function POST(request: NextRequest) {
       shippingUsd = opt?.feeUsd ?? 5
       shipEta = opt?.eta || shipEta
     }
+    // Never charge more shipping than the shopper was shown: a CJ re-quote
+    // landing higher (or a courier→standard fallback) can't push the total
+    // above the Pay figure on screen. A cheaper re-quote still wins.
+    if (clientShipUsd != null) shippingUsd = Math.min(shippingUsd, clientShipUsd)
     const totalUsd = Math.max(0, Math.round((subtotal - discountUsd + shippingUsd) * 100) / 100)
 
     // USD is the ORDER BASE currency (prices are stored in USD). The gateway
@@ -346,9 +361,16 @@ export async function POST(request: NextRequest) {
     // merged over the live feed) — the gateway charge must equal the total
     // the shopper was shown, never a second, different FX source.
     const chargeQuote = await getMarketRate(payCurrency).catch(() => ({ rate: payCurrency === "USD" ? 1 : payCurrency === "NGN" ? 1600 : 1 }))
-    const ngnQuote = payCurrency === "NGN" ? chargeQuote : await getMarketRate("NGN").catch(() => ({ rate: 1600 }))
-    const chargeAmount = payCurrency === "USD" ? totalUsd : Math.round(totalUsd * chargeQuote.rate * 100) / 100
-    const totalNgn = Math.round(totalUsd * (payCurrency === "NGN" ? chargeQuote.rate : ngnQuote.rate) * 100) / 100
+    // Prefer the rate the shopper was shown when it agrees with the server
+    // quote (within 1%) — that is the ONLY way the payment page figure can
+    // be byte-identical to the Pay button. Wider drift = server quote wins
+    // (an old/rigged rate can never be honored).
+    const serverRate = chargeQuote.rate
+    const rateMatches = clientRate > 0 && serverRate > 0 && Math.abs(clientRate - serverRate) <= serverRate * 0.01
+    const chargeRate = rateMatches ? clientRate : serverRate
+    const ngnQuote = payCurrency === "NGN" ? { rate: chargeRate } : await getMarketRate("NGN").catch(() => ({ rate: 1600 }))
+    const chargeAmount = payCurrency === "USD" ? totalUsd : Math.round(totalUsd * chargeRate * 100) / 100
+    const totalNgn = Math.round(totalUsd * (payCurrency === "NGN" ? chargeRate : ngnQuote.rate) * 100) / 100
     const baseRow = {
       email,
       items: lines,
@@ -444,6 +466,7 @@ export async function POST(request: NextRequest) {
         currency: "USD",
         payment_currency: payCurrency,
         payment_amount: chargeAmount,
+        charge_rate: chargeRate,
         coupon_code: couponCode,
         discount_usd: discountUsd,
       })

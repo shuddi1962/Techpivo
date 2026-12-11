@@ -124,6 +124,9 @@ export function CartPage() {
 
   const discountUsd = coupon ? Math.min(subtotal, coupon.discountUsd) : 0
   const totalUsd = Math.max(0, subtotal - discountUsd + shipping)
+  // Free-shipping meter only when store Standard is actually selectable;
+  // with supplier-courier-only options the flat promise would be a lie.
+  const showFreeMeter = shownOptions.some((o) => o.id === "standard")
 
   if (loading) {
     return (
@@ -155,7 +158,13 @@ export function CartPage() {
             <ArrowLeft className="h-4 w-4" /> Continue shopping
           </Link>
         </div>
-        {subtotal < FREE_SHIP_THRESHOLD_USD ? (
+        {!showFreeMeter ? (
+          <div className="mb-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3">
+            <p className="text-xs text-slate-600">
+              <strong className="text-[#0F172A]">Live courier rates</strong> for your address — tracked, and one fee covers your whole order.
+            </p>
+          </div>
+        ) : subtotal < FREE_SHIP_THRESHOLD_USD ? (
           <div className="mb-3 rounded-xl bg-[#FFFBEB] border border-[#FED7AA] p-3">
             <p className="text-xs text-slate-600">Add <MarketPrice usd={FREE_SHIP_THRESHOLD_USD - subtotal} className="font-bold text-[#0F172A]" /> more for <strong className="text-[#10B981]">FREE Standard shipping</strong></p>
             <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#FDEBD3]">
@@ -232,7 +241,7 @@ export function CartPage() {
               <MarketPrice usd={shipping} className="font-semibold text-[#0F172A]" />
             )}
           </div>
-          {shipping > 0 && <p className="text-[11px] text-slate-400">Free shipping on orders over <MarketPrice usd={FREE_SHIP_THRESHOLD_USD} />.</p>}
+          {shipping > 0 && showFreeMeter && <p className="text-[11px] text-slate-400">Free shipping on orders over <MarketPrice usd={FREE_SHIP_THRESHOLD_USD} />.</p>}
           <div className="border-t border-[#E2E8F0] pt-2 flex justify-between items-baseline">
             <span className="text-sm font-bold text-[#0F172A]">Total</span>
             <span className="text-right">

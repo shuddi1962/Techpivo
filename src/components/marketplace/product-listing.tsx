@@ -9,6 +9,7 @@ import { priceOf, discountOf, type StoreProduct } from "@/lib/marketplace-catalo
 import { ProductCard } from "./product-card"
 import { EMPTY_FILTERS, FilterSidebar, applyFilters, countActiveFilters, type FilterValue } from "./filter-sidebar"
 import { MarketMerchProvider, type MarketMerchState } from "./market-flags"
+import { useBodyScrollLock } from "@/lib/use-body-scroll-lock"
 
 type Sort = "popular" | "newest" | "price-asc" | "price-desc" | "discount" | "rating"
 
@@ -58,6 +59,7 @@ function ListingBody({ products, defaultSort, emptyHint }: { products: StoreProd
   const [filters, setFilters] = useState<FilterValue>(EMPTY_FILTERS)
   const [sort, setSort] = useState<Sort>(defaultSort)
   const [drawer, setDrawer] = useState(false)
+  useBodyScrollLock(drawer)
   const [wishlist, setWishlist] = useState<Record<string, boolean>>(() => readWish())
   const [justAdded, setJustAdded] = useState<Record<string, boolean>>({})
 
@@ -193,7 +195,7 @@ function ListingBody({ products, defaultSort, emptyHint }: { products: StoreProd
       {drawer && (
         <div className="fixed inset-0 z-[60] lg:hidden" role="dialog" aria-modal="true" aria-label="Product filters">
           <div className="absolute inset-0 bg-black/50" onClick={() => setDrawer(false)} />
-          <div className="absolute inset-y-0 left-0 w-[86vw] max-w-sm overflow-y-auto bg-[#F8FAFC] p-4">
+          <div className="absolute inset-y-0 left-0 w-[86vw] max-w-sm overflow-y-auto overscroll-contain bg-[#F8FAFC] p-4">
             <FilterSidebar
               value={filters}
               onChange={setFilters}

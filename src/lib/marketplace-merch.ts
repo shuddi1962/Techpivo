@@ -16,7 +16,7 @@ export const MARKETPLACE_MERCH_KEY = "marketplace_merch"
 export const MARKET_MERCH_GLOBAL_KEY = "_global"
 
 export interface MerchFlags {
-  /** Show the -% badge + strikethrough when prices differ. Default false (opt-in per product). */
+  /** Show the -% badge + strikethrough when prices differ. Default true (opt-out with sale:false). */
   sale?: boolean
   /** Discount percentage to show (computes the struck-through price from sale_price when set). */
   sale_pct?: number
@@ -37,7 +37,10 @@ export function productDiscount(
 ): Discount {
   const merchPct = salePctOf(merch, productId)
   const productPct = p.sale_pct != null && Number.isFinite(p.sale_pct) && p.sale_pct > 0 && p.sale_pct < 100 ? Math.round(p.sale_pct) : null
-  const optedIn = merch?.[productId]?.sale === true || merchPct > 0 || productPct != null
+  // Default ON (opt-OUT via sale:false) — every product with a genuine price
+  // drop shows its badge + slash, matching saleBadgeOn's documented rule.
+  // Explicit admin sale_pct still wins over the derived gap.
+  const optedIn = merch?.[productId]?.sale !== false
   const pct = productPct ?? merchPct
   // Only compute a discount from the price difference when the product is
   // explicitly opted in — otherwise every oldPrice > sale_price row would

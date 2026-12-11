@@ -75,7 +75,10 @@ export async function POST(request: NextRequest) {
       (expectedCurrency === "NGN" ? Number(o.total_ngn) : Number(o.total_usd)) ||
       0
     const tol = Math.max(1, expected * 0.01)
-    if (expected > 0 && tx.amount + tol < expected) {
+    // Symmetric: the gateway figure must match the recorded charge in BOTH
+    // directions — an overcharge is as wrong as an undercharge (this is what
+    // let the "Pay ₦167,625 / NGN 173,655" drift pass unnoticed).
+    if (expected > 0 && Math.abs(Number(tx.amount) - expected) > tol) {
       await supabase.from("marketplace_orders").update({ paystack_status: "amount_mismatch" }).eq("id", order.id)
       return NextResponse.json({ paid: false, status: "amount_mismatch" })
     }

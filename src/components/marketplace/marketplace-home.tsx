@@ -1238,7 +1238,11 @@ export function MarketplaceHome() {
         {/* Shop by occasion - holiday / gifting tiles carousel */}
         {banners.deal_sections?.occasion?.enabled !== false && (
           <ErrorBoundary fallback={<div />}>
-            <OccasionTilesRail products={dealSplit.tilePool} links={banners.deal_sections?.occasion?.links} />
+            <OccasionTilesRail
+              products={dealSplit.tilePool}
+              links={banners.deal_sections?.occasion?.links}
+              tiles={banners.deal_sections?.occasion?.tiles}
+            />
           </ErrorBoundary>
         )}
 

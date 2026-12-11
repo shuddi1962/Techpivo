@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ChevronRight, Clock, ImagePlus, LayoutGrid, Plus, Save, Settings2, Trash2, X, Zap, Flame } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { marketBtnPrimaryCls, marketBtnDarkCls, MarketBadge, MarketField, MarketLoading, MarketModal, MarketPageBar } from "@/components/admin/marketplace-ui"
-import { cleanBannerLink, isoToLocalInput, type DealSectionsSettings, type PromoSlide, type FlashSection, type TimedDealSection } from "@/lib/marketplace-banners"
+import { cleanBannerLink, isoToLocalInput, OCCASION_TILE_META, type DealSectionsSettings, type PromoSlide, type FlashSection, type TimedDealSection, type OccasionTileOverride } from "@/lib/marketplace-banners"
 import { marketImage } from "@/lib/marketplace-images"
 import { cn } from "@/lib/utils"
 
@@ -740,13 +740,14 @@ function PromoCarouselEditor({
               />
             </label>
             <label className="block">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Banner image URL</span>
-              <input
-                value={editing.image}
-                onChange={(e) => upsertSlide({ ...editing, image: e.target.value.trim() })}
-                placeholder="https://…"
-                className={`${inputCls} text-xs mt-1`}
-              />
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Banner image (paste URL or Upload)</span>
+              <div className="mt-1">
+                <ImageUploadField
+                  value={editing.image}
+                  onChange={(url) => upsertSlide({ ...editing, image: url })}
+                  placeholder="https://... or Upload"
+                />
+              </div>
             </label>
             <label className="block">
               <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Slide links to</span>
@@ -844,6 +845,301 @@ function PromoCarouselEditor({
 }
 
 // ---------------------------------------------------------------------------
+// Image field: paste a URL OR upload a file (same /api/upload pipeline as the
+// Banners tab) — the user asked for both on every banner input.
+// ---------------------------------------------------------------------------
+function ImageUploadField({
+  value,
+  onChange,
+  placeholder,
+}: {
+  value: string
+  onChange: (url: string) => void
+  placeholder?: string
+}) {
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState("")
+  const upload = async (file: File) => {
+    setBusy(true)
+    setErr("")
+    try {
+      const fd = new FormData()
+      fd.append("file", file)
+      const res = await fetch("/api/upload", { method: "POST", body: fd })
+      const data = await res.json().catch(() => null)
+      const url = String(data?.url || data?.path || "")
+      if (!res.ok || !url) throw new Error(data?.error || "Upload failed")
+      onChange(url)
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Upload failed")
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div>
+      <div className="flex gap-1.5">
+        <input
+          value={value}
+          onChange={(e) => onChange(e.target.value.trim())}
+          placeholder={placeholder || "Paste image URL, or Upload"}
+          className={`${inputCls} text-xs`}
+        />
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => fileRef.current?.click()}
+          className="shrink-0 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+        >
+          {busy ? "Uploading..." : "Upload"}
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0]
+            e.target.value = ""
+            if (f) void upload(f)
+          }}
+        />
+      </div>
+      {err && <p className="mt-1 text-[11px] text-red-600">{err}</p>}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Occasion tiles editor (Image 1) - the holiday/gifting tiles rail on the
+// homepage. Per tile: show/hide, eyebrow, title, sub, gradient colours,
+// layout, destination link and pinned product photos.
+// ---------------------------------------------------------------------------
+function OccasionTilesEditor({
+  occasion,
+  onChange,
+}: {
+  occasion: NonNullable<DealSectionsSettings["occasion"]>
+  onChange: (patch: Partial<NonNullable<DealSectionsSettings["occasion"]>>) => void
+}) {
+  const [openKey, setOpenKey] = useState<string>(OCCASION_TILE_META[0]?.key || "")
+  const tiles = occasion.tiles || {}
+  const links = occasion.links || {}
+
+  const setTile = (key: string, patch: Partial<OccasionTileOverride>) => {
+    const cur = { ...(tiles[key] || {}) }
+    const next = { ...cur, ...patch }
+    for (const k of Object.keys(next) as Array<keyof OccasionTileOverride>) {
+      const v = next[k]
+      if (v === undefined || v === "" || (Array.isArray(v) && v.length === 0)) delete next[k]
+    }
+    const out = { ...tiles }
+    if (Object.keys(next).length === 0) delete out[key]
+    else out[key] = next
+    onChange({ tiles: out })
+  }
+  const setLink = (key: string, raw: string) => {
+    const out = { ...links }
+    const v = raw.trim().slice(0, 500)
+    if (v) out[key] = v
+    else delete out[key]
+    onChange({ links: out })
+  }
+  const setImages = (key: string, imgs: string[]) => setTile(key, { images: imgs.filter(Boolean).slice(0, 4) })
+
+  return (
+    <div className="rounded-xl border bg-white p-4 space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <LayoutGrid className="h-5 w-5 shrink-0 text-amber-600" />
+          <div>
+            <p className="text-sm font-semibold text-slate-900">Occasion tiles — Shop gifts by category</p>
+            <p className="text-[11px] text-slate-500">
+              Image 1 — the swipeable holiday tiles. Edit every card: text, colours, product photos, link, or hide it. Photos left empty pull live products automatically.
+            </p>
+          </div>
+        </div>
+        <label className="flex shrink-0 items-center gap-2 text-xs font-semibold text-slate-600">
+          <input
+            type="checkbox"
+            checked={occasion.enabled !== false}
+            onChange={(e) => onChange({ enabled: e.target.checked })}
+            className="h-4 w-4 rounded border-slate-300"
+          />
+          Show on homepage
+        </label>
+      </div>
+
+      <div className="space-y-2">
+        {OCCASION_TILE_META.map((meta) => {
+          const t = tiles[meta.key] || {}
+          const open = openKey === meta.key
+          const hidden = t.enabled === false
+          return (
+            <div key={meta.key} className={`rounded-lg border ${hidden ? "border-slate-200 bg-slate-50/60" : "border-slate-200"} overflow-hidden`}>
+              <button
+                type="button"
+                onClick={() => setOpenKey(open ? "" : meta.key)}
+                className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left"
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <span
+                    className="h-6 w-6 shrink-0 rounded"
+                    style={{ background: `linear-gradient(160deg, ${t.bg1 || meta.fallbackB1} 0%, ${t.bg2 || meta.fallbackB2} 100%)` }}
+                  />
+                  <span className="truncate text-xs font-bold text-slate-800">{t.title || meta.label}</span>
+                  {hidden && <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-500">Hidden</span>}
+                </span>
+                <ChevronRight className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${open ? "rotate-90" : ""}`} />
+              </button>
+              {open && (
+                <div className="space-y-2.5 border-t border-slate-100 bg-white px-3 pb-3 pt-2.5">
+                  <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+                    <input
+                      type="checkbox"
+                      checked={t.enabled !== false}
+                      onChange={(e) => setTile(meta.key, { enabled: e.target.checked })}
+                      className="h-4 w-4 rounded border-slate-300"
+                    />
+                    Show this tile
+                  </label>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <label className="block">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Eyebrow (small line above title)</span>
+                      <input
+                        value={t.eyebrow ?? ""}
+                        onChange={(e) => setTile(meta.key, { eyebrow: e.target.value })}
+                        placeholder="e.g. Shop gifts by category"
+                        maxLength={60}
+                        className={`${inputCls} text-xs mt-1`}
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Title</span>
+                      <input
+                        value={t.title ?? ""}
+                        onChange={(e) => setTile(meta.key, { title: e.target.value })}
+                        placeholder={meta.label}
+                        maxLength={60}
+                        className={`${inputCls} text-xs mt-1`}
+                      />
+                    </label>
+                  </div>
+                  <label className="block">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Sub-line (optional)</span>
+                    <input
+                      value={t.sub ?? ""}
+                      onChange={(e) => setTile(meta.key, { sub: e.target.value })}
+                      maxLength={80}
+                      className={`${inputCls} text-xs mt-1`}
+                    />
+                  </label>
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    <label className="block">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Heading colour (from)</span>
+                      <input
+                        type="color"
+                        value={t.bg1 || meta.fallbackB1}
+                        onChange={(e) => setTile(meta.key, { bg1: e.target.value })}
+                        className="h-8 w-full mt-1 rounded border border-slate-200 bg-white"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Heading colour (to)</span>
+                      <input
+                        type="color"
+                        value={t.bg2 || meta.fallbackB2}
+                        onChange={(e) => setTile(meta.key, { bg2: e.target.value })}
+                        className="h-8 w-full mt-1 rounded border border-slate-200 bg-white"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Photo layout</span>
+                      <select
+                        value={t.layout || ""}
+                        onChange={(e) => setTile(meta.key, { layout: (e.target.value || undefined) as OccasionTileOverride["layout"] })}
+                        className={`${inputCls} text-xs mt-1`}
+                      >
+                        <option value="">Default (one big photo)</option>
+                        <option value="hero">Hero photo</option>
+                        <option value="grid">2×2 photo grid</option>
+                      </select>
+                    </label>
+                  </div>
+                  <label className="block">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Card links to</span>
+                    <input
+                      value={links[meta.key] ?? ""}
+                      onChange={(e) => setLink(meta.key, e.target.value)}
+                      placeholder={meta.fallbackLink}
+                      className={`${inputCls} text-xs mt-1`}
+                    />
+                  </label>
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                        Product photos (up to 4 — empty = live catalogue photos)
+                      </span>
+                      {(t.images || []).length < 4 && (
+                        <button
+                          type="button"
+                          onClick={() => setImages(meta.key, [...(t.images || []), ""])}
+                          className="text-[11px] font-bold text-amber-600 hover:text-amber-700"
+                        >
+                          + Add photo
+                        </button>
+                      )}
+                    </div>
+                    <div className="mt-1 space-y-1.5">
+                      {(t.images || []).map((img, i) => (
+                        <div key={i} className="flex items-center gap-1.5">
+                          <ImageUploadField
+                            value={img}
+                            onChange={(url) => setImages(meta.key, (t.images || []).map((x, j) => (j === i ? url : x)))}
+                            placeholder="https://... product photo"
+                          />
+                          <button
+                            type="button"
+                            aria-label="Remove photo"
+                            onClick={() => setImages(meta.key, (t.images || []).filter((_, j) => j !== i))}
+                            className="shrink-0 rounded p-1 text-slate-400 hover:text-red-600"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                      ))}
+                      {(t.images || []).length === 0 && (
+                        <p className="text-[11px] text-slate-400 italic">Using automatic product photos from the live catalogue.</p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const outTiles = { ...tiles }
+                        delete outTiles[meta.key]
+                        const outLinks = { ...links }
+                        delete outLinks[meta.key]
+                        onChange({ tiles: outTiles, links: outLinks })
+                      }}
+                      className="rounded border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-500 hover:text-red-600"
+                    >
+                      Reset this tile to default
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
 export function MarketplacePromotionalSectionsTab() {
   const [banners, setBanners] = useState<any>(null)
   const [loading, setLoading] = useState(true)
@@ -870,6 +1166,7 @@ export function MarketplacePromotionalSectionsTab() {
   const lightning = (deal.lightning || {}) as TimedDealSection
   const clearance = (deal.clearance || {}) as TimedDealSection
   const carousel = (deal.promoCarousel || { enabled: true, title: "Shop gifts by category", link: "/marketplace/shop", autoplay: true, intervalSec: 6, slides: [] })
+  const occasion = (deal.occasion || { enabled: true, links: {}, tiles: {} }) as NonNullable<DealSectionsSettings["occasion"]>
 
   const save = async () => {
     setSaving(true)
@@ -919,6 +1216,14 @@ export function MarketplacePromotionalSectionsTab() {
       ...b,
       deal_sections: { ...(b.deal_sections || {}), promoCarousel: { ...(b.deal_sections?.promoCarousel || {}), ...p } },
     }))
+  const mergeOccasion = (p: Partial<NonNullable<DealSectionsSettings["occasion"]>>) =>
+    setBanners((b: any) => ({
+      ...b,
+      deal_sections: {
+        ...(b.deal_sections || {}),
+        occasion: { enabled: true, links: {}, tiles: {}, ...(b.deal_sections?.occasion || {}), ...p },
+      },
+    }))
 
   return (
     <div className="w-full space-y-3">
@@ -953,6 +1258,9 @@ export function MarketplacePromotionalSectionsTab() {
 
       {/* 2 Promotional carousel */}
       <PromoCarouselEditor section={carousel} onChange={mergeCarousel} />
+
+      {/* 2b Occasion tiles (holiday / gifting rail) */}
+      <OccasionTilesEditor occasion={occasion} onChange={mergeOccasion} />
 
       {/* 3 Lightning / Clearance */}
       <div className="grid gap-3 sm:grid-cols-2">

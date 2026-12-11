@@ -10,7 +10,7 @@ import { Loader2, Lock, ShieldCheck } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { getCart, useMarketCart } from "@/lib/marketplace-cart"
 import { marketImage } from "@/lib/marketplace-images"
-import { useMarketCurrency, useFxRate } from "@/lib/marketplace-pricing"
+import { useMarketCurrency, useFxRate, useChargeQuote, formatMarketPrice, MARKET_CURRENCIES, type MarketCurrency } from "@/lib/marketplace-pricing"
 import { MarketPrice } from "./market-price"
 import { ModalShell } from "./modal-shell"
 import { CouponBox } from "./coupon-box"
@@ -37,6 +37,14 @@ function CheckoutModalBody({ onClose }: { onClose: () => void }) {
   const cart = useMarketCart()
   const currency = useMarketCurrency()
   const rate = useFxRate(currency)
+  // The EXACT quote the checkout route will charge (payment currency + FX
+  // rate from the server). The totals below convert with THIS rate so the
+  // Pay figure equals the Flutterwave figure to the kobo.
+  const quote = useChargeQuote()
+  const chargeCur: MarketCurrency = MARKET_CURRENCIES.includes(quote.currency as MarketCurrency)
+    ? (quote.currency as MarketCurrency)
+    : currency
+  const chargeRate = quote.rate > 0 ? quote.rate : rate
   const [rows, setRows] = useState<Row[]>([])
   const [loading, setLoading] = useState(true)
   const [paying, setPaying] = useState(false)
@@ -179,6 +187,10 @@ function CheckoutModalBody({ onClose }: { onClose: () => void }) {
           // Display-only record (see checkout route): never changes the total.
           display_currency: currency,
           fx_rate: rate,
+          // The exact quote the totals above were converted with — the server
+          // charges at this rate so the payment page shows the identical figure.
+          client_rate: chargeRate,
+          shipping_fee_usd: shipping,
         }),
       })
       const data = await res.json().catch(() => null)
@@ -319,14 +331,14 @@ function CheckoutModalBody({ onClose }: { onClose: () => void }) {
                 {l.variant?.label && <span className="block truncate text-[11px] text-slate-400">{l.variant.label}</span>}
               </span>
               <span className="whitespace-nowrap text-[13px] font-bold text-[#0F172A]">
-                <MarketPrice usd={Number(l.product!.sale_price ?? l.product!.original_price ?? 0) * l.qty} />
+                <MarketPrice usd={Number(l.product!.sale_price ?? l.product!.original_price ?? 0) * l.qty} rate={chargeRate} currency={chargeCur} />
               </span>
             </li>
           ))}
         </ul>
         <div className="flex justify-between border-t border-[#E2E8F0] pt-2 text-sm text-slate-600">
           <span>Subtotal</span>
-          <MarketPrice usd={subtotal} className="font-semibold text-[#0F172A]" />
+          <MarketPrice usd={subtotal} rate={chargeRate} currency={chargeCur} className="font-semibold text-[#0F172A]" />
         </div>
         <CouponBox
           subtotal={subtotal}
@@ -339,32 +351,38 @@ function CheckoutModalBody({ onClose }: { onClose: () => void }) {
         {discountUsd > 0 && (
           <div className="flex justify-between text-sm text-[#047857]">
             <span>Discount{coupon ? ` (${coupon.code})` : ""}</span>
-            <span className="font-semibold">-<MarketPrice usd={discountUsd} /></span>
+            <span className="font-semibold">-<MarketPrice usd={discountUsd} rate={chargeRate} currency={chargeCur} /></span>
           </div>
         )}
         <div className="flex justify-between text-sm text-slate-600">
           <span>Shipping{activePick ? ` (${activePick.name})` : ""}</span>
-          {shipping === 0 ? <span className="font-semibold text-[#0F172A]">FREE</span> : <MarketPrice usd={shipping} className="font-semibold text-[#0F172A]" />}
+          {shipping === 0 ? <span className="font-semibold text-[#0F172A]">FREE</span> : <MarketPrice usd={shipping} rate={chargeRate} currency={chargeCur} className="font-semibold text-[#0F172A]" />}
         </div>
         <div className="flex items-baseline justify-between">
           <span className="text-sm font-bold text-[#0F172A]">Total</span>
           <span className="text-right">
-            <MarketPrice usd={totalUsd} className="block text-2xl font-extrabold text-[#0F172A]" />
+            <MarketPrice usd={totalUsd} rate={chargeRate} currency={chargeCur} className="block text-2xl font-extrabold text-[#0F172A]" />
             <span className="block text-xs text-slate-500">
-              {currency === "USD" ? "Order total in USD" : `Converted at the live rate`}
+              {chargeCur === "USD"
+                ? "Order total in USD — exactly what the payment page charges"
+                : `Charged at 1 USD = ${chargeRate.toLocaleString()} ${chargeCur} · the payment page shows this exact figure${
+                    currency !== chargeCur ? ` (≈ ${formatMarketPrice(totalUsd, rate, currency)} in ${currency})` : ""
+                  }`}
             </span>
           </span>
         </div>
         <button
           type="button"
           onClick={pay}
-          disabled={paying || lines.length === 0}
+          disabled={paying || lines.length === 0 || quote.loading}
           className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0B0F19] py-3.5 text-sm font-bold text-white transition-all hover:bg-black active:scale-[0.99] disabled:opacity-60"
         >
           {paying ? (
             <><Loader2 className="h-4 w-4 animate-spin" /> Starting payment...</>
+          ) : quote.loading ? (
+            <><Loader2 className="h-4 w-4 animate-spin" /> Confirming today&apos;s rate...</>
           ) : (
-            <><Lock className="h-4 w-4" /> Pay <MarketPrice usd={totalUsd} /></>
+            <><Lock className="h-4 w-4" /> Pay <MarketPrice usd={totalUsd} rate={chargeRate} currency={chargeCur} /></>
           )}
         </button>
         <p className="flex items-center justify-center gap-1.5 text-[11px] font-medium text-[#94A3B8]">

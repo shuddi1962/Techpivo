@@ -298,13 +298,18 @@ const [showBackToTop, setShowBackToTop] = useState(false)
     }
   }, [])
 
-  // Prevent background scroll while the mobile drawer is open.
+  // Prevent background scroll while the mobile drawer is open. Also block
+  // scroll-chaining (overscroll) — a swipe inside the drawer used to leak
+  // through to the page below it on iOS.
   useEffect(() => {
     if (!open) return
     const prev = document.body.style.overflow
+    const prevOver = document.body.style.overscrollBehavior
     document.body.style.overflow = "hidden"
+    document.body.style.overscrollBehavior = "none"
     return () => {
       document.body.style.overflow = prev
+      document.body.style.overscrollBehavior = prevOver
     }
   }, [open])
 
@@ -663,7 +668,7 @@ const [showBackToTop, setShowBackToTop] = useState(false)
           />
         )}
         <nav
-          className={`fixed top-0 left-0 z-[70] h-full w-[92%] max-w-[380px] overflow-y-auto bg-white shadow-2xl transform transition-transform duration-300 ease-out ${open ? "translate-x-0 opacity-100" : "-translate-x-full opacity-0 pointer-events-none"}`}
+          className={`fixed top-0 bottom-0 left-0 z-[70] w-[92%] max-w-[380px] overflow-y-auto overscroll-contain bg-white shadow-2xl transform transition-transform duration-300 ease-out ${open ? "translate-x-0 opacity-100" : "-translate-x-full opacity-0 pointer-events-none"}`}
           aria-label="Marketplace mobile"
           style={{ touchAction: "pan-y" }}
         >

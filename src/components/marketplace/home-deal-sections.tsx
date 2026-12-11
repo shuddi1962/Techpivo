@@ -14,7 +14,7 @@ import {
   Zap,
 } from "lucide-react"
 import type { DemoProduct } from "@/lib/marketplace"
-import type { PromoSlide } from "@/lib/marketplace-banners"
+import type { PromoSlide, OccasionTileOverride } from "@/lib/marketplace-banners"
 import { addToCart } from "@/lib/marketplace-cart"
 import { openCartPopup } from "@/lib/marketplace-events"
 import { marketImage } from "@/lib/marketplace-images"
@@ -447,36 +447,53 @@ function OccasionTileCard({
 export function OccasionTilesRail({
   products,
   links,
+  tiles: tileOverrides,
 }: {
   products: DemoProduct[]
   /** Admin override: tile key -> destination URL. */
   links?: Record<string, string>
+  /** Admin override: tile key -> text/colour/photo/visibility edits. */
+  tiles?: Record<string, OccasionTileOverride>
 }) {
   const railRef = useRef<HTMLDivElement>(null)
-  const imgsByTile = useMemo(() => {
-    const out = new Map<string, string[]>()
-    for (const tile of OCCASION_TILES) {
-      const byDept = products.filter((p) => p.category_slug === tile.deptSlug && p.image)
-      const fallback = products.filter((p) => p.image)
-      out.set(tile.key, (byDept.length ? byDept : fallback).slice(0, 4).map((p) => p.image))
+  const merged = useMemo(() => {
+    const out: Array<{ tile: OccasionTile; imgs: string[] }> = []
+    for (const t of OCCASION_TILES) {
+      const o = tileOverrides?.[t.key]
+      if (o && o.enabled === false) continue
+      const tile: OccasionTile = {
+        ...t,
+        href: (links?.[t.key] || "").trim() || t.href,
+        eyebrow: o && o.eyebrow !== undefined ? o.eyebrow : t.eyebrow,
+        title: o && o.title !== undefined && o.title.trim() ? o.title : t.title,
+        sub: o && o.sub !== undefined ? o.sub : t.sub,
+        layout: o?.layout === "grid" || o?.layout === "hero" ? o.layout : t.layout,
+        bg:
+          o?.bg1 && o?.bg2
+            ? `linear-gradient(160deg, ${o.bg1} 0%, ${o.bg2} 100%)`
+            : o?.bg1
+              ? `linear-gradient(160deg, ${o.bg1} 0%, ${o.bg1} 100%)`
+              : t.bg,
+      }
+      // Photos: pinned admin picks first, else auto from the catalogue pool
+      // (that department's products, falling back to any product photo).
+      let imgs = (o?.images || []).filter(Boolean)
+      if (imgs.length === 0) {
+        const byDept = products.filter((p) => p.category_slug === t.deptSlug && p.image)
+        const fallback = products.filter((p) => p.image)
+        imgs = (byDept.length ? byDept : fallback).slice(0, 4).map((p) => p.image)
+      }
+      out.push({ tile, imgs: imgs.slice(0, 4) })
     }
     return out
-  }, [products])
-  const tiles = useMemo(
-    () =>
-      OCCASION_TILES.map((t) => {
-        const override = links?.[t.key]
-        return typeof override === "string" && override.trim() ? { ...t, href: override.trim() } : t
-      }),
-    [links],
-  )
-  if (products.length === 0) return null
+  }, [products, links, tileOverrides])
+  if (merged.length === 0) return null
 
   return (
     <section aria-label="Shop by occasion" className="w-full">
       <SwipeRail railRef={railRef} label="occasion deals" step={260} autoMs={6500}>
-        {tiles.map((tile) => (
-          <OccasionTileCard key={tile.key} tile={tile} imgs={imgsByTile.get(tile.key) || []} />
+        {merged.map(({ tile, imgs }) => (
+          <OccasionTileCard key={tile.key} tile={tile} imgs={imgs} />
         ))}
       </SwipeRail>
     </section>
@@ -826,9 +843,6 @@ function PromoSlideCard({ s, byId }: { s: PromoSlide; byId: Map<string, DemoProd
             {s.ctaText || "Shop now"}
             <ChevronRight className="h-3.5 w-3.5" />
           </button>
-          {s.products.length > 0 && (
-            <span className="text-[10px] text-slate-400">{s.products.length} item{s.products.length !== 1 ? "s" : ""}</span>
-          )}
         </div>
       </div>
     </Link>

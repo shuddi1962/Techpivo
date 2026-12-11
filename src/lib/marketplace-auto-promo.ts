@@ -117,14 +117,17 @@ export async function runAutoPromoRotation(opts?: { force?: boolean }): Promise<
 
   // ---- 1. collect every ended promo for restore ----
   const nowIso = new Date().toISOString()
-  const { data: ended } = await admin
-    .from("marketplace_product_promos")
-    .select("id,product_id,base_price,base_original_price")
-    .lt("ends_at", nowIso)
-    .limit(2000)
-  for (const row of (ended || []) as AutoPromoRow[]) {
-    restoreList.push({ id: row.id, product_id: row.product_id, base_price: row.base_price, base_original_price: row.base_original_price })
-    report.restored++
+  for (let page = 0; page < 3; page++) {
+    const { data: ended } = await admin
+      .from("marketplace_product_promos")
+      .select("id,product_id,base_price,base_original_price")
+      .lt("ends_at", nowIso)
+      .range(page * 1000, page * 1000 + 999)
+    for (const row of (ended || []) as AutoPromoRow[]) {
+      restoreList.push({ id: row.id, product_id: row.product_id, base_price: row.base_price, base_original_price: row.base_original_price })
+      report.restored++
+    }
+    if (!ended || ended.length < 1000) break
   }
 
   if (!s.enabled && !opts?.force) {
@@ -161,16 +164,33 @@ export async function runAutoPromoRotation(opts?: { force?: boolean }): Promise<
   }
 
   // ---- 4. candidates: costed, sellable, not already on promo ----
-  const { data: promoRows } = await admin.from("marketplace_product_promos").select("product_id").gt("ends_at", nowIso).limit(5000)
-  const already = new Set((promoRows || []).map((r: { product_id: string }) => String(r.product_id)))
-  const { data: rows } = await admin
-    .from("affiliate_products")
-    .select("id,sale_price,original_price,cost_usd,shipping_cost_usd,category_slug,stock,clicks")
-    .eq("is_active", true)
-    .not("cost_usd", "is", null)
-    .gt("cost_usd", 0)
-    .order("clicks", { ascending: false, nullsFirst: false })
-    .limit(6000)
+  // PostgREST answers at most 1,000 rows per request (db-max-rows) - page
+  // through the catalogue or the engine only ever sees the top-clicked
+  // window and "skips" the other 31k products forever.
+  const already = new Set<string>()
+  for (let page = 0; page < 6; page++) {
+    const { data: promoRows } = await admin
+      .from("marketplace_product_promos")
+      .select("product_id")
+      .gt("ends_at", nowIso)
+      .range(page * 1000, page * 1000 + 999)
+    for (const r of (promoRows || []) as Array<{ product_id: string }>) already.add(String(r.product_id))
+    if (!promoRows || promoRows.length < 1000) break
+  }
+  const rows: Candidate[] = []
+  for (let page = 0; page < 8 && rows.length < 8000; page++) {
+    const { data: batch } = await admin
+      .from("affiliate_products")
+      .select("id,sale_price,original_price,cost_usd,shipping_cost_usd,category_slug,stock,clicks")
+      .eq("is_active", true)
+      .not("cost_usd", "is", null)
+      .gt("cost_usd", 0)
+      .order("clicks", { ascending: false, nullsFirst: false })
+      .range(page * 1000, page * 1000 + 999)
+    if (!batch || batch.length === 0) break
+    rows.push(...(batch as Candidate[]))
+    if (batch.length < 1000) break
+  }
 
   // Category profit floors.
   const { data: catRows } = await admin.from("marketplace_categories").select("slug,profit_margin_percent,min_profit_usd")

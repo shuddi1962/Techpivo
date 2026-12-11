@@ -135,7 +135,7 @@ export function ProductDetailMobile({
   related: Related[]
   deptSlug: string | null
   deptName: string | null
-  detail: { short: string; paras: string[]; images: string[]; video?: string; material?: string; weightGrams?: number | null }
+  detail: { short: string; paras: string[]; images: string[]; descriptionImages?: string[]; video?: string; material?: string; weightGrams?: number | null }
   sold: number
   hasSupplier: boolean
 }) {
@@ -156,7 +156,7 @@ export function ProductDetailMobile({
   const [reviews, setReviews] = useState<Review[]>(initialReviews)
   const [variants, setVariants] = useState<VariantOpt[]>([])
   const [picked, setPicked] = useState<Record<string, string>>({})
-  const [liveDetail, setLiveDetail] = useState<{ short: string; paras: string[]; images: string[]; video?: string; material?: string; weightGrams?: number | null } | null>(null)
+  const [liveDetail, setLiveDetail] = useState<{ short: string; paras: string[]; images: string[]; descriptionImages?: string[]; video?: string; material?: string; weightGrams?: number | null } | null>(null)
   const [galleryIndex, setGalleryIndex] = useState(0)
   const [zoomOpen, setZoomOpen] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
@@ -480,12 +480,17 @@ export function ProductDetailMobile({
         <div className="flex items-baseline gap-2 mt-3">
           <MarketPrice usd={price} className={`text-[22px] font-bold tabular-nums ${showSale ? "text-[#EF4444]" : "text-[#0F172A]"}`} />
           {oldPrice && showSale && (
-            <MarketPrice usd={oldPrice} className="text-xs text-slate-400 line-through" />
+            <MarketPrice usd={oldPrice} className="text-xs text-slate-400 line-through" title="Regular price" />
           )}
           {showSale && (
             <span className="text-[10px] font-semibold text-white bg-[#EF4444] px-1.5 py-0.5 rounded">-{discount}%</span>
           )}
         </div>
+        {showSale && oldPrice && oldPrice > price && (
+          <p className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-[#ECFDF5] border border-[#A7F3D0] px-2 py-0.5 text-[11px] font-bold text-[#047857]">
+            You save <MarketPrice usd={Math.round((oldPrice - price) * 100) / 100} /> ({discount > 0 ? `${discount}%` : `${Math.round((1 - price / oldPrice) * 100)}%`} off)
+          </p>
+        )}
 
         {saleEnd.trim() && (
           <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#0F172A] px-2 py-0.5">
@@ -644,7 +649,25 @@ export function ProductDetailMobile({
               <p key={i}>{para}</p>
             ))}
             {(detailEff.paras.length === 0 && rewritten.paras.length === 0) && (
-              <p className="text-slate-500">Full product details are on the way — check back soon.</p>
+              <p className="text-slate-500">Full product details are on the way - check back soon.</p>
+            )}
+            {(detailEff.descriptionImages || []).length > 0 && (
+              <div className="space-y-2 pt-1">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Product guide &amp; samples</p>
+                {(detailEff.descriptionImages || []).map((src, i) => (
+                  <figure key={i} className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={src}
+                      alt={`Product detail ${i + 1}`}
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-auto"
+                      onError={(e) => { e.currentTarget.closest("figure")?.remove() }}
+                    />
+                  </figure>
+                ))}
+              </div>
             )}
           </div>
         </Accordion>

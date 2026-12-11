@@ -448,6 +448,10 @@ export interface CjDetail {
   short: string
   paras: string[]
   images: string[]
+  /** Images embedded in the supplier's description HTML - their design
+   *  banners, product-sample photos, size guides etc. Rendered inline in
+   *  the product description so shoppers see the full material. */
+  descriptionImages: string[]
   video: string
   material: string
   weightGrams: number | null
@@ -457,7 +461,7 @@ export interface CjDetail {
 // CJ product/query payload. Field names vary, so probe candidates
 // defensively; always returns safe plain-text (never raw supplier HTML).
 export function extractCjDetail(raw: unknown): CjDetail {
-  const empty: CjDetail = { short: "", paras: [], images: [], video: "", material: "", weightGrams: null }
+  const empty: CjDetail = { short: "", paras: [], images: [], descriptionImages: [], video: "", material: "", weightGrams: null }
   if (!raw || typeof raw !== "object") return empty
   const obj = raw as Record<string, unknown>
 
@@ -516,7 +520,10 @@ export function extractCjDetail(raw: unknown): CjDetail {
   return {
     short: paras[0] ? paras[0].slice(0, 220) : "",
     paras,
-    images: [...new Set([...embedded, ...images])].slice(0, 8),
+    // Keep a generous slice of the supplier's visual material (their
+    // banners, samples, design sheets) - shoppers judge products by it.
+    images: [...new Set([...embedded, ...images])].slice(0, 16),
+    descriptionImages: [...new Set(embedded)].slice(0, 12),
     video: pickVideo(),
     material: pickMaterial(),
     weightGrams: pickWeight(),
@@ -1118,15 +1125,21 @@ export async function cjSyncCatalog(opts: {
     )
 }
 
-/** Store pricing rule: 20% margin over CJ cost with a $1.50 absolute floor,
- *  so cheap items still clear gateway + FX + handling costs.
- *  sale = max(cost × 1.20, cost + 1.50); compare-at = max(cost × 1.50, sale × 1.25). */
-export const MARKET_MARGIN = 1.2
-export const MARKET_MIN_MARGIN_USD = 1.5
-export const MARKET_COMPARE = 1.5
+/** Store pricing rule (2026-12 fee-aware restructure): regular price carries
+ *  a real margin so automatic discounts can never sell at a loss.
+ *  Costs that must clear: CJ product cost + payment fees (Flutterwave NGN
+ *  2% + 7.5% VAT ≈ 2.15%, international 4.8%), FX spread, refunds/returns
+ *  allowance and handling. sale = max(cost x 1.45, cost + 2.50) = at least
+ *  ~31% gross margin or $2.50 min profit; compare-at/list = max(cost x 2,
+ *  sale x 1.35). The auto-promo engine then cuts 5-30% off the regular
+ *  price with a floor of cost + $1.50 (see marketplace-auto-promo.ts) -
+ *  every discounted sale still clears cost + fees + profit. */
+export const MARKET_MARGIN = 1.45
+export const MARKET_MIN_MARGIN_USD = 2.5
+export const MARKET_COMPARE = 2
 
 /** Freight rule: supplier courier rates + 35%. Shipping must earn, not
- *  bleed — CJ lane rates (especially Africa) dwarf flat fees. */
+ *  bleed - CJ lane rates (especially Africa) dwarf flat fees. */
 export const FREIGHT_MARKUP = 1.35
 
 export function withMargin(cost: number): number {
@@ -1144,7 +1157,7 @@ export function mapCjToAffiliate(
 ) {
   const cost = parseCjPrice(cj.sellPrice)
   const sale = cost > 0 ? withMargin(cost) : null
-  const original = cost > 0 && sale ? Math.max(Math.round(cost * MARKET_COMPARE * 100) / 100, Math.round(sale * 1.25 * 100) / 100) : null
+  const original = cost > 0 && sale ? Math.max(Math.round(cost * MARKET_COMPARE * 100) / 100, Math.round(sale * 1.35 * 100) / 100) : null
   const name = (cj.productNameEn || `CJ Product ${cj.pid}`).slice(0, 200)
   // Real supplier availability. CJ lists warehouseInventoryNum on most
   // listings — an explicitly out-of-stock item is NEVER published (see

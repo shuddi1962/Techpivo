@@ -198,11 +198,49 @@ export interface PromoSlide {
   color?: string
 }
 
+/** Per-tile admin override for the homepage occasion tiles rail (Image 1).
+ *  Every field is optional — unset fields keep the built-in default.
+ *  The destination link lives in `occasion.links[key]` (shared with the
+ *  Banners tab editor). */
+export interface OccasionTileOverride {
+  /** false = hide this tile entirely. */
+  enabled?: boolean
+  eyebrow?: string
+  title?: string
+  sub?: string
+  /** Heading-block gradient colours (hex) — rebuilt as the standard
+   *  linear-gradient when either is set. */
+  bg1?: string
+  bg2?: string
+  /** hero = one big photo; grid = 2x2 photo grid. */
+  layout?: "hero" | "grid"
+  /** Pinned product photo URLs (up to 4); empty = auto from the catalogue. */
+  images?: string[]
+}
+
+/** The six built-in occasion tiles (single source of truth for admin UIs).
+ *  `fallbackLink`/`fallbackB1`/`fallbackB2` mirror the storefront defaults. */
+export const OCCASION_TILE_META: Array<{
+  key: string
+  label: string
+  fallbackLink: string
+  fallbackB1: string
+  fallbackB2: string
+}> = [
+  { key: "gifts", label: "Holiday deals for all", fallbackLink: "/marketplace/shop", fallbackB1: "#E5232B", fallbackB2: "#B01230" },
+  { key: "decor", label: "Holiday decor for every room", fallbackLink: "/marketplace/category/home-garden", fallbackB1: "#B01E2E", fallbackB2: "#7E0F22" },
+  { key: "deals", label: "Up to 45% off 4+ star gifts", fallbackLink: "/marketplace/deals", fallbackB1: "#C8202F", fallbackB2: "#93101F" },
+  { key: "beauty", label: "Upgrade your routine", fallbackLink: "/marketplace/category/beauty-personal-care", fallbackB1: "#EC4899", fallbackB2: "#F9A8D4" },
+  { key: "toys", label: "Shop toys for kids", fallbackLink: "/marketplace/category/baby-kids", fallbackB1: "#3B82F6", fallbackB2: "#93C5FD" },
+  { key: "him", label: "Gifts for him", fallbackLink: "/marketplace/category/mens-clothing", fallbackB1: "#14532D", fallbackB2: "#0B3A20" },
+]
+
 /** Admin-editable homepage deal sections (Banners tab -> "Deal sections"). */
 export interface DealSectionsSettings {
   flash: FlashSection
-  /** Occasion tile key -> destination ("" = keep the built-in link). */
-  occasion: { enabled: boolean; links: Record<string, string> }
+  /** Occasion tile key -> destination ("" = keep the built-in link) +
+   *  per-tile presentation overrides (text/colours/photos/visibility). */
+  occasion: { enabled: boolean; links: Record<string, string>; tiles: Record<string, OccasionTileOverride> }
   lightning: TimedDealSection
   clearance: TimedDealSection
   /** Promotional category banner carousel - rich slides with independent
@@ -226,7 +264,7 @@ export const EMPTY_DEAL_SECTIONS: DealSectionsSettings = {
     products: [],
     endAt: "",
   },
-  occasion: { enabled: true, links: {} },
+  occasion: { enabled: true, links: {}, tiles: {} },
   lightning: {
     enabled: true,
     title: "Lightning Deals",
@@ -289,11 +327,37 @@ export function parseDealSections(raw: unknown): DealSectionsSettings {
     const link = cleanBannerLink(v)
     if (link) links[k.slice(0, 40)] = link
   }
+  // Per-tile presentation overrides (text / colours / photos / visibility).
+  const tiles: Record<string, OccasionTileOverride> = {}
+  const rawTiles = (occ.tiles && typeof occ.tiles === "object" ? occ.tiles : {}) as Record<string, unknown>
+  for (const [k, v] of Object.entries(rawTiles)) {
+    const key = k.slice(0, 40)
+    if (!/^[A-Za-z0-9_-]{1,40}$/.test(key) || !v || typeof v !== "object") continue
+    const t = v as Record<string, unknown>
+    const out: OccasionTileOverride = {}
+    if (t.enabled !== undefined) out.enabled = t.enabled !== false
+    if (t.eyebrow !== undefined) out.eyebrow = str(t.eyebrow).trim().slice(0, 60)
+    if (t.title !== undefined) out.title = str(t.title).trim().slice(0, 60)
+    if (t.sub !== undefined) out.sub = str(t.sub).trim().slice(0, 80)
+    const bg1 = str(t.bg1).trim()
+    if (/^#[0-9a-fA-F]{6}$/.test(bg1)) out.bg1 = bg1
+    const bg2 = str(t.bg2).trim()
+    if (/^#[0-9a-fA-F]{6}$/.test(bg2)) out.bg2 = bg2
+    if (t.layout === "hero" || t.layout === "grid") out.layout = t.layout
+    if (Array.isArray(t.images)) {
+      const imgs = t.images
+        .map((x) => str(x).trim())
+        .filter((x) => /^https?:\/\//i.test(x))
+        .slice(0, 4)
+      out.images = imgs
+    }
+    if (Object.keys(out).length > 0) tiles[key] = out
+  }
   const pc = (r.promoCarousel && typeof r.promoCarousel === "object" ? r.promoCarousel : {}) as Record<string, unknown>
   const slides: PromoSlide[] = parsePromoSlides(pc.slides)
   return {
     flash: { ...(part("flash", EMPTY_DEAL_SECTIONS.flash, { seeAllText: EMPTY_DEAL_SECTIONS.flash.seeAllText, endAt: "" }) as unknown as FlashSection) },
-    occasion: { enabled: occ.enabled === undefined ? true : occ.enabled !== false, links },
+    occasion: { enabled: occ.enabled === undefined ? true : occ.enabled !== false, links, tiles },
     lightning: { ...(part("lightning", EMPTY_DEAL_SECTIONS.lightning, { limitedText: EMPTY_DEAL_SECTIONS.lightning.limitedText, countdownHours: EMPTY_DEAL_SECTIONS.lightning.countdownHours, maxProducts: EMPTY_DEAL_SECTIONS.lightning.maxProducts }) as unknown as TimedDealSection) },
     clearance: { ...(part("clearance", EMPTY_DEAL_SECTIONS.clearance, { limitedText: EMPTY_DEAL_SECTIONS.clearance.limitedText, countdownHours: EMPTY_DEAL_SECTIONS.clearance.countdownHours, maxProducts: EMPTY_DEAL_SECTIONS.clearance.maxProducts }) as unknown as TimedDealSection) },
     promoCarousel: {

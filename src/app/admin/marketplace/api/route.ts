@@ -162,11 +162,15 @@ export async function GET(request: NextRequest) {
       })
     }
     if (section === "orders") {
+      // Optional `limit` (1..200) keeps light consumers (dashboard activity
+      // feed) from pulling the full 200-row order window.
+      const limitRaw = Number(url.searchParams.get("limit"))
+      const ordersLimit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.min(200, Math.round(limitRaw)) : 200
       const { data, error } = await supabase
         .from("marketplace_orders")
         .select("id,email,items,subtotal_usd,shipping_usd,total_usd,total_ngn,paystack_reference,paystack_status,cj_order_id,cj_order_ref,cj_status,fulfill_error,status,ship_name,ship_phone,ship_address,ship_city,ship_state,ship_zip,ship_country,ship_method,ship_eta,created_at")
         .order("created_at", { ascending: false })
-        .limit(200)
+        .limit(ordersLimit)
       if (error) throw error
       const orders = (data || []) as Array<Record<string, unknown>>
       // Coupon itemization (graceful until migration 096 is applied live).

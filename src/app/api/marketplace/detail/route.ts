@@ -52,6 +52,7 @@ export async function GET(request: NextRequest) {
       short: cleanSupplierText(d.short) || cleanSupplierText(row?.product_description || "").slice(0, 220),
       paras,
       images: d.images.map((x) => marketImage(x)).filter(Boolean),
+      descriptionImages: d.descriptionImages.map((x) => marketImage(x)).filter(Boolean),
       video: /^https?:\/\//i.test(d.video) ? d.video : "",
       material: cleanSupplierText(d.material).slice(0, 120),
       weightGrams: d.weightGrams,
