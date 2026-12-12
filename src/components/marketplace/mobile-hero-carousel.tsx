@@ -118,6 +118,11 @@ export function MobileHeroCarousel({
   }, [slides.length])
 
   // Scroll to a specific slide index.
+  // NOTE: goTo -> startInterval -> next -> goTo is a dependency cycle, so the
+  // restart function is held in a ref (same pattern as idxRef). Referencing
+  // startInterval directly in goTo's dep array throws
+  // "Cannot access '...' before initialization" on the first render.
+  const startIntervalRef = useRef<() => void>(() => {})
   const goTo = useCallback(
     (i: number) => {
       const clamped = Math.max(0, Math.min(slides.length - 1, i))
@@ -136,11 +141,11 @@ export function MobileHeroCarousel({
         }
         setTimeout(() => {
           userInteractingRef.current = false
-          startInterval()
+          startIntervalRef.current()
         }, 3000)
       }
     },
-    [slides.length, pauseOnInteraction, startInterval],
+    [slides.length, pauseOnInteraction],
   )
 
   const prev = useCallback(() => {
@@ -158,6 +163,7 @@ export function MobileHeroCarousel({
     if (intervalRef.current) clearInterval(intervalRef.current)
     intervalRef.current = setInterval(next, intervalMs)
   }, [autoplay, slides.length, next, intervalMs])
+  startIntervalRef.current = startInterval
 
   // Auto-rotate at the configured interval.
   useEffect(() => {
@@ -174,8 +180,10 @@ export function MobileHeroCarousel({
   useEffect(() => {
     const el = containerRef.current
     if (!el) return
-    const handlers = [onScrollEnd, onScroll]
-    for (const h of handlers) el.addEventListener(h.name === "onScrollEnd" ? "scrollend" : "scroll", h as EventListener)
+    // Explicit event names: minification renames the callbacks, so matching on
+    // fn.name would register both as "scroll" and never fire "scrollend".
+    el.addEventListener("scrollend", onScrollEnd as EventListener)
+    el.addEventListener("scroll", onScroll as EventListener)
     const onResize = () => {
       // Re-snap to the current slide after a resize changes slide width.
       const w = el.clientWidth
@@ -183,7 +191,8 @@ export function MobileHeroCarousel({
     }
     window.addEventListener("resize", onResize)
     return () => {
-      for (const h of handlers) el.removeEventListener(h.name === "onScrollEnd" ? "scrollend" : "scroll", h as EventListener)
+      el.removeEventListener("scrollend", onScrollEnd as EventListener)
+      el.removeEventListener("scroll", onScroll as EventListener)
       window.removeEventListener("resize", onResize)
     }
   }, [onScrollEnd, onScroll, index])
@@ -219,7 +228,7 @@ export function MobileHeroCarousel({
                 >
                   {href ? (
                     <Link href={href} aria-label={s.name || `Banner ${i + 1}`} className="block h-full">
-                      <div className={`relative w-full h-full overflow-hidden rounded-2xl bg-slate-100 group ${aspectClass}`}>
+                      <div className={`relative w-full h-full overflow-hidden rounded-2xl bg-slate-100 group ${aspectClass}`} style={{ aspectRatio: String(aspectRatio) }}>
                         <img
                           src={image}
                           alt={s.name || ""}
@@ -231,7 +240,7 @@ export function MobileHeroCarousel({
                       </div>
                     </Link>
                   ) : (
-                    <div className={`relative w-full h-full overflow-hidden rounded-2xl bg-slate-100 ${aspectClass}`}>
+                    <div className={`relative w-full h-full overflow-hidden rounded-2xl bg-slate-100 ${aspectClass}`} style={{ aspectRatio: String(aspectRatio) }}>
                       <img
                         src={image}
                         alt={s.name || ""}
@@ -267,7 +276,7 @@ export function MobileHeroCarousel({
                       aria-label={s.name || `Banner ${i + 1}`}
                       className="block"
                     >
-                      <div className={`relative w-full overflow-hidden rounded-2xl bg-slate-100 group ${aspectClass}`}>
+                      <div className={`relative w-full overflow-hidden rounded-2xl bg-slate-100 group ${aspectClass}`} style={{ aspectRatio: String(aspectRatio) }}>
                         <img
                           src={image}
                           alt={s.name || ""}
@@ -279,7 +288,7 @@ export function MobileHeroCarousel({
                       </div>
                     </Link>
                   ) : (
-                    <div className={`relative w-full overflow-hidden rounded-2xl bg-slate-100 ${aspectClass}`}>
+                    <div className={`relative w-full overflow-hidden rounded-2xl bg-slate-100 ${aspectClass}`} style={{ aspectRatio: String(aspectRatio) }}>
                       <img
                         src={image}
                         alt={s.name || ""}

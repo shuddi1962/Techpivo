@@ -5,10 +5,18 @@ import { MARKETPLACE_DOMAIN, MAIN_DOMAIN } from "@/lib/constants"
 
 /** Detect whether the incoming request targets the marketplace subdomain. */
 function isMarketplaceHost(host: string): boolean {
-  // Strip any ":port" suffix — local/dev requests carry a port in Host and
+  // Strip any ":port" suffix - local/dev requests carry a port in Host and
   // must still match (production never sends one).
   const h = host.toLowerCase().split(":")[0]
   return h === MARKETPLACE_DOMAIN || h.endsWith(`.${MARKETPLACE_DOMAIN}`)
+}
+
+/** Cloudflare Workers preview hostnames (*.workers.dev) - used for pre-cutover
+ *  migration testing only. On these hosts the /marketplace/* legacy redirect to
+ *  the production subdomain must NOT fire, otherwise the preview could never
+ *  render the marketplace. Production hosts are unaffected. */
+function isPreviewHost(host: string): boolean {
+  return host.toLowerCase().split(":")[0].endsWith(".workers.dev")
 }
 
 /** Build a 301 redirect from old /marketplace/* path to shop.techpivo.com/* */
@@ -107,7 +115,7 @@ export async function middleware(request: NextRequest) {
   }
 
   // Legacy redirect: techpivo.com/marketplace/* → shop.techpivo.com/* (301, SEO-preserving).
-  if (!isMarketplace) {
+  if (!isMarketplace && !isPreviewHost(host)) {
     const legacy = marketplaceRedirect(request)
     if (legacy) return legacy
   }

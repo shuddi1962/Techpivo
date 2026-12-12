@@ -12,7 +12,9 @@ supabase/.temp
 .vercel
 *.log
 .opennext
+.open-next
 .wrangler
+.dev.vars
 
 # Temporary migration/setup scripts (contain secrets — do not commit)
 scripts/

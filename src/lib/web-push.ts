@@ -1,22 +1,70 @@
-import webpush from 'web-push'
 import { createClient } from '@/lib/supabase/admin'
+import { sendWebPushEncrypted, type PushSubscriptionKeys } from './web-push-crypto'
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || 'https://techpivo.com'
 
-function ensureVapid() {
-  const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
-  const priv = process.env.VAPID_PRIVATE_KEY
-  if (!pub || !priv) throw new Error('VAPID keys are not configured (NEXT_PUBLIC_VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY)')
-  webpush.setVapidDetails('mailto:hello@techpivo.com', pub, priv)
+function vapidConfiguredNow(): boolean {
+  return !!(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY)
 }
 
 export function vapidConfigured(): boolean {
-  return !!(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY)
+  return vapidConfiguredNow()
+}
+
+function ensureVapid() {
+  if (!vapidConfiguredNow()) {
+    throw new Error('VAPID keys are not configured (NEXT_PUBLIC_VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY)')
+  }
+}
+
+/** Lazy-load the node `web-push` package (works on Vercel/Node). On Cloudflare
+ *  Workers the package cannot load (it requires node's `https` module) and we
+ *  fall back to the WebCrypto implementation in web-push-crypto.ts. The eval
+ *  wrapper keeps bundlers from statically pulling `web-push` (and its node
+ *  built-ins) into the Worker. */
+let nodeWebPush: { default?: unknown; setVapidDetails: (...a: unknown[]) => void; sendNotification: (...a: unknown[]) => Promise<unknown> } | null | undefined
+async function loadNodeWebPush() {
+  if (nodeWebPush !== undefined) return nodeWebPush
+  try {
+    // eslint-disable-next-line no-eval
+    const req = eval('require') as NodeRequire | undefined
+    const mod = req ? (req('web-push') as typeof nodeWebPush) : null
+    nodeWebPush = mod && typeof mod.sendNotification === 'function' ? mod : null
+  } catch {
+    nodeWebPush = null
+  }
+  return nodeWebPush
+}
+
+async function sendToEndpoint(sub: { endpoint: string; keys: PushSubscriptionKeys }, payload: string): Promise<void> {
+  ensureVapid()
+  const nodePush = await loadNodeWebPush()
+  if (nodePush) {
+    try {
+      nodePush.setVapidDetails(
+        'mailto:hello@techpivo.com',
+        process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY,
+        process.env.VAPID_PRIVATE_KEY,
+      )
+      await nodePush.sendNotification(
+        { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } },
+        payload,
+        { TTL: 2419200 },
+      )
+      return
+    } catch (e: unknown) {
+      const statusCode = (e as { statusCode?: number })?.statusCode
+      // Push-service verdicts (subscription gone) are authoritative - rethrow.
+      if (statusCode === 404 || statusCode === 410) throw e
+      // Anything else (node https unavailable, network hiccup) -> WebCrypto path.
+    }
+  }
+  await sendWebPushEncrypted(sub.endpoint, sub.keys, payload)
 }
 
 async function deliverToAllSubscribers(
   payload: string,
-  onError?: (error: any, endpoint: string) => void,
+  onError?: (error: unknown, endpoint: string) => void,
   audience?: string
 ): Promise<{ total: number; delivered: number; expired: number }> {
   const supabase = createClient()
@@ -27,7 +75,7 @@ async function deliverToAllSubscribers(
   let filtered = subs || []
   if (audience && audience !== 'all') {
     const target = audience.toLowerCase()
-    filtered = filtered.filter((s: any) => {
+    filtered = filtered.filter((s: { device_type?: string; browser?: string }) => {
       const device = (s.device_type || '').toLowerCase()
       const browser = (s.browser || '').toLowerCase()
       switch (target) {
@@ -46,15 +94,13 @@ async function deliverToAllSubscribers(
   let delivered = 0
 
   await Promise.allSettled(
-    filtered.map(async (sub) => {
+    filtered.map(async (sub: { endpoint: string; p256dh: string; auth: string }) => {
       try {
-        await webpush.sendNotification(
-          { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-          payload
-        )
+        await sendToEndpoint({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload)
         delivered++
-      } catch (e: any) {
-        if (e?.statusCode === 410 || e?.statusCode === 404) {
+      } catch (e: unknown) {
+        const statusCode = (e as { statusCode?: number })?.statusCode
+        if (statusCode === 410 || statusCode === 404) {
           expired.push(sub.endpoint)
         } else {
           onError?.(e, sub.endpoint)
