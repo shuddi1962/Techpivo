@@ -47,7 +47,14 @@ export async function POST(request: NextRequest) {
   const { data, error } = await supabase.auth.signInWithPassword({ email, password })
   if (error) {
     void auditLog({ action: "login_failed", entity_type: "auth", details: { email, reason: error.message }, ip_address: ip, user_agent: ua })
-    return NextResponse.json({ error: error.message }, { status: 401 })
+    // GoTrue can answer with an empty/garbled body when the database is
+    // overloaded; supabase-js then surfaces the raw body ("{}") as the
+    // message. Show a human message instead of leaking that to the form.
+    const raw = typeof error.message === "string" ? error.message.trim() : ""
+    const friendly = !raw || raw === "{}" || raw.startsWith("{") || raw.startsWith("<")
+      ? "Sign-in is temporarily unavailable. Please try again in a minute."
+      : raw
+    return NextResponse.json({ error: friendly }, { status: 401 })
   }
 
   resetRateLimit(key)

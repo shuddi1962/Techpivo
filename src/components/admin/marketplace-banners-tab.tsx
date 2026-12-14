@@ -123,6 +123,35 @@ function imageSizeOf(file: File): Promise<{ w: number; h: number } | null> {
   })
 }
 
+// Re-encode a lossy image at the configured quality (0-1) so the admin
+// "Image quality" setting is real. PNG stays untouched (lossless - toBlob
+// ignores quality for PNG). Returns null when re-encoding is impossible.
+async function reencodeImage(file: File, quality: number): Promise<File | null> {
+  try {
+    const type = file.type === "image/webp" ? "image/webp" : "image/jpeg"
+    const url = URL.createObjectURL(file)
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image()
+      el.onload = () => resolve(el)
+      el.onerror = () => reject(new Error("decode failed"))
+      el.src = url
+    })
+    const canvas = document.createElement("canvas")
+    canvas.width = img.naturalWidth
+    canvas.height = img.naturalHeight
+    const ctx = canvas.getContext("2d")
+    URL.revokeObjectURL(url)
+    if (!ctx) return null
+    ctx.drawImage(img, 0, 0)
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality))
+    if (!blob) return null
+    const ext = type === "image/webp" ? "webp" : "jpg"
+    return new File([blob], file.name.replace(/\.[^.]+$/, `.${ext}`), { type })
+  } catch {
+    return null
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Destination picker: preset dropdown (+ departments) with a custom-URL
 // escape hatch. One line when collapsed, never overwhelming.
@@ -1241,7 +1270,10 @@ export function MarketplaceBannersTab() {
       const supabase = createClient()
       channel = supabase
         .channel(`admin_market_banners_${Date.now()}_${Math.random().toString(36).slice(2)}`)
-        .on("postgres_changes", { event: "*", schema: "public", table: "site_settings" }, () => loadBanners())
+        .on("postgres_changes", { event: "*", schema: "public", table: "site_settings" }, () => {
+          loadBanners()
+          loadMobileBanners()
+        })
         .subscribe()
     } catch {
       // realtime unavailable — polling still covers it
@@ -1329,31 +1361,44 @@ export function MarketplaceBannersTab() {
   }
 
   const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
+    const fileIn = e.target.files?.[0]
     e.target.value = ""
-    if (!file || !uploadTarget) return
+    if (!fileIn || !uploadTarget) return
+    const isMobileBanner = uploadTarget.startsWith("mobile-banner:")
     // Upload rules: resolve the slot's recommended dims (admin hint text) and
     // reject images below its minimum size before touching the network.
-    const dimsHint = dimsForTarget(uploadTarget)
+    // Mobile banners derive the hint + minimum from the admin-configured
+    // upload settings (section 7) instead of a hardcoded slot size.
+    const dimsHint = isMobileBanner
+      ? `${mobileSettings.upload.recommendedWidth} x ${mobileSettings.upload.recommendedHeight} px (${mobileSettings.upload.aspectRatio}:1 wide - min ${Math.round(mobileSettings.upload.recommendedWidth * 0.74)} x ${Math.round(mobileSettings.upload.recommendedHeight * 0.74)})`
+      : dimsForTarget(uploadTarget)
     const min = minDimsFor(dimsHint)
     if (min) {
-      const size = await imageSizeOf(file)
+      const size = await imageSizeOf(fileIn)
       if (size && (size.w < min.w || size.h < min.h)) {
         flash(`Image is ${size.w}x${size.h} - this slot needs at least ${min.w}x${min.h} px (${dimsHint?.split("(")[0]?.trim() || "see slot dims"})`)
         return
       }
     }
-    // Mobile banners honour the admin-configured max file size.
-    if (uploadTarget.startsWith("mobile-banner:")) {
-      const maxMb = mobileSettings.upload.maxFileSizeMB || 2
-      if (file.size > maxMb * 1024 * 1024) {
-        flash(`File is ${(file.size / 1024 / 1024).toFixed(1)} MB - mobile banners allow up to ${maxMb} MB`)
-        return
-      }
+    let file = fileIn
+    // Mobile banners honour the admin-configured upload settings.
+    if (isMobileBanner) {
       const allowed = mobileBannerAllowedExtensions(mobileSettings.upload.acceptedFormats)
       const ext = (file.name.split(".").pop() || "").toLowerCase()
       if (ext && !allowed.includes(ext)) {
         flash(`.${ext} is not accepted - allowed: ${allowed.map((x) => `.${x}`).join(", ")}`)
+        return
+      }
+      // Image quality (0-1): re-encode lossy uploads at the configured quality
+      // before the size check so compressed files can pass the cap.
+      const quality = Number(mobileSettings.upload.quality)
+      if (quality > 0 && quality < 1 && (file.type === "image/jpeg" || file.type === "image/webp")) {
+        const re = await reencodeImage(file, quality)
+        if (re) file = re
+      }
+      const maxMb = mobileSettings.upload.maxFileSizeMB || 2
+      if (file.size > maxMb * 1024 * 1024) {
+        flash(`File is ${(file.size / 1024 / 1024).toFixed(1)} MB - mobile banners allow up to ${maxMb} MB`)
         return
       }
     }
@@ -1398,7 +1443,7 @@ export function MarketplaceBannersTab() {
       } else {
         setSlot(uploadTarget, url)
       }
-      flash("Image uploaded — hit Save banners to go live")
+      flash(isMobileBanner ? "Image uploaded — hit Save mobile banners to go live" : "Image uploaded — hit Save banners to go live")
     } catch (err) {
       flash(err instanceof Error ? err.message : "Upload failed")
     } finally {
@@ -2432,17 +2477,15 @@ export function MarketplaceBannersTab() {
                 <span className="text-xs font-bold text-slate-700">
                   {mobileSettings.banners.length} mobile banner{mobileSettings.banners.length === 1 ? "" : "s"}
                 </span>
-                {mobileSettings.banners.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={saveMobileBanners}
-                    disabled={mobileSaving}
-                    className="ml-2 inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#F59E0B] bg-amber-50 px-2.5 py-1.5 text-[11px] font-bold text-[#F59E0B] hover:bg-[#F59E0B]/10 disabled:opacity-60"
-                  >
-                    {mobileSaving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}{" "}
-                    {mobileSaving ? "Saving…" : "Save mobile banners"}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={saveMobileBanners}
+                  disabled={mobileSaving}
+                  className="ml-2 inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#F59E0B] bg-amber-50 px-2.5 py-1.5 text-[11px] font-bold text-[#F59E0B] hover:bg-[#F59E0B]/10 disabled:opacity-60"
+                >
+                  {mobileSaving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}{" "}
+                  {mobileSaving ? "Saving…" : "Save mobile banners"}
+                </button>
                 {mobileSettings.banners.length === 0 && (
                   <p className="ml-2 text-xs text-slate-500">
                     No mobile banners yet. Add one below — it appears on the mobile homepage carousel.

@@ -82,7 +82,7 @@ function AutoPromoCard() {
     enabled: true, sharePct: 10, minPct: 5, maxPct: 45, days: 3, excludeCategories: [],
   })
   const [excludeText, setExcludeText] = useState("")
-  const [stats, setStats] = useState<{ active: number; endingSoon: number; eligible: number } | null>(null)
+  const [stats, setStats] = useState<{ active: number; expired?: number; endingSoon: number; eligible: number } | null>(null)
   const [busy, setBusy] = useState<"save" | "run" | null>(null)
   const [msg, setMsg] = useState("")
   const load = useCallback(async () => {
@@ -112,7 +112,9 @@ function AutoPromoCard() {
       const rep = d?.report
       setMsg(runNow && rep
         ? `Done — ${rep.applied} new discounts applied, ${rep.restored} ended promos restored.`
-        : "Saved — the rotation runs daily with these settings.")
+        : !settings.enabled
+          ? `Engine off — ${(rep && rep.restored) || 0} live promos stopped and prices restored. Re-enable + Run now or Save to start again.`
+          : `Saved — ${(rep && rep.restored) || 0} elapsed promos restored to full price.`)
       await load()
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Save failed")
@@ -134,9 +136,12 @@ function AutoPromoCard() {
           </div>
           <p className="mt-1 text-xs text-slate-500">
             Rotates real price cuts across a share of the catalogue — each product gets its own %
-            (from its margin headroom, never below Pricing & Profit floors). Strikethrough + badge
-            show automatically; prices restore when the window ends.
+            (from its margin headroom, never below Pricing &amp; Profit floors). Strikethrough + badge
+            show automatically; when a promo window elapses the price restores on its own (checked
+            every 10 minutes and on Save). Switch the engine off to stop every live discount now —
+            re-enable it, or set a new window, and Save to start again.
             {stats ? ` Currently ${stats.active} products on promo of ${stats.eligible} eligible.` : ""}
+            {stats && (stats.expired || 0) > 0 ? ` ${stats.expired} ended promo${stats.expired === 1 ? "" : "s"} restoring to full price.` : ""}
           </p>
         </div>
         <div className="flex items-center gap-2">

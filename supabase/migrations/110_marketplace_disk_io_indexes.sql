@@ -30,8 +30,7 @@ create index if not exists idx_mpp_ends_pct
 -- marketplace_orders: tracking by order_id, webhook/verify by paystack
 -- reference, customer history by email, admin lists by status.
 -- ---------------------------------------------------------------------------
-create index if not exists idx_mo_order_id
-  on public.marketplace_orders (order_id);
+-- (skipped: marketplace_orders has no order_id column - the store identifies orders by id / paystack_reference / cj_order_ref)
 
 create index if not exists idx_mo_paystack_reference
   on public.marketplace_orders (paystack_reference);
@@ -50,7 +49,7 @@ create index if not exists idx_ae_created
   on public.analytics_events (created_at desc);
 
 create index if not exists idx_ae_name_created
-  on public.analytics_events (event_name, created_at desc);
+  on public.analytics_events (event_type, created_at desc);
 
 create index if not exists idx_ae_post_created
   on public.analytics_events (post_id, created_at desc);
@@ -60,6 +59,15 @@ create index if not exists idx_ae_post_created
 -- ---------------------------------------------------------------------------
 create index if not exists idx_posts_status_published
   on public.posts (status, published_at desc);
+
+-- ---------------------------------------------------------------------------
+-- affiliate_products storefront pool: .eq(is_active).or(stock filter)
+-- .order(is_featured desc, id asc|desc|created_at) LIMIT 120 - the homepage
+-- and category windows walk this order, so an ordered composite lets the scan
+-- stop after 120 matching rows instead of sorting the whole 32k table.
+-- ---------------------------------------------------------------------------
+create index if not exists idx_ap_active_featured_id
+  on public.affiliate_products (is_active, is_featured desc, id);
 
 -- Refresh planner statistics so the new indexes are used immediately.
 analyze public.marketplace_products;

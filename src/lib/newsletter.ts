@@ -14,11 +14,7 @@ async function getActiveSubscribers() {
 
 export async function sendWelcomeEmail(email: string, name?: string): Promise<{ ok: boolean; error?: string }> {
   const displayName = (name || '').trim() || email.split('@')[0]
-  return sendBrandedEmail({
-    to: email,
-    subject: `Welcome to Techpivo, ${displayName}! 🚀`,
-    title: `You're in, ${displayName}!`,
-    bodyHtml: `<p style="margin:0 0 12px;">Thanks for subscribing to <strong>Techpivo</strong> — the home of fast, accurate tech journalism, tutorials, and tools.</p>
+  const bodyHtml = `<p style="margin:0 0 12px;">Thanks for subscribing to <strong>Techpivo</strong> — the home of fast, accurate tech journalism, tutorials, and tools.</p>
 <p style="margin:0 0 12px;">Here's what lands in your inbox:</p>
 <ul style="margin:0 0 12px;padding-left:20px;">
   <li>Breaking tech news the moment it happens</li>
@@ -26,10 +22,21 @@ export async function sendWelcomeEmail(email: string, name?: string): Promise<{ 
   <li>Reviews, comparisons, and buying guides</li>
   <li>Free developer, SEO, and security tools</li>
 </ul>
-<p style="margin:0;">No spam, ever. Unsubscribe anytime with one click.</p>`,
+<p style="margin:0;">No spam, ever. Unsubscribe anytime with one click.</p>`
+  return sendBrandedEmail({
+    to: email,
+    subject: `Welcome to Techpivo, ${displayName}! 🚀`,
+    title: `You're in, ${displayName}!`,
+    bodyHtml,
     cta: { label: 'Explore Techpivo', url: `${SITE}` },
     footerNote: 'You received this because you subscribed to the Techpivo newsletter.',
     unsubscribeUrl: `${SITE}/unsubscribe?email=${encodeURIComponent(email)}`,
+    eventType: 'welcome',
+    vars: {
+      name: displayName,
+      title: `You're in, ${displayName}!`,
+      content: bodyHtml,
+    },
   })
 }
 

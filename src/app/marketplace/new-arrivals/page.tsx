@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 export default async function MarketplaceNewArrivalsPage() {
   const [all, banners, merchState] = await Promise.all([
-    fetchSectionWindow({ section: "new", limit: 100 }),
+    fetchSectionWindow({ section: "new", limit: 80 }),
     fetchMarketBanners(),
     fetchMarketMerch(),
   ])

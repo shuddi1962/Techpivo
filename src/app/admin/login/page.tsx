@@ -54,7 +54,8 @@ export default function AdminLoginPage() {
           setCooldown(15)
           setError(`Wrong password. ${newAttempts} of 5 attempts used. Try again in 15s.`)
         } else {
-          setError(data.error || "Login failed")
+          const msg = typeof data?.error === "string" && data.error.trim() ? data.error : "Login failed"
+          setError(msg)
         }
       } else {
         router.push("/admin")

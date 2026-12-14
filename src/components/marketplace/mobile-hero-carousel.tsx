@@ -21,6 +21,7 @@ import {
  *
  * Honours every transition setting: intervalSec, durationMs, effect
  * ("slide" | "fade"), showArrows, showDots, pauseOnInteraction, autoplay.
+ * Images render object-contain so uploaded artwork is never cropped.
  * Hidden on desktop/tablet (md+).
  */
 export function MobileHeroCarousel({
@@ -63,7 +64,7 @@ export function MobileHeroCarousel({
   const transition = settings?.transition
   const autoplay = transition?.autoplay !== false
   const intervalMs = Math.max(1000, Number(transition?.intervalSec ?? 5) * 1000)
-  const durationMs = Math.max(200, Number(transition?.durationMs ?? 400))
+  const durationMs = Math.max(100, Number(transition?.durationMs ?? 400))
   const effect: "slide" | "fade" = (transition?.effect === "fade" ? "fade" : "slide")
   const showArrows = transition?.showArrows !== false
   const showDots = transition?.showDots !== false
@@ -81,76 +82,48 @@ export function MobileHeroCarousel({
   }, [settings, fallbackImage])
 
   // Aspect ratio from upload config (default 2.4:1 = 1080 x 450).
-  const aspectRatio = settings?.upload?.aspectRatio ?? 2.4
-  const aspectClass = `aspect-[${aspectRatio.toFixed(2)}/1]`
+  const aspectRatio = Math.max(0.5, Number(settings?.upload?.aspectRatio ?? 2.4))
 
   const [index, setIndex] = useState(0)
-  const [active, setActive] = useState(0)
-  const containerRef = useRef<HTMLDivElement>(null)
+  const [dragDx, setDragDx] = useState(0)
+  const [dragging, setDragging] = useState(false)
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const dragState = useRef<{ x: number; w: number; moved: boolean } | null>(null)
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const userInteractingRef = useRef(false)
+  const resumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  // Live slide width - read from the DOM at call time (never stale).
-  const slideWidth = useCallback(() => {
-    const el = containerRef.current
-    return el ? el.clientWidth : 0
-  }, [])
-
-  // Snap to nearest slide on scroll end.
-  const onScrollEnd = useCallback(() => {
-    const el = containerRef.current
-    if (!el) return
-    const w = el.clientWidth
-    if (w <= 0) return
-    const next = Math.round(el.scrollLeft / w)
-    const clamped = Math.max(0, Math.min(slides.length - 1, next))
-    setIndex(clamped)
-    setActive(clamped)
-  }, [slides.length])
-
-  // Scroll listener updating the active dot index.
-  const onScroll = useCallback(() => {
-    const el = containerRef.current
-    if (!el) return
-    const w = el.clientWidth
-    if (w <= 0) return
-    setActive(Math.max(0, Math.min(slides.length - 1, Math.round(el.scrollLeft / w))))
-  }, [slides.length])
-
-  // Scroll to a specific slide index.
   // NOTE: goTo -> startInterval -> next -> goTo is a dependency cycle, so the
-  // restart function is held in a ref (same pattern as idxRef). Referencing
-  // startInterval directly in goTo's dep array throws
-  // "Cannot access '...' before initialization" on the first render.
+  // restart function is held in a ref (same pattern as prior TDZ fix).
   const startIntervalRef = useRef<() => void>(() => {})
+
+  const pauseAndResume = useCallback(() => {
+    if (!pauseOnInteraction) return
+    userInteractingRef.current = true
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current)
+      intervalRef.current = null
+    }
+    if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current)
+    resumeTimerRef.current = setTimeout(() => {
+      userInteractingRef.current = false
+      startIntervalRef.current()
+    }, 3000)
+  }, [pauseOnInteraction])
+
   const goTo = useCallback(
     (i: number) => {
       const clamped = Math.max(0, Math.min(slides.length - 1, i))
       setIndex(clamped)
-      setActive(clamped)
-      const el = containerRef.current
-      if (!el || slides.length <= 1) return
-      const w = el.clientWidth
-      if (w <= 0) return
-      el.scrollTo({ left: clamped * w, behavior: "smooth" })
-      if (pauseOnInteraction) {
-        userInteractingRef.current = true
-        if (intervalRef.current) {
-          clearInterval(intervalRef.current)
-          intervalRef.current = null
-        }
-        setTimeout(() => {
-          userInteractingRef.current = false
-          startIntervalRef.current()
-        }, 3000)
-      }
+      setDragDx(0)
+      pauseAndResume()
     },
-    [slides.length, pauseOnInteraction],
+    [slides.length, pauseAndResume],
   )
 
   const prev = useCallback(() => {
     if (slides.length <= 1) return
-    goTo((index + slides.length - 1) % slides.length)
+    goTo(index === 0 ? slides.length - 1 : index - 1)
   }, [index, slides.length, goTo])
 
   const next = useCallback(() => {
@@ -173,29 +146,84 @@ export function MobileHeroCarousel({
         clearInterval(intervalRef.current)
         intervalRef.current = null
       }
+      if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current)
     }
   }, [startInterval])
 
-  // Scroll-snap + touch handling.
+  // Keep index in range when the slide list shrinks.
   useEffect(() => {
-    const el = containerRef.current
-    if (!el) return
-    // Explicit event names: minification renames the callbacks, so matching on
-    // fn.name would register both as "scroll" and never fire "scrollend".
-    el.addEventListener("scrollend", onScrollEnd as EventListener)
-    el.addEventListener("scroll", onScroll as EventListener)
-    const onResize = () => {
-      // Re-snap to the current slide after a resize changes slide width.
-      const w = el.clientWidth
-      if (w > 0) el.scrollTo({ left: index * w, behavior: "auto" })
+    if (index > slides.length - 1) setIndex(Math.max(0, slides.length - 1))
+  }, [slides.length, index])
+
+  // ---- pointer-drag swipe (works for touch + mouse; vertical page scroll is
+  // never blocked because the container keeps touch-action: pan-y) ----
+  const onPointerDown = useCallback(
+    (e: React.PointerEvent) => {
+      if (slides.length <= 1) return
+      if (e.pointerType === "mouse" && e.button !== 0) return
+      dragState.current = { x: e.clientX, w: viewportRef.current?.clientWidth || 1, moved: false }
+      setDragging(true)
+      try {
+        ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+      } catch {
+        // pointer capture is best-effort
+      }
+    },
+    [slides.length],
+  )
+
+  const onPointerMove = useCallback((e: React.PointerEvent) => {
+    const st = dragState.current
+    if (!st) return
+    const dx = e.clientX - st.x
+    if (Math.abs(dx) > 6) st.moved = true
+    setDragDx(dx)
+  }, [])
+
+  const endDrag = useCallback(
+    (e: React.PointerEvent) => {
+      const st = dragState.current
+      dragState.current = null
+      setDragging(false)
+      try {
+        ;(e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId)
+      } catch {
+        // ignore
+      }
+      if (!st) {
+        setDragDx(0)
+        return
+      }
+      const dx = e.clientX - st.x
+      const threshold = Math.min(80, st.w * 0.18)
+      setDragDx(0)
+      if (st.moved) pauseAndResume()
+      if (dx <= -threshold) {
+        goTo(index === slides.length - 1 ? index : index + 1)
+      } else if (dx >= threshold) {
+        goTo(index === 0 ? index : index - 1)
+      }
+    },
+    [index, slides.length, goTo, pauseAndResume],
+  )
+
+  // Suppress link navigation when the gesture was a drag, not a tap.
+  const suppressClickRef = useRef(false)
+  const onClickCapture = useCallback((e: React.MouseEvent) => {
+    if (dragState.current?.moved || suppressClickRef.current) {
+      e.preventDefault()
+      e.stopPropagation()
+      suppressClickRef.current = false
     }
-    window.addEventListener("resize", onResize)
-    return () => {
-      el.removeEventListener("scrollend", onScrollEnd as EventListener)
-      el.removeEventListener("scroll", onScroll as EventListener)
-      window.removeEventListener("resize", onResize)
-    }
-  }, [onScrollEnd, onScroll, index])
+  }, [])
+  useEffect(() => {
+    if (!dragging && dragDx === 0) return
+    suppressClickRef.current = true
+    const t = setTimeout(() => {
+      suppressClickRef.current = false
+    }, 400)
+    return () => clearTimeout(t)
+  }, [dragging, dragDx])
 
   if (slides.length === 0) return null
 
@@ -203,64 +231,71 @@ export function MobileHeroCarousel({
 
   return (
     <section className={cn("w-full mb-4", className)}>
-      <div className={cn("relative w-full overflow-hidden rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0]", isFade && "overflow-visible")}>
+      <div
+        ref={viewportRef}
+        className="relative w-full overflow-hidden rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] select-none"
+        style={{ aspectRatio: String(aspectRatio), touchAction: "pan-y" }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onClickCapture={onClickCapture}
+      >
         {isFade ? (
           // Fade effect: stacked absolute layers, opacity cross-fade.
-          <div
-            ref={containerRef}
-            className="relative w-full"
-            style={{ height: `${100 / aspectRatio}%` }}
-          >
-            {slides.map((s, i) => {
-              const href = s.link ? cleanLink(s.link) : ""
-              const image = marketImage(s.image)
-              const visible = i === index
-              return (
-                <div
-                  key={`mobile-hero-${s.id}-${i}`}
-                  className="absolute inset-0 w-full h-full"
-                  style={{
-                    opacity: visible ? 1 : 0,
-                    zIndex: visible ? 2 : 1,
-                    transition: `opacity ${durationMs}ms ease`,
-                    pointerEvents: visible ? "auto" : "none",
-                  }}
-                >
-                  {href ? (
-                    <Link href={href} aria-label={s.name || `Banner ${i + 1}`} className="block h-full">
-                      <div className={`relative w-full h-full overflow-hidden rounded-2xl bg-slate-100 group ${aspectClass}`} style={{ aspectRatio: String(aspectRatio) }}>
-                        <img
-                          src={image}
-                          alt={s.name || ""}
-                          loading={i === 0 ? "eager" : "lazy"}
-                          decoding="async"
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        />
-                        <span className="absolute inset-0 bg-black/10 group-hover:bg-black/5 transition-colors" />
-                      </div>
-                    </Link>
-                  ) : (
-                    <div className={`relative w-full h-full overflow-hidden rounded-2xl bg-slate-100 ${aspectClass}`} style={{ aspectRatio: String(aspectRatio) }}>
+          slides.map((s, i) => {
+            const href = s.link ? cleanLink(s.link) : ""
+            const image = marketImage(s.image)
+            const visible = i === index
+            return (
+              <div
+                key={`mobile-hero-${s.id}-${i}`}
+                className="absolute inset-0 w-full h-full"
+                style={{
+                  opacity: visible ? 1 : 0,
+                  zIndex: visible ? 2 : 1,
+                  transition: `opacity ${durationMs}ms ease`,
+                  pointerEvents: visible ? "auto" : "none",
+                }}
+              >
+                {href ? (
+                  <Link href={href} aria-label={s.name || `Banner ${i + 1}`} className="block h-full">
+                    <div className="relative w-full h-full overflow-hidden rounded-2xl bg-slate-100">
                       <img
                         src={image}
                         alt={s.name || ""}
                         loading={i === 0 ? "eager" : "lazy"}
                         decoding="async"
-                        className="w-full h-full object-cover"
+                        draggable={false}
+                        className="w-full h-full object-contain"
                       />
-                      <span className="absolute inset-0 bg-black/5" />
+                      <span className="absolute inset-0 bg-black/10" />
                     </div>
-                  )}
-                </div>
-              )
-            })}
-          </div>
+                  </Link>
+                ) : (
+                  <div className="relative w-full h-full overflow-hidden rounded-2xl bg-slate-100">
+                    <img
+                      src={image}
+                      alt={s.name || ""}
+                      loading={i === 0 ? "eager" : "lazy"}
+                      decoding="async"
+                      draggable={false}
+                      className="w-full h-full object-contain"
+                    />
+                    <span className="absolute inset-0 bg-black/5" />
+                  </div>
+                )}
+              </div>
+            )
+          })
         ) : (
-          // Slide effect: horizontal scroll-snap swipe carousel.
+          // Slide effect: transform track - honours durationMs, drag to swipe.
           <div
-            ref={containerRef}
-            className="flex w-full snap-x scroll-smooth no-scrollbar touch-pan-x"
-            style={{ scrollbarWidth: "none", touchAction: "pan-x" }}
+            className="flex h-full w-full will-change-transform"
+            style={{
+              transform: `translateX(calc(${-index * 100}% + ${dragDx}px))`,
+              transition: dragging ? "none" : `transform ${durationMs}ms cubic-bezier(0.4, 0, 0.2, 1)`,
+            }}
           >
             {slides.map((s, i) => {
               const href = s.link ? cleanLink(s.link) : ""
@@ -268,32 +303,36 @@ export function MobileHeroCarousel({
               return (
                 <div
                   key={`mobile-hero-${s.id}-${i}`}
-                  className="flex-shrink-0 w-full min-w-[100%]"
+                  className="h-full w-full flex-shrink-0"
+                  aria-hidden={i !== index}
                 >
                   {href ? (
                     <Link
                       href={href}
                       aria-label={s.name || `Banner ${i + 1}`}
-                      className="block"
+                      className="block h-full"
+                      tabIndex={i === index ? 0 : -1}
                     >
-                      <div className={`relative w-full overflow-hidden rounded-2xl bg-slate-100 group ${aspectClass}`} style={{ aspectRatio: String(aspectRatio) }}>
+                      <div className="relative w-full h-full overflow-hidden rounded-2xl bg-slate-100">
                         <img
                           src={image}
                           alt={s.name || ""}
                           loading={i === 0 ? "eager" : "lazy"}
                           decoding="async"
-                          className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-500"
+                          draggable={false}
+                          className="w-full h-full object-contain"
                         />
-                        <span className="absolute inset-0 bg-black/10 group-hover:bg-black/5 transition-colors" />
+                        <span className="absolute inset-0 bg-black/10" />
                       </div>
                     </Link>
                   ) : (
-                    <div className={`relative w-full overflow-hidden rounded-2xl bg-slate-100 ${aspectClass}`} style={{ aspectRatio: String(aspectRatio) }}>
+                    <div className="relative w-full h-full overflow-hidden rounded-2xl bg-slate-100">
                       <img
                         src={image}
                         alt={s.name || ""}
                         loading={i === 0 ? "eager" : "lazy"}
                         decoding="async"
+                        draggable={false}
                         className="w-full h-full object-contain"
                       />
                       <span className="absolute inset-0 bg-black/5" />
@@ -327,6 +366,24 @@ export function MobileHeroCarousel({
           </>
         )}
 
+        {/* Pagination dots */}
+        {showDots && slides.length > 1 && (
+          <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1.5">
+            {slides.map((s, i) => (
+              <button
+                key={`mobile-hero-dot-${s.id}-${i}`}
+                type="button"
+                aria-label={`Go to banner ${i + 1}`}
+                aria-current={i === index}
+                onClick={() => goTo(i)}
+                className={cn(
+                  "h-1.5 rounded-full transition-all duration-300",
+                  i === index ? "w-5 bg-white shadow" : "w-1.5 bg-white/60 hover:bg-white/80",
+                )}
+              />
+            ))}
+          </div>
+        )}
       </div>
     </section>
   )

@@ -20,6 +20,7 @@ import { MobileCategoryNav } from "./mobile-category-nav"
 import { MARKETPLACE_BRAND } from "@/lib/marketplace"
 import { linkOf, type MarketBanners } from "@/lib/marketplace-banners"
 import { useMarketCart } from "@/lib/marketplace-cart"
+import { useMarketCartSync } from "@/lib/use-market-cart-sync"
 import { useCompareIds } from "@/lib/marketplace-compare"
 import { SuggestDropdown, useRemoteSuggest } from "./search-suggest"
 import { MobileSearchSheet } from "./mobile-search-sheet"
@@ -169,6 +170,9 @@ const [showBackToTop, setShowBackToTop] = useState(false)
   const cartLines = useMarketCart()
   const liveCartCount = cartLines.reduce((s, l) => s + l.qty, 0)
   const shownCartCount = liveCartCount
+  // Persist the cart (debounced) so the abandoned-cart monitor can nudge
+  // shoppers who leave items behind.
+  useMarketCartSync()
 
   // Live wishlist count (same localStorage key the home grid writes).
   const [liveWish, setLiveWish] = useState(0)

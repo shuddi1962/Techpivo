@@ -30,7 +30,10 @@ export async function GET(req: Request) {
       .map((r) => r.product_image_url)
       .filter(Boolean) as string[]
 
-    return NextResponse.json({ images })
+    return NextResponse.json(
+        { images },
+        { headers: { "cache-control": "public, s-maxage=300, stale-while-revalidate=600" } },
+      )
   } catch {
     return NextResponse.json({ images: [] })
   }

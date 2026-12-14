@@ -240,7 +240,10 @@ function CheckoutModalBody({ onClose }: { onClose: () => void }) {
         <h3 className="text-sm font-extrabold text-[#0F172A]">Contact & delivery</h3>
         <label className="block text-sm">
           <span className="font-semibold text-slate-700">Email (receipt + tracking) *</span>
-          <input value={form.email} onChange={set("email")} type="email" placeholder="you@example.com" className={inputCls(fieldErrors.email)} aria-invalid={!!fieldErrors.email} />
+          <input value={form.email} onChange={(e) => {
+            setForm((f) => ({ ...f, email: e.target.value }))
+            try { localStorage.setItem("tp_market_lead_email", e.target.value) } catch { /* ignore */ }
+          }} type="email" placeholder="you@example.com" className={inputCls(fieldErrors.email)} aria-invalid={!!fieldErrors.email} />
           {err("email")}
         </label>
         <div className="grid grid-cols-2 gap-2">

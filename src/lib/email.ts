@@ -2,115 +2,107 @@ import { Resend } from "resend"
 import { createClient } from "@/lib/supabase/admin"
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://techpivo.com"
+// Marketplace logo = the site favicon PNG (SVG never renders in Gmail/Outlook).
+// Alt text + styled wordmark behind it keep the header readable when images
+// are blocked.
+export const BRAND_LOGO_URL = `${SITE}/icon.png`
 export const BRAND_FROM = "TechPivo Market <newsletter@newsletter.techpivo.com>"
-// PNG logo (SVG never renders in Gmail/Outlook). Alt text + styled wordmark
-// behind it keep the header readable when images are blocked.
-const LOGO_URL = `${SITE}/icon.png`
 
-export interface BrandedEmailOptions {
-  title: string
-  preheader?: string
-  bodyHtml: string
-  cta?: { label: string; url: string }
-  footerNote?: string
-  unsubscribeUrl?: string
+// ---------------------------------------------------------------------------
+// Dedicated sender identities per event family (all on the verified sending
+// domain, so each template type lands from its own address instead of one
+// newsletter@ for everything).
+// ---------------------------------------------------------------------------
+const SENDERS = {
+  orders: "TechPivo Market Orders <orders@newsletter.techpivo.com>",
+  tracking: "TechPivo Market Tracking <tracking@newsletter.techpivo.com>",
+  accounts: "TechPivo Accounts <accounts@newsletter.techpivo.com>",
+  deals: "TechPivo Deals <deals@newsletter.techpivo.com>",
+  market: "TechPivo Market <market@newsletter.techpivo.com>",
+} as const
+
+const EVENT_SENDER: Record<string, keyof typeof SENDERS> = {
+  order_placed: "orders",
+  payment_successful: "orders",
+  payment_failed: "orders",
+  order_processing: "orders",
+  order_cancelled: "orders",
+  refund_initiated: "orders",
+  refund_completed: "orders",
+  seller_order_notification: "market",
+  order_shipped: "tracking",
+  tracking_available: "tracking",
+  in_transit: "tracking",
+  out_for_delivery: "tracking",
+  delivered: "tracking",
+  delivery_exception: "tracking",
+  welcome: "accounts",
+  email_verification: "accounts",
+  password_reset: "accounts",
+  promotional: "deals",
+  abandoned_cart: "deals",
+  back_in_stock: "deals",
 }
 
-export function brandedEmail(opts: BrandedEmailOptions): string {
-  const {
-    title,
-    preheader = "",
-    bodyHtml,
-    cta,
-    footerNote = "You are receiving this because you are part of the Techpivo community.",
-    unsubscribeUrl,
-  } = opts
-
-  return `<!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="color-scheme" content="light"></head>
-<body style="margin:0;padding:0;background:#F1F5F9;font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;">
-  ${preheader ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">${preheader}</div>` : ""}
-  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#F1F5F9;">
-    <tr><td align="center" style="padding:36px 16px;">
-      <table width="600" cellpadding="0" cellspacing="0" role="presentation" style="max-width:600px;width:100%;background:#FFFFFF;border-radius:18px;border:1px solid #E2E8F0;overflow:hidden;">
-
-        <!-- Brand header -->
-        <tr>
-          <td style="padding:22px 28px;border-bottom:1px solid #EEF2F7;">
-            <table cellpadding="0" cellspacing="0" role="presentation">
-              <tr>
-                <td valign="middle" style="padding-right:12px;">
-                  <img src="${LOGO_URL}" alt="TechPivo Market" width="46" height="46" style="display:block;width:46px;height:46px;border-radius:12px;" />
-                </td>
-                <td valign="middle">
-                  <h1 style="margin:0;font-size:20px;font-weight:800;letter-spacing:-0.4px;color:#0F172A;">TechPivo Market</h1>
-                  <p style="margin:2px 0 0;font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#94A3B8;">Tech, decoded. Fast.</p>
-                </td>
-              </tr>
-            </table>
-          </td>
-        </tr>
-
-        <!-- Body -->
-        <tr>
-          <td style="padding:28px;">
-            <h2 style="margin:0 0 14px;font-size:21px;line-height:1.3;font-weight:800;color:#0F172A;">${title}</h2>
-            <div style="font-size:14.5px;line-height:1.7;color:#334155;">${bodyHtml}</div>
-
-            ${cta ? `
-            <table cellpadding="0" cellspacing="0" role="presentation" style="margin:26px 0 0;width:100%;">
-              <tr>
-                <td align="center" style="background:#FF6B00;border-radius:12px;padding:15px 28px;">
-                  <a href="${cta.url}" style="color:#FFFFFF;font-size:15px;font-weight:700;text-decoration:none;letter-spacing:0.2px;">${cta.label} &rarr;</a>
-                </td>
-              </tr>
-            </table>` : ""}
-          </td>
-        </tr>
-
-        <!-- Footer -->
-        <tr>
-          <td style="padding:20px 28px 26px;border-top:1px solid #EEF2F7;background:#F8FAFC;border-radius:0 0 18px 18px;">
-            <p style="margin:0 0 6px;font-size:12px;color:#64748B;line-height:1.6;">${footerNote}</p>
-            ${unsubscribeUrl ? `<p style="margin:0 0 6px;font-size:12px;color:#94A3B8;">Prefer fewer emails? <a href="${unsubscribeUrl}" style="color:#64748B;text-decoration:underline;">Unsubscribe</a></p>` : ""}
-            <p style="margin:8px 0 0;font-size:11px;color:#94A3B8;">&copy; ${new Date().getFullYear()} TechPivo Market &middot; <a href="${SITE}/marketplace" style="color:#64748B;text-decoration:none;">techpivo.com/marketplace</a></p>
-          </td>
-        </tr>
-
-      </table>
-    </td></tr>
-  </table>
-</body>
-</html>`
+/** The verified "from" identity for an event (orders@ / tracking@ / ...). */
+export function senderForEvent(eventType?: string): string {
+  const family = EVENT_SENDER[String(eventType || "generic")]
+  return family ? SENDERS[family] : BRAND_FROM
 }
 
-/** Branded email events (one active template per event in
- *  marketplace_email_templates; the built-in layout is the fallback). */
+// ---------------------------------------------------------------------------
+// Event registry - mirrors Admin > Email Management's EVENT_TYPES exactly.
+// ---------------------------------------------------------------------------
 export type EmailEventType =
-  | "order_confirmed"
+  | "order_placed"
+  | "payment_successful"
+  | "payment_failed"
+  | "order_processing"
   | "order_shipped"
-  | "order_delivered"
+  | "tracking_available"
+  | "in_transit"
+  | "out_for_delivery"
+  | "delivered"
+  | "delivery_exception"
   | "order_cancelled"
-  | "tracking_update"
+  | "refund_initiated"
+  | "refund_completed"
+  | "abandoned_cart"
+  | "back_in_stock"
+  | "seller_order_notification"
   | "welcome"
-  | "admin_new_order"
+  | "email_verification"
+  | "password_reset"
+  | "promotional"
   | "generic"
 
+// Older senders used these keys - map them onto the registry so existing DB
+// templates keep matching after the rename.
+const EVENT_ALIASES: Record<string, string[]> = {
+  order_confirmed: ["payment_successful", "order_placed"],
+  order_delivered: ["delivered"],
+  admin_new_order: ["seller_order_notification"],
+  tracking_update: ["in_transit", "tracking_available"],
+}
+
 async function resolveTemplate(eventType?: string): Promise<{ id: string; subject?: string; html: string } | null> {
-  if (!eventType || eventType === "generic") return null
+  const key = String(eventType || "")
+  if (!key || key === "generic") return null
+  const candidates = [key, ...(EVENT_ALIASES[key] || [])]
   try {
     const supabase = createClient()
-    const { data } = await supabase
-      .from("marketplace_email_templates")
-      .select("id,subject,html_content")
-      .eq("event_type", eventType)
-      .eq("is_active", true)
-      .limit(1)
-      .maybeSingle()
-    const row = data as { id: string; subject?: string | null; html_content?: string | null } | null
-    if (!row?.html_content) return null
-    return { id: row.id, subject: row.subject || undefined, html: row.html_content }
+    for (const ev of candidates) {
+      const { data } = await supabase
+        .from("marketplace_email_templates")
+        .select("id,subject,html_content")
+        .eq("event_type", ev)
+        .eq("is_active", true)
+        .limit(1)
+        .maybeSingle()
+      const row = data as { id: string; subject?: string | null; html_content?: string | null } | null
+      if (row?.html_content) return { id: row.id, subject: row.subject || undefined, html: row.html_content }
+    }
+    return null
   } catch {
     return null
   }
@@ -139,6 +131,120 @@ function logEmail(eventType: string, to: string, status: "sent" | "failed", prov
   }
 }
 
+export interface BrandedEmailOptions {
+  title: string
+  preheader?: string
+  bodyHtml: string
+  cta?: { label: string; url: string }
+  footerNote?: string
+  unsubscribeUrl?: string
+  /** Small status chip shown above the title (e.g. "Order confirmed"). */
+  badge?: string
+  /** Extra full-width block below the CTA - product grids, upsells, ... */
+  extraHtml?: string
+}
+
+/**
+ * Modern light-theme email document - 600px card, marketplace favicon logo,
+ * status badge, orange CTA, product/upsell slots, footer with shop links.
+ * This is the fallback layout; an active template in
+ * marketplace_email_templates overrides subject + html entirely.
+ */
+export function brandedEmail(opts: BrandedEmailOptions): string {
+  const {
+    title,
+    preheader = "",
+    bodyHtml,
+    cta,
+    footerNote = "You are receiving this because you are part of the TechPivo Market community.",
+    unsubscribeUrl,
+    badge,
+    extraHtml = "",
+  } = opts
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light"></head>
+<body style="margin:0;padding:0;background:#F1F5F9;font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;-webkit-font-smoothing:antialiased;">
+  ${preheader ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">${preheader}&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;</div>` : ""}
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#F1F5F9;">
+    <tr><td align="center" style="padding:36px 16px;">
+      <table width="600" cellpadding="0" cellspacing="0" role="presentation" style="max-width:600px;width:100%;background:#FFFFFF;border-radius:18px;border:1px solid #E2E8F0;overflow:hidden;">
+
+        <!-- Brand header -->
+        <tr>
+          <td style="padding:22px 28px;border-bottom:1px solid #EEF2F7;background:linear-gradient(180deg,#FFFFFF 0%,#FBFCFE 100%);">
+            <table cellpadding="0" cellspacing="0" role="presentation" width="100%">
+              <tr>
+                <td valign="middle" style="padding-right:12px;">
+                  <img src="${BRAND_LOGO_URL}" alt="TechPivo Market" width="46" height="46" style="display:block;width:46px;height:46px;border-radius:12px;" />
+                </td>
+                <td valign="middle">
+                  <h1 style="margin:0;font-size:20px;font-weight:800;letter-spacing:-0.4px;color:#0A1628;">TechPivo Market</h1>
+                  <p style="margin:2px 0 0;font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#94A3B8;">Tech, decoded. Fast.</p>
+                </td>
+                <td align="right" valign="middle">
+                  <a href="${SITE}/marketplace" style="font-size:12px;font-weight:700;color:#FF6B00;text-decoration:none;white-space:nowrap;">Shop &rarr;</a>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+
+        <!-- Hero -->
+        ${badge ? `
+        <tr>
+          <td style="padding:24px 28px 0;">
+            <span style="display:inline-block;background:#FFF1E6;color:#FF6B00;font-size:11px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;border-radius:999px;padding:6px 14px;">${badge}</span>
+          </td>
+        </tr>` : ""}
+
+        <!-- Body -->
+        <tr>
+          <td style="padding:${badge ? "14px" : "28px"} 28px 28px;">
+            <h2 style="margin:0 0 14px;font-size:22px;line-height:1.3;font-weight:800;color:#0A1628;">${title}</h2>
+            <div style="font-size:14.5px;line-height:1.7;color:#334155;">${bodyHtml}</div>
+
+            ${cta ? `
+            <table cellpadding="0" cellspacing="0" role="presentation" style="margin:26px 0 0;width:100%;">
+              <tr>
+                <td align="center" style="background:#FF6B00;border-radius:12px;padding:15px 28px;">
+                  <a href="${cta.url}" style="color:#FFFFFF;font-size:15px;font-weight:700;text-decoration:none;letter-spacing:0.2px;display:block;">${cta.label} &rarr;</a>
+                </td>
+              </tr>
+            </table>` : ""}
+          </td>
+        </tr>
+
+        ${extraHtml ? `
+        <!-- Extra block (products, upsells, ...) -->
+        <tr>
+          <td style="padding:0 28px 28px;">${extraHtml}</td>
+        </tr>` : ""}
+
+        <!-- Footer -->
+        <tr>
+          <td style="padding:20px 28px 26px;border-top:1px solid #EEF2F7;background:#F8FAFC;border-radius:0 0 18px 18px;">
+            <p style="margin:0 0 10px;font-size:12.5px;">
+              <a href="${SITE}/marketplace/track" style="color:#FF6B00;text-decoration:none;font-weight:700;">Track an order</a>
+              <span style="color:#CBD5E1;">&nbsp;&middot;&nbsp;</span>
+              <a href="${SITE}/marketplace" style="color:#FF6B00;text-decoration:none;font-weight:700;">Shop</a>
+              <span style="color:#CBD5E1;">&nbsp;&middot;&nbsp;</span>
+              <a href="${SITE}/contact" style="color:#FF6B00;text-decoration:none;font-weight:700;">Help</a>
+            </p>
+            <p style="margin:0 0 6px;font-size:12px;color:#64748B;line-height:1.6;">${footerNote}</p>
+            ${unsubscribeUrl ? `<p style="margin:0 0 6px;font-size:12px;color:#94A3B8;">Prefer fewer emails? <a href="${unsubscribeUrl}" style="color:#64748B;text-decoration:underline;">Unsubscribe</a></p>` : ""}
+            <p style="margin:8px 0 0;font-size:11px;color:#94A3B8;">&copy; ${new Date().getFullYear()} TechPivo Market &middot; <a href="${SITE}/marketplace" style="color:#64748B;text-decoration:none;">techpivo.com/marketplace</a></p>
+          </td>
+        </tr>
+
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`
+}
+
 export async function sendBrandedEmail(input: {
   to: string
   subject: string
@@ -148,11 +254,14 @@ export async function sendBrandedEmail(input: {
   cta?: { label: string; url: string }
   footerNote?: string
   unsubscribeUrl?: string
+  badge?: string
+  extraHtml?: string
   replyTo?: string
-  /** Template event (order_confirmed, order_shipped, ...) - an active custom
-   *  template for this event replaces the built-in subject + body. */
+  /** Template event (payment_successful, order_shipped, ...) - an active
+   *  custom template for this event replaces the built-in subject + body. */
   eventType?: EmailEventType | string
-  /** {{variable}} values for a custom template body. */
+  /** {{variable}} values for a custom template body (HTML fragments allowed:
+   *  {{items_html}}, {{upsell_html}}, {{content}}, ...). */
   vars?: Record<string, string>
 }): Promise<{ ok: boolean; error?: string; id?: string }> {
   const apiKey = process.env.RESEND_API_KEY
@@ -165,16 +274,29 @@ export async function sendBrandedEmail(input: {
   let subject = input.subject
   let html = brandedEmail(input)
   let templateId: string | null = null
+  // Default {{vars}} so an active template can never render an empty body -
+  // explicit input.vars win over these.
+  const vars: Record<string, string> = {
+    title: input.title,
+    content: input.bodyHtml,
+    preheader: input.preheader || "",
+    cta_label: input.cta?.label || "",
+    cta_url: input.cta?.url || `${SITE}/marketplace`,
+    footer_note: input.footerNote || "You are receiving this because you are part of the TechPivo Market community.",
+    unsubscribe_url: input.unsubscribeUrl || `${SITE}/unsubscribe?email=${encodeURIComponent(input.to)}`,
+    year: String(new Date().getFullYear()),
+    ...(input.vars || {}),
+  }
   const tpl = await resolveTemplate(input.eventType)
   if (tpl) {
     templateId = tpl.id
-    if (tpl.subject) subject = fillVars(tpl.subject, input.vars || {})
-    html = fillVars(tpl.html, input.vars || {})
+    if (tpl.subject) subject = fillVars(tpl.subject, vars)
+    html = fillVars(tpl.html, vars)
   }
 
   const resend = new Resend(apiKey)
   const { data, error } = await resend.emails.send({
-    from: BRAND_FROM,
+    from: senderForEvent(input.eventType),
     to: input.to,
     subject,
     replyTo: input.replyTo,

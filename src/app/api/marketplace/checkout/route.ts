@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import { createClient as createAdmin } from "@/lib/supabase/admin"
 import { flutterwaveInit, resolvePaymentCurrency } from "@/lib/flutterwave"
+import { notifyOrderPlaced } from "@/lib/marketplace-email"
 import { getMarketRate } from "@/lib/fx"
 import { cjGetVariantsResilient, withMargin } from "@/lib/cj"
 import { storeShipOptions } from "@/lib/marketplace-shipping"
@@ -442,6 +443,26 @@ export async function POST(request: NextRequest) {
       }
       return NextResponse.json({ error: "Could not create your order." }, { status: 500 })
     }
+
+    // "Order placed" receipt — fire-and-forget (products + upsells).
+    void notifyOrderPlaced({
+      id: order.id,
+      email,
+      items: lines,
+      subtotal_usd: Math.round(subtotal * 100) / 100,
+      shipping_usd: shippingUsd,
+      total_usd: totalUsd,
+      paystack_reference: reference,
+      ship_name: ship.name,
+      ship_phone: ship.phone,
+      ship_address: ship.address,
+      ship_city: ship.city,
+      ship_state: ship.state || null,
+      ship_zip: ship.zip || null,
+      ship_country: ship.country,
+      ship_method: shipMethodName,
+      ship_eta: shipEta,
+    }).catch(() => {})
 
     try {
       const origin = new URL(request.url).origin

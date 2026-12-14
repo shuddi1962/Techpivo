@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/admin"
 import { flutterwaveVerify, resolveFlutterwaveWebhookHash, verifyFlutterwaveSignature, resolvePaymentCurrency } from "@/lib/flutterwave"
 import { fulfillMarketplaceOrder } from "@/lib/marketplace-fulfill"
-import { notifyMarketplacePaid } from "@/lib/marketplace-email"
+import { notifyMarketplacePaid, notifyPaymentFailed } from "@/lib/marketplace-email"
 import { checkRateLimit, clientIp } from "@/lib/rate-limiter"
 
 export const dynamic = "force-dynamic"
@@ -75,6 +75,9 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({ received: false }, { status: 200 })
         }
         if (tx.status !== "successful") {
+          if (tx.status === "failed") {
+            void notifyPaymentFailed(order as unknown as Parameters<typeof notifyPaymentFailed>[0], "the payment did not go through").catch(() => {})
+          }
           return NextResponse.json({ received: true }, { status: 200 })
         }
         // Currency + amount must match what we charged (payment_currency /

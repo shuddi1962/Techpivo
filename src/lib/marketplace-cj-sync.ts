@@ -22,7 +22,22 @@ import {
   cjGetProductDetail,
   pickDefaultVariant,
 } from "@/lib/cj"
-import { notifyOrderStatus } from "@/lib/marketplace-email"
+import { notifyOrderStatus, type NotifyLine, type NotifyOrderStatusKind } from "@/lib/marketplace-email"
+
+// CJ order status -> buyer lifecycle email (defensive: covers future CJ
+// states too; unknown statuses send nothing).
+const CJ_STATUS_EMAIL: Record<string, NotifyOrderStatusKind> = {
+  SHIPPED: "fulfilled",
+  DELIVERED: "delivered",
+  CANCELLED: "cancelled",
+  PROCESSING: "processing",
+  IN_TRANSIT: "in_transit",
+  OUT_FOR_DELIVERY: "out_for_delivery",
+  EXCEPTION: "delivery_exception",
+  DELIVERY_EXCEPTION: "delivery_exception",
+  REFUNDING: "refund_initiated",
+  REFUNDED: "refund_completed",
+}
 
 export interface SyncReport {
   pushed: number
@@ -265,7 +280,7 @@ export async function syncOrderStatuses(
   const limit = Math.min(opts?.limit ?? 20, 60)
   const { data } = await supabase
     .from("marketplace_orders")
-    .select("id,cj_order_id,cj_order_ref,cj_status,status,email,paystack_reference,ship_name,total_usd")
+    .select("id,cj_order_id,cj_order_ref,cj_status,status,email,paystack_reference,ship_name,total_usd,items")
     .not("cj_order_id", "is", null)
     .in("status", ["paid", "fulfilled"])
     .limit(200)
@@ -292,9 +307,10 @@ export async function syncOrderStatuses(
       }
       const patch: Record<string, unknown> = {}
       if (snap.cjOrderId && snap.cjOrderId !== o.cj_order_ref) patch.cj_order_ref = snap.cjOrderId
-      if (snap.status && snap.status !== o.cj_status) patch.cj_status = snap.status
+      const cjStatusChanged = !!snap.status && snap.status !== o.cj_status
+      if (cjStatusChanged) patch.cj_status = snap.status
       // CJ statuses: CREATED, IN_CART, UNPAID, PENDING, PROCESSING,
-      // UNSHIPPED, SHIPPED, DELIVERED, CANCELLED.
+      // UNSHIPPED, SHIPPED, DELIVERED, CANCELLED (+ defensive future states).
       if (snap.status === "SHIPPED" && o.status === "paid") patch.status = "fulfilled"
       if (snap.status === "DELIVERED" && o.status !== "delivered") patch.status = "delivered"
       if (snap.status === "CANCELLED" && o.status !== "cancelled") patch.status = "cancelled"
@@ -303,18 +319,34 @@ export async function syncOrderStatuses(
         if (error) failed++
         else {
           synced++
-          // Status emails (shipped / delivered / cancelled) with the live
-          // CJ tracking number - fire-and-forget, never blocks the sync.
+          // Lifecycle emails (processing / shipped / in transit / delivered /
+          // cancelled / refunds) with the live CJ tracking number -
+          // fire-and-forget, never blocks the sync.
           const nextStatus = String(patch.status || "")
-          if (o.email && (nextStatus === "fulfilled" || nextStatus === "delivered" || nextStatus === "cancelled")) {
+          const emailKind =
+            CJ_STATUS_EMAIL[String(snap.status || "")] ||
+            (nextStatus === "fulfilled"
+              ? "fulfilled"
+              : nextStatus === "delivered"
+                ? "delivered"
+                : nextStatus === "cancelled"
+                  ? "cancelled"
+                  : null)
+          // Email on real order-status transitions, or on first sighting of a
+          // progress state (processing / in transit / exception / refunds) -
+          // never twice for the same terminal state.
+          const progressStates = new Set(["processing", "in_transit", "out_for_delivery", "delivery_exception", "refund_initiated", "refund_completed"])
+          const shouldEmail = !!emailKind && (!!nextStatus || (cjStatusChanged && progressStates.has(emailKind)))
+          if (o.email && shouldEmail) {
             void notifyOrderStatus({
               email: o.email,
               reference: String(o.paystack_reference || o.id.slice(0, 8)),
               name: o.ship_name,
-              status: nextStatus as "fulfilled" | "delivered" | "cancelled",
+              status: emailKind,
               trackNumber: snap.trackNumber || null,
               trackingUrl: snap.trackingUrl || null,
               totalUsd: o.total_usd,
+              items: Array.isArray((o as { items?: unknown }).items) ? ((o as { items?: NotifyLine[] }).items || []) : [],
             }).catch(() => {})
           }
         }

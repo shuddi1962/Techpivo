@@ -527,7 +527,14 @@ export function MarketplaceHome() {
     const readyBackstop = setTimeout(() => setBannersReady(true), 8000)
     const ch = supabase
       .channel(`market_home_${Date.now()}_${Math.random().toString(36).slice(2)}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "affiliate_products" }, () => load())
+      .on("postgres_changes", { event: "*", schema: "public", table: "affiliate_products" }, (evt) => {
+        // UPDATE fires on EVERY product click (the clicks counter) - reloading
+        // the whole 4-query pool on it storms every open tab. React to
+        // structure changes only; price/stock freshness rides the 30s poll
+        // + window-focus refresh below.
+        if ((evt as { eventType?: string }).eventType === "UPDATE") return
+        load()
+      })
       // Banner/slider saves in Admin go live instantly (no 30s wait).
       .on("postgres_changes", { event: "*", schema: "public", table: "site_settings", filter: "key=eq.marketplace_banners" }, () => load())
       .subscribe()
@@ -1170,11 +1177,11 @@ export function MarketplaceHome() {
         <section className="w-full mb-0 sm:mb-4 hidden md:block !mt-0">
         <div className="grid w-full grid-cols-1 lg:grid-cols-3 gap-3 lg:gap-4 items-stretch">
         {!loaded || !bannersReady ? (
-          <div className="lg:col-span-2 overflow-hidden rounded-lg bg-white shadow-sm aspect-[16/10] sm:aspect-[21/9] lg:aspect-auto lg:h-[380px] xl:h-[440px] animate-pulse" aria-hidden>
+          <div className="lg:col-span-2 overflow-hidden rounded-lg bg-white shadow-sm aspect-[5/2] lg:aspect-auto lg:h-[380px] xl:h-[440px] animate-pulse" aria-hidden>
             <div className="h-full w-full bg-slate-100" />
           </div>
         ) : heroSlides.length > 0 ? (
-          <div className="lg:col-span-2 overflow-hidden rounded-lg bg-white shadow-sm aspect-[16/10] sm:aspect-[21/9] lg:aspect-auto lg:h-[380px] xl:h-[440px]">
+          <div className="lg:col-span-2 overflow-hidden rounded-lg bg-white shadow-sm aspect-[5/2] lg:aspect-auto lg:h-[380px] xl:h-[440px]">
             <div className="relative block h-full w-full">
               <BannerSlider
                 slides={heroSlides}
@@ -1224,11 +1231,11 @@ export function MarketplaceHome() {
                   href="/marketplace/deals"
                   linked={dealsSlides.some((s) => !!s.link)}
                   label="Mega Deal — up to 50% off"
-                  className={`relative overflow-hidden rounded-lg text-white shadow-sm transition-shadow hover:shadow-md aspect-[23/10] lg:aspect-auto lg:flex-1 lg:min-h-0 ${dealsSlides.length > 0 ? "block" : "p-4 flex items-center gap-3"}`}
+                  className={`relative overflow-hidden rounded-lg text-white shadow-sm transition-shadow hover:shadow-md aspect-[23/10] lg:aspect-auto lg:flex-1 lg:min-h-0 ${dealsSlides.length > 0 ? "block bg-[#F1F5F9]" : "p-4 flex items-center gap-3"}`}
                   style={dealsSlides.length > 0 ? undefined : { background: "linear-gradient(150deg, #DC2626 0%, #991B1B 100%)" }}
                 >
                   {dealsSlides.length > 0 ? (
-                    <BannerSlider slides={dealsSlides} alt="Mega Deal — up to 50% off" {...dealsProps} />
+                    <BannerSlider slides={dealsSlides} alt="Mega Deal — up to 50% off" objectFit="contain" {...dealsProps} />
                   ) : (
                     <>
                       <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/20">
@@ -1246,11 +1253,11 @@ export function MarketplaceHome() {
                   href="/marketplace/new-arrivals"
                   linked={newSlides.some((s) => !!s.link)}
                   label="New Season Tech Drop"
-                  className={`relative overflow-hidden rounded-lg text-white shadow-sm transition-shadow hover:shadow-md aspect-[23/10] lg:aspect-auto lg:flex-1 lg:min-h-0 ${newSlides.length > 0 ? "block" : "p-4 flex items-center gap-3"}`}
+                  className={`relative overflow-hidden rounded-lg text-white shadow-sm transition-shadow hover:shadow-md aspect-[23/10] lg:aspect-auto lg:flex-1 lg:min-h-0 ${newSlides.length > 0 ? "block bg-[#F1F5F9]" : "p-4 flex items-center gap-3"}`}
                   style={newSlides.length > 0 ? undefined : { background: "linear-gradient(150deg, #F59E0B 0%, #F97316 100%)" }}
                 >
                   {newSlides.length > 0 ? (
-                    <BannerSlider slides={newSlides} alt="New Season Tech Drop" {...newProps} />
+                    <BannerSlider slides={newSlides} alt="New Season Tech Drop" objectFit="contain" {...newProps} />
                   ) : (
                     <>
                       <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-black/20">
@@ -1575,12 +1582,12 @@ export function MarketplaceHome() {
         })}
 {/* slim banner strip 1 — between category groups */}
 {!bannersReady ? (
-  <section aria-hidden className="h-[92px] sm:h-[120px] overflow-hidden rounded-2xl bg-white shadow-sm animate-pulse">
+  <section aria-hidden className="aspect-[16/3] overflow-hidden rounded-2xl bg-white shadow-sm animate-pulse">
     <div className="h-full w-full bg-slate-100" />
   </section>
 ) : strip1Slides.length > 0 ? (
-  <section aria-label="Featured promotion" className="relative h-[92px] sm:h-[120px] overflow-hidden rounded-2xl shadow-sm">
-    <BannerSlider slides={strip1Slides} alt="Featured promotion" {...strip1Props} />
+  <section aria-label="Featured promotion" className="relative aspect-[16/3] overflow-hidden rounded-2xl shadow-sm bg-[#F1F5F9]">
+    <BannerSlider slides={strip1Slides} alt="Featured promotion" objectFit="contain" {...strip1Props} />
   </section>
 ) : (
   <section className="relative overflow-hidden rounded-2xl shadow-sm" style={{ background: "linear-gradient(100deg, #0F172A 0%, #1E3A8A 100%)" }}>
@@ -1627,12 +1634,12 @@ export function MarketplaceHome() {
         })}
 {/* slim banner strip 2 — after second category group */}
 {!bannersReady ? (
-  <section aria-hidden className="h-[92px] sm:h-[120px] overflow-hidden rounded-2xl bg-white shadow-sm animate-pulse">
+  <section aria-hidden className="aspect-[16/3] overflow-hidden rounded-2xl bg-white shadow-sm animate-pulse">
     <div className="h-full w-full bg-slate-100" />
   </section>
 ) : strip2Slides.length > 0 ? (
-  <section aria-label="Special offer" className="relative h-[92px] sm:h-[120px] overflow-hidden rounded-2xl shadow-sm">
-    <BannerSlider slides={strip2Slides} alt="Special offer" {...strip2Props} />
+  <section aria-label="Special offer" className="relative aspect-[16/3] overflow-hidden rounded-2xl shadow-sm bg-[#F1F5F9]">
+    <BannerSlider slides={strip2Slides} alt="Special offer" objectFit="contain" {...strip2Props} />
       </section>
 ) : (
   <section className="relative overflow-hidden rounded-2xl shadow-sm" style={{ background: "linear-gradient(100deg, #F59E0B 0%, #EA580C 60%, #DC2626 100%)" }}>
@@ -1712,14 +1719,14 @@ export function MarketplaceHome() {
         {/* All Your Essentials — promotional banner (original position:
             between Top Stores and Brands). */}
         {!bannersReady ? (
-        <section aria-hidden className="relative aspect-[16/5] overflow-hidden rounded-2xl bg-white shadow-sm animate-pulse">
+        <section aria-hidden className="relative aspect-[8/3] overflow-hidden rounded-2xl bg-white shadow-sm animate-pulse">
           <div className="h-full w-full bg-slate-100" />
         </section>
         ) : banners.promo_enabled !== false && (
         promoStripSlides.length > 0 ? (
-        <section className="relative aspect-[16/5] overflow-hidden rounded-2xl shadow-sm">
+        <section className="relative aspect-[8/3] overflow-hidden rounded-2xl shadow-sm bg-[#F1F5F9]">
           <div className="relative block h-full w-full">
-            <BannerSlider slides={promoStripSlides} alt="TechPivo Home Essentials promo" {...promoStripProps} />
+            <BannerSlider slides={promoStripSlides} alt="TechPivo Home Essentials promo" objectFit="contain" {...promoStripProps} />
           </div>
         </section>
         ) : (

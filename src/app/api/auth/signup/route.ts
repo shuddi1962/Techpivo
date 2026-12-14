@@ -83,20 +83,27 @@ export async function POST(request: NextRequest) {
     }
 
     const name = (fullName as string) || normalizedEmail.split("@")[0]
-    sendBrandedEmail({
-      to: normalizedEmail,
-      subject: `Welcome to Techpivo, ${name}! 🚀`,
-      title: `Welcome aboard, ${name}!`,
-      bodyHtml: `<p style="margin:0 0 12px;">Your Techpivo account has been created. You can now:</p>
+    const welcomeBody = `<p style="margin:0 0 12px;">Your Techpivo account has been created. You can now:</p>
 <ul style="margin:0 0 12px;padding-left:20px;">
   <li>Join discussions and answer questions in the <strong>Forum</strong></li>
   <li>Take <strong>quizzes</strong> and climb the leaderboard</li>
   <li>Bookmark articles and track your reading history</li>
   <li>Earn XP and unlock badges as you explore</li>
 </ul>
-<p style="margin:0;">You can now log in and start exploring Techpivo.</p>`,
+<p style="margin:0;">You can now log in and start exploring Techpivo.</p>`
+    sendBrandedEmail({
+      to: normalizedEmail,
+      subject: `Welcome to Techpivo, ${name}! 🚀`,
+      title: `Welcome aboard, ${name}!`,
+      bodyHtml: welcomeBody,
       cta: { label: "Start Exploring", url: SITE_URL },
       footerNote: "You received this because you created an account on Techpivo.com.",
+      eventType: "welcome",
+      vars: {
+        name,
+        title: `Welcome aboard, ${name}!`,
+        content: welcomeBody,
+      },
     }).catch((err) => console.error("Welcome email error:", err))
   }
 

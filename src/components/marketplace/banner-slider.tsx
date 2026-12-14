@@ -54,6 +54,9 @@ export function BannerSlider({
   objectFit = "cover",
   className = "",
 }: BannerSliderProps) {
+  // Static literals so Tailwind's JIT generates both utilities (a dynamic
+  // `object-${objectFit}` string is never seen by the scanner).
+  const objCls = objectFit === "contain" ? "object-contain" : "object-cover"
   // Normalise once: every slide is { image, link } from here on.
   const norm = useMemo<BannerSlide[]>(
     () =>
@@ -263,8 +266,8 @@ export function BannerSlider({
         draggable={false}
         className={
           fill === "fill"
-            ? `absolute inset-0 block h-full w-full object-${objectFit} ${className}`
-            : `block h-auto w-full object-${objectFit} ${className}`
+            ? `absolute inset-0 block h-full w-full ${objCls} ${className}`
+            : `block h-auto w-full ${objCls} ${className}`
         }
       />
     )
@@ -310,7 +313,7 @@ export function BannerSlider({
             alt={alt}
             aria-hidden
             draggable={false}
-            className={`absolute inset-0 block h-full w-full object-${objectFit}`}
+            className={`absolute inset-0 block h-full w-full ${objCls}`}
           />
       ) : (
         norm.map((s, i) => (
@@ -324,7 +327,7 @@ export function BannerSlider({
             decoding="async"
             draggable={false}
             style={stackStyle(i)}
-            className={`absolute inset-0 block h-full w-full object-${objectFit} ${
+            className={`absolute inset-0 block h-full w-full ${objCls} ${
               eff === "kenburns" && i === shown ? "bp-kenburns" : ""
             }`}
           />
@@ -416,7 +419,7 @@ export function BannerSlider({
               }`}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={marketImage(s.image)} alt="" aria-hidden draggable={false} className={`block h-full w-full object-${objectFit}`} />
+              <img src={marketImage(s.image)} alt="" aria-hidden draggable={false} className={`block h-full w-full ${objCls}`} />
             </button>
           ))}
         </div>

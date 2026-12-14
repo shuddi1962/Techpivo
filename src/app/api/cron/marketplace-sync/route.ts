@@ -12,6 +12,7 @@ import { createClient } from "@/lib/supabase/admin"
 import { isCronAuthorized } from "@/lib/cron-auth"
 import { fillMissingVariants, syncCatalogueToCj, syncOrderStatuses, verifyActiveProducts } from "@/lib/marketplace-cj-sync"
 import { runAutoPromoRotation } from "@/lib/marketplace-auto-promo"
+import { runAbandonedCartSweep } from "@/lib/marketplace-abandoned-cart"
 
 export const dynamic = "force-dynamic"
 // CJ allows ~1 request/second, so a run is a series of small batches.
@@ -47,6 +48,15 @@ async function run() {
     report.promos = await runAutoPromoRotation()
   } catch {
     report.promos = { error: "promo rotation skipped" }
+  }
+
+  // 6. Abandoned-cart monitor: nudge shoppers who left pending orders or
+  //    saved carts behind (one email per source, margin-safe comeback
+  //    offer auto-generated from each cart's own profit headroom).
+  try {
+    report.abandonedCart = await runAbandonedCartSweep()
+  } catch {
+    report.abandonedCart = { error: "abandoned-cart sweep skipped" }
   }
 
   // Record the run so the admin can see the sync is alive.

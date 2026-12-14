@@ -9,7 +9,7 @@ import { ProductListing } from "@/components/marketplace/product-listing"
 import { RotatingHeroShots } from "@/components/marketplace/rotating-hero-shots"
 import { StorePageShell } from "@/components/marketplace/store-shell"
 
-export const revalidate = 60
+export const revalidate = 300
 
 // The store mirrors CJ's own three-level tree: department -> subcategory ->
 // leaf. Every level has its own page.
@@ -76,7 +76,7 @@ export default async function MarketplaceCategoryPage({ params }: { params: { sl
       subcategorySlug: found.kind === "sub" ? found.sub.slug : undefined,
       slugs,
       leafSlugs,
-      limit: 150,
+      limit: 96,
     }),
     fetchMarketBanners(),
     fetchMarketMerch(),

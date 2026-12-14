@@ -64,11 +64,33 @@ function hashUnit(s: string): number {
   return (h >>> 0) / 4294967295
 }
 
-/** Selling price for a target gross margin: price = (cost + ship) / (1 - margin). */
-function priceForMargin(cost: number, ship: number, marginPct: number): number {
-  const m = marginPct / 100
-  if (m >= 1) return cost + ship + 1
-  return (cost + ship) / (1 - m)
+// ---- Profit-safe discount floors ------------------------------------------
+// Every promo price must still clear, on the CHARGED price:
+//   * CJ product cost + supplier shipping (free-shipping orders absorb it),
+//   * payment-processing fees (Flutterwave: NGN 2% + 7.5% VAT ≈ 2.15%
+//     effective, international cards 4.8% — budget the blended worst case),
+//   * the category gross-margin rule (profit_margin_percent),
+//   * the store-wide minimum profit per unit (MARKET_MIN_MARGIN_USD = $2.50
+//     parity with the base pricing rule in cj.ts).
+// Fees are charged on the SALE price, so every floor is grossed up by
+// 1 / (1 - fee): a discount can never eat the margin.
+const PROMO_FEE_RATE = 0.05
+const PROMO_MIN_PROFIT_USD = 2.5
+
+/** Floor price that keeps the category margin % AFTER payment fees. */
+function promoMarginFloor(cost: number, ship: number, marginPct: number): number {
+  const m = Math.min(0.9, Math.max(0, marginPct) / 100)
+  return (cost + ship) / ((1 - PROMO_FEE_RATE) * (1 - m))
+}
+
+/** Floor price that keeps at least `minProfitUsd` net profit AFTER fees. */
+function promoProfitFloor(cost: number, ship: number, minProfitUsd: number): number {
+  return (cost + ship + Math.max(PROMO_MIN_PROFIT_USD, minProfitUsd)) / (1 - PROMO_FEE_RATE)
+}
+
+/** The real floor: whichever rule bites first, rounded up to the cent. */
+function promoFloorPrice(cost: number, ship: number, marginPct: number, minProfitUsd: number): number {
+  return Math.round(Math.max(promoMarginFloor(cost, ship, marginPct), promoProfitFloor(cost, ship, minProfitUsd)) * 100) / 100
 }
 
 interface Candidate {
@@ -105,6 +127,42 @@ async function saveSettings(s: AutoPromoSettings): Promise<void> {
   await admin.from("site_settings").upsert({ key: AUTO_PROMO_SETTINGS_KEY, value: s as unknown as never }, { onConflict: "key" })
 }
 
+/**
+ * Collect EVERY ended promo (drains fully - PostgREST answers 1,000 rows per
+ * request, so the old 3-page cap left expired promos live once the backlog
+ * passed 3,000 rows). Ordered by ends_at so offset paging is deterministic.
+ */
+async function collectEndedPromos(admin: AdminLike, nowIso: string, all = false): Promise<AutoPromoRow[]> {
+  const out: AutoPromoRow[] = []
+  for (let page = 0; page < 50; page++) {
+    let q = admin
+      .from("marketplace_product_promos")
+      .select("id,product_id,base_price,base_original_price")
+      .order("ends_at", { ascending: true })
+      .range(page * 1000, page * 1000 + 999)
+    if (!all) q = q.lt("ends_at", nowIso)
+    const { data: ended } = await q
+    for (const row of (ended || []) as AutoPromoRow[]) out.push(row)
+    if (!ended || ended.length < 1000) break
+  }
+  return out
+}
+
+/**
+ * Restore ended promos NOW: prices snap back the moment the promo window
+ * elapses (called from the 10-min sync, admin save, and Run now). Safe to
+ * call when nothing is expired - it is a no-op then. Pass `{ all: true }`
+ * to stop EVERY live promo (used when the engine is switched off).
+ */
+export async function restoreEndedPromos(opts?: { all?: boolean }): Promise<AutoPromoReport> {
+  const admin = createAdmin()
+  const report: AutoPromoReport = { restored: 0, applied: 0, skipped: 0, target: 0 }
+  const restoreList = await collectEndedPromos(admin, new Date().toISOString(), opts?.all === true)
+  report.restored = restoreList.length
+  if (restoreList.length) await applyPromos(admin, restoreList, [], report)
+  return report
+}
+
 /** Restore ended promos first, then rotate fresh ones onto the catalogue. */
 export async function runAutoPromoRotation(opts?: { force?: boolean }): Promise<AutoPromoReport> {
   const admin = createAdmin()
@@ -112,23 +170,12 @@ export async function runAutoPromoRotation(opts?: { force?: boolean }): Promise<
   const report: AutoPromoReport = { restored: 0, applied: 0, skipped: 0, target: 0 }
   // Everything is computed in memory, then applied in ONE set-based RPC call
   // (per-row round-trips took minutes on the 32k catalogue).
-  const restoreList: Array<{ id: string; product_id: string; base_price: number; base_original_price: number | null }> = []
   const applyList: Array<{ product_id: string; base_price: number; base_original_price: number | null; promo_price: number; pct: number }> = []
 
   // ---- 1. collect every ended promo for restore ----
   const nowIso = new Date().toISOString()
-  for (let page = 0; page < 3; page++) {
-    const { data: ended } = await admin
-      .from("marketplace_product_promos")
-      .select("id,product_id,base_price,base_original_price")
-      .lt("ends_at", nowIso)
-      .range(page * 1000, page * 1000 + 999)
-    for (const row of (ended || []) as AutoPromoRow[]) {
-      restoreList.push({ id: row.id, product_id: row.product_id, base_price: row.base_price, base_original_price: row.base_original_price })
-      report.restored++
-    }
-    if (!ended || ended.length < 1000) break
-  }
+  const restoreList = await collectEndedPromos(admin, nowIso)
+  report.restored = restoreList.length
 
   if (!s.enabled && !opts?.force) {
     if (restoreList.length) await applyPromos(admin, restoreList, [], report)
@@ -220,16 +267,14 @@ export async function runAutoPromoRotation(opts?: { force?: boolean }): Promise<
     const minMarginPct = cat?.profit_margin_percent != null ? Number(cat.profit_margin_percent) : 10
     const minProfitUsd = cat?.min_profit_usd != null ? Number(cat.min_profit_usd) : 0
 
-    // Max discount that still clears BOTH floors: the category margin % AND
-    // the store-wide minimum profit of $1.50 per unit (withMargin parity) -
-    // a promo must never push a product below cost + $1.50.
-    const minPrice = Math.max(priceForMargin(cost, ship, minMarginPct), cost + ship + 1.5)
+    // PROFIT-SAFE FLOOR: the promo price must still clear CJ cost + supplier
+    // shipping + payment fees + the category margin rule + the store-wide
+    // minimum profit per unit. Grossed up for fees so a discount can never
+    // eat the margin (see promoFloorPrice).
+    const minPrice = promoFloorPrice(cost, ship, minMarginPct, minProfitUsd)
+    // Max discount that never dips under the floor.
     const maxPct = sale > minPrice ? (1 - minPrice / sale) * 100 : 0
     if (maxPct < s.minPct) {
-      report.skipped++
-      continue
-    }
-    if (sale - minPrice < minProfitUsd) {
       report.skipped++
       continue
     }
@@ -239,10 +284,13 @@ export async function runAutoPromoRotation(opts?: { force?: boolean }): Promise<
     const span = Math.max(0, cap - s.minPct)
     const pct = Math.round(s.minPct + span * hashUnit(`${p.id}:${dayBucket}`))
     if (pct < s.minPct) continue
+    // Never sell below the floor - and report the REAL cut so the badge %
+    // always matches the actual price drop.
     const promoPrice = Math.max(minPrice, Math.round(sale * (1 - pct / 100) * 100) / 100)
-    if (!(promoPrice > 0) || promoPrice >= sale) continue
+    const actualPct = Math.round((1 - promoPrice / sale) * 100)
+    if (!(promoPrice > 0) || actualPct <= 0) continue
 
-    applyList.push({ product_id: p.id, base_price: sale, base_original_price: p.original_price ?? null, promo_price: promoPrice, pct })
+    applyList.push({ product_id: p.id, base_price: sale, base_original_price: p.original_price ?? null, promo_price: promoPrice, pct: actualPct })
     already.add(String(p.id))
   }
 

@@ -90,6 +90,30 @@ export function MarketplaceEmailTab() {
     load()
   }, [load])
 
+  // Install any missing built-in templates (all 20 notification types) -
+  // idempotent, never overwrites admin-edited templates. Runs on mount so a
+  // fresh store has every template active immediately.
+  const seedBuiltins = useCallback(async () => {
+    try {
+      const res = await fetch("/admin/marketplace/api", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "email-templates-seed" }),
+      })
+      const d = await res.json().catch(() => null)
+      if (res.ok && d?.installed) {
+        setNoticeTone("success")
+        setNotice(`${d.installed} built-in email template${d.installed === 1 ? "" : "s"} installed — all notification types are active.`)
+        await load()
+      }
+    } catch {
+      // seeding is best-effort
+    }
+  }, [load])
+  useEffect(() => {
+    void seedBuiltins()
+  }, [seedBuiltins])
+
   // Realtime: refresh when templates/logs change (retry, resend).
   useEffect(() => {
     const supabase = createClient()
@@ -221,7 +245,7 @@ export function MarketplaceEmailTab() {
       <MarketPageBar
         icon={Mail}
         title="Email Management"
-        desc="Branded email templates per event and a log of every send. Failed deliveries can be retried one at a time."
+        desc="Branded templates for all 20 notification types (orders, payments, delivery, refunds, account + marketing). Order emails show the products bought plus a small upsell block — edit subject + HTML per event; {{vars}} like {{items_html}}, {{upsell_html}}, {{content}}, {{cta_url}} are filled on send."
         badge={
           <MarketBadge tone="emerald" dot>
             Branded
@@ -247,6 +271,9 @@ export function MarketplaceEmailTab() {
         <div className="flex items-end gap-2 mb-3">
           <button onClick={startAddTemplate} disabled={loading} className={marketBtnPrimaryCls}>
             <Plus className="h-4 w-4" /> New template
+          </button>
+          <button onClick={seedBuiltins} disabled={loading} className={marketBtnGhostCls} title="Installs the built-in template for every notification type that has none yet — never overwrites your edits">
+            <RefreshCw className="h-4 w-4" /> Install built-in templates
           </button>
         </div>
         {templates.length === 0 ? (

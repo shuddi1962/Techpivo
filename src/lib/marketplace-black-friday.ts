@@ -54,14 +54,18 @@ function grossMargin(sale: number, cost: number, ship: number): number {
   return ((sale - cost - ship) / sale) * 100
 }
 
-/** Selling price for a target gross margin: price = (cost + ship) / (1 − margin). */
+// Payment-processing fees are charged on the charged price (Flutterwave:
+// NGN 2% + 7.5% VAT ≈ 2.15% effective, intl cards 4.8% — budget the blend),
+// so every margin/profit figure below is computed on NET revenue.
+const FEE_RATE = 0.05
+
+/** Selling price for a target gross margin AFTER payment fees. */
 function priceForMargin(cost: number, ship: number, marginPct: number): number {
-  const m = marginPct / 100
-  if (m >= 1) return cost + ship + 1
-  return (cost + ship) / (1 - m)
+  const m = Math.min(0.9, Math.max(0, marginPct) / 100)
+  return (cost + ship) / ((1 - FEE_RATE) * (1 - m))
 }
 
-/** Max discount % that keeps remaining margin ≥ minMarginPct. */
+/** Max discount % that keeps remaining margin ≥ minMarginPct (after fees). */
 function maxSafeDiscount(
   sale: number,
   cost: number,
@@ -74,8 +78,9 @@ function maxSafeDiscount(
   // sale × (1 − d) ≥ minPrice  →  d ≤ 1 − minPrice/sale
   let pct = sale > 0 ? Math.max(0, Math.min(100, (1 - minPrice / sale) * 100)) : 0
   const price = Math.max(minPrice, sale * (1 - pct / 100))
-  const marginPct = grossMargin(price, cost, ship)
-  const profitUsd = price - costTotal
+  const net = price * (1 - FEE_RATE)
+  const marginPct = grossMargin(net, cost, ship)
+  const profitUsd = net - costTotal
   return { pct: Math.round(pct * 10) / 10, price: Math.round(price * 100) / 100, marginPct, profitUsd }
 }
 

@@ -229,7 +229,10 @@ export function CheckoutPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <label className="sm:col-span-2 text-sm">
             <span className="font-semibold text-slate-700">Email (receipt + tracking) *</span>
-            <input value={form.email} onChange={set("email")} type="email" placeholder="you@example.com" className="mt-1 w-full border rounded-lg px-3 py-2.5 focus:outline-none focus:border-[#F59E0B]" />
+            <input value={form.email} onChange={(e) => {
+              setForm((f) => ({ ...f, email: e.target.value }))
+              try { localStorage.setItem("tp_market_lead_email", e.target.value) } catch { /* ignore */ }
+            }} type="email" placeholder="you@example.com" className="mt-1 w-full border rounded-lg px-3 py-2.5 focus:outline-none focus:border-[#F59E0B]" />
           </label>
           <label className="text-sm">
             <span className="font-semibold text-slate-700">Full name *</span>

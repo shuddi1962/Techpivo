@@ -383,14 +383,16 @@ export async function GET(request: NextRequest) {
       const { data } = await supabase.from("site_settings").select("value").eq("key", AUTO_PROMO_SETTINGS_KEY).maybeSingle()
       const settings = parseAutoPromo((data as { value?: unknown } | null)?.value)
       const nowIso = new Date().toISOString()
-      const [{ count: active }, { count: ending }, { count: eligible }] = await Promise.all([
+      const soonIso = new Date(Date.now() + 86400000).toISOString()
+      const [{ count: active }, { count: expired }, { count: ending }, { count: eligible }] = await Promise.all([
         supabase.from("marketplace_product_promos").select("id", { count: "exact", head: true }).gt("ends_at", nowIso),
         supabase.from("marketplace_product_promos").select("id", { count: "exact", head: true }).lt("ends_at", nowIso),
+        supabase.from("marketplace_product_promos").select("id", { count: "exact", head: true }).gte("ends_at", nowIso).lt("ends_at", soonIso),
         supabase.from("affiliate_products").select("id", { count: "exact", head: true }).eq("is_active", true).not("cost_usd", "is", null).gt("cost_usd", 0),
       ])
       return NextResponse.json({
         settings,
-        stats: { active: active ?? 0, endingSoon: ending ?? 0, eligible: eligible ?? 0 },
+        stats: { active: active ?? 0, expired: expired ?? 0, endingSoon: ending ?? 0, eligible: eligible ?? 0 },
       })
     }
     // ── Promotions (coupons + bundles + flash + Black Friday) ────────────────
@@ -1163,7 +1165,7 @@ export async function POST(request: NextRequest) {
     // ── Promotions: save a coupon or bundle discount ─────────────────────────
     // Auto-discounts: rotation settings (share, depth, cadence, exclusions)
     if (body.action === "auto-promo-save") {
-      const { parseAutoPromo, AUTO_PROMO_SETTINGS_KEY, runAutoPromoRotation } = await import("@/lib/marketplace-auto-promo")
+      const { parseAutoPromo, AUTO_PROMO_SETTINGS_KEY, runAutoPromoRotation, restoreEndedPromos } = await import("@/lib/marketplace-auto-promo")
       const settings = parseAutoPromo(body.settings)
       const { error } = await supabase
         .from("site_settings")
@@ -1171,7 +1173,15 @@ export async function POST(request: NextRequest) {
       if (error) throw error
       revalidateStore()
       let report = null
-      if (body.runNow) report = await runAutoPromoRotation({ force: true })
+      if (body.runNow) {
+        report = await runAutoPromoRotation({ force: true })
+      } else if (!settings.enabled) {
+        // Engine switched off: every live promo stops NOW (prices restore).
+        report = await restoreEndedPromos({ all: true })
+      } else {
+        // Saving also snaps back any promo whose window has elapsed.
+        report = await restoreEndedPromos()
+      }
       return NextResponse.json({ success: true, settings, report })
     }
     // Auto-discounts: run the rotation now (restores ended, applies fresh)
@@ -1244,6 +1254,12 @@ export async function POST(request: NextRequest) {
       if (res.error) throw res.error
       revalidateStore()
       return NextResponse.json({ success: true, promotion: res.data })
+    }
+    // ── Email: install the 20 built-in templates (never overwrites edits) ──
+    if (body.action === "email-templates-seed") {
+      const { ensureBuiltinEmailTemplates } = await import("@/lib/marketplace-email-templates")
+      const installed = await ensureBuiltinEmailTemplates()
+      return NextResponse.json({ success: true, installed })
     }
     // ── Email: save a template ─────────────────────────────────────────────
     if (body.action === "email-templates-save") {

@@ -164,12 +164,17 @@ export async function middleware(request: NextRequest) {
     },
   })
 
+  // Anonymous visitors carry no Supabase auth cookies - skip the auth
+  // round-trip entirely (it cost a network call on EVERY HTML page view).
+  const hasAuthCookie = request.cookies.getAll().some((c) => c.name.startsWith("sb-"))
   let user: { id: string } | null = null
-  try {
-    const { data } = await supabase.auth.getUser()
-    user = data.user
-  } catch {
-    user = null
+  if (hasAuthCookie) {
+    try {
+      const { data } = await supabase.auth.getUser()
+      user = data.user
+    } catch {
+      user = null
+    }
   }
 
   const isAdminPath = pathname.startsWith("/admin")

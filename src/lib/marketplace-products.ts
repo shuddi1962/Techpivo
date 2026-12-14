@@ -115,7 +115,19 @@ export async function fetchStoreProducts(opts?: {
       fetchWithTimeout(Promise.resolve(q), timeout) as Promise<{ data: RawProduct[] | null; error: { message: string } | null } | null>,
       // TechPivo-owned warehouse stock (fulfilment_type = inventory) sells on
       // the same shelves as the CJ catalogue (same category scoping).
+      // Inventory rows carry NO leaf_slug: on a leaf-scoped fetch they can
+      // never be proven to belong to that leaf, so they are excluded there
+      // (they still sell on department + subcategory shelves) — otherwise
+      // every inventory product leaked onto every leaf category page.
       (() => {
+        const leafScoped =
+          !!opts?.leafSlugs?.length &&
+          !opts?.categorySlug &&
+          !opts?.subcategorySlug &&
+          !(opts?.slugs && opts.slugs.length > 0)
+        if (leafScoped) {
+          return Promise.resolve({ data: [] }) as Promise<{ data: Array<Record<string, unknown>> | null } | null>
+        }
         let invQ = supabase
           .from("marketplace_products")
           .select("id,name,description,main_image_url,compare_at_price_usd,sale_price_usd,is_featured,stock_quantity,created_at,category_slug,subcategory_slug")
@@ -233,12 +245,20 @@ export async function fetchSectionWindow(opts: {
     const supabase = createPublicClient()
 
     const attachStats = async (rows: RawProduct[]): Promise<StoreProduct[]> => {
-      const revRes = await fetchWithTimeout(
-        Promise.resolve(supabase.from("marketplace_reviews").select("product_id,rating").limit(2000)),
-        timeout
-      ) as { data: Array<{ product_id: string; rating: number }> | null } | null
+      // Scope the review fetch to the rows being rendered (was an unscoped
+      // 2,000-row scan on every shelf render).
+      const ids = rows.map((p) => p.id).filter(Boolean)
+      const revRes = ids.length
+        ? await fetchWithTimeout(
+            Promise.resolve(
+              supabase.from("marketplace_reviews").select("product_id,rating").in("product_id", ids)
+            ),
+            timeout
+          )
+        : null
+      const revData = (revRes as { data: Array<{ product_id: string; rating: number }> | null } | null)?.data
       const stats = new Map<string, { sum: number; n: number }>()
-      for (const r of revRes?.data || []) {
+      for (const r of revData || []) {
         const cur = stats.get(r.product_id) || { sum: 0, n: 0 }
         cur.sum += Number(r.rating) || 0
         cur.n += 1
