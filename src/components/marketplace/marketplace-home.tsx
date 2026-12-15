@@ -1229,11 +1229,11 @@ export function MarketplaceHome() {
                   href="/marketplace/deals"
                   linked={dealsSlides.some((s) => !!s.link)}
                   label="Mega Deal — up to 50% off"
-                  className={`relative overflow-hidden rounded-lg text-white shadow-sm transition-shadow hover:shadow-md ${dealsSlides.length > 0 ? "block" : "aspect-[23/10] p-4 flex items-center gap-3"}`}
+                  className={`relative overflow-hidden rounded-lg text-white shadow-sm transition-shadow hover:shadow-md ${dealsSlides.length > 0 ? "block" : "aspect-[5/2] p-4 flex items-center gap-3"}`}
                   style={dealsSlides.length > 0 ? undefined : { background: "linear-gradient(150deg, #DC2626 0%, #991B1B 100%)" }}
                 >
                   {dealsSlides.length > 0 ? (
-                    <FitBanner fallbackRatio={2.3} slides={dealsSlides} alt="Mega Deal — up to 50% off" {...dealsProps} />
+                    <FitBanner fallbackRatio={2.5} slides={dealsSlides} alt="Mega Deal — up to 50% off" {...dealsProps} />
                   ) : (
                     <>
                       <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/20">
@@ -1251,11 +1251,11 @@ export function MarketplaceHome() {
                   href="/marketplace/new-arrivals"
                   linked={newSlides.some((s) => !!s.link)}
                   label="New Season Tech Drop"
-                  className={`relative overflow-hidden rounded-lg text-white shadow-sm transition-shadow hover:shadow-md ${newSlides.length > 0 ? "block" : "aspect-[23/10] p-4 flex items-center gap-3"}`}
+                  className={`relative overflow-hidden rounded-lg text-white shadow-sm transition-shadow hover:shadow-md ${newSlides.length > 0 ? "block" : "aspect-[5/2] p-4 flex items-center gap-3"}`}
                   style={newSlides.length > 0 ? undefined : { background: "linear-gradient(150deg, #F59E0B 0%, #F97316 100%)" }}
                 >
                   {newSlides.length > 0 ? (
-                    <FitBanner fallbackRatio={2.3} slides={newSlides} alt="New Season Tech Drop" {...newProps} />
+                    <FitBanner fallbackRatio={2.5} slides={newSlides} alt="New Season Tech Drop" {...newProps} />
                   ) : (
                     <>
                       <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-black/20">

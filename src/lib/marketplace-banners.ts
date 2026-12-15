@@ -803,7 +803,6 @@ function slideArr(v: unknown): BannerSlide[] {
   const out: BannerSlide[] = []
   const seen = new Set<string>()
   for (const x of v) {
-    if (out.length >= 50) break
     if (typeof x === "string") {
       const t = x.trim()
       if (t && !seen.has(t)) {
@@ -1083,7 +1082,6 @@ export function slidesOfObjects(
   }
   if (Array.isArray(multi)) {
     for (const x of multi) {
-      if (out.length >= 51) break
       if (typeof x === "string") {
         const t = x.trim()
         if (t && !seen.has(t)) {

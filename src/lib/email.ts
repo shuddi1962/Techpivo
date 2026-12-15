@@ -3,9 +3,11 @@ import { createClient } from "@/lib/supabase/admin"
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://techpivo.com"
 // Marketplace logo = the site favicon PNG (SVG never renders in Gmail/Outlook).
-// Alt text + styled wordmark behind it keep the header readable when images
-// are blocked.
 export const BRAND_LOGO_URL = `${SITE}/icon.png`
+// Marketplace (shop.techpivo.com) emails use the same favicon PNG so the logo
+// renders everywhere; keep a separate export so shop vs main-site emails can
+// be differentiated in the future without touching every send site.
+export const MARKET_LOGO_URL = `${SITE}/icon.png`
 export const BRAND_FROM = "TechPivo Market <newsletter@newsletter.techpivo.com>"
 
 // ---------------------------------------------------------------------------
@@ -146,6 +148,10 @@ export interface BrandedEmailOptions {
   badge?: string
   /** Extra full-width block below the CTA - product grids, upsells, ... */
   extraHtml?: string
+  /** Logo image URL shown in the header (defaults to the site favicon PNG).
+   *  Pass MARKET_LOGO_URL for shop/marketplace emails or BRAND_LOGO_URL for
+   *  main-site TechPivo emails. */
+  logoUrl?: string
 }
 
 /**
@@ -160,35 +166,36 @@ export function brandedEmail(opts: BrandedEmailOptions): string {
     preheader = "",
     bodyHtml,
     cta,
-    footerNote = "You are receiving this because you are part of the TechPivo Market community.",
+    footerNote = "You are receiving this because you are part of the TechPivo community.",
     unsubscribeUrl,
     badge,
     extraHtml = "",
+    logoUrl = BRAND_LOGO_URL,
   } = opts
 
   return `<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light"></head>
-<body style="margin:0;padding:0;background:#F1F5F9;font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;-webkit-font-smoothing:antialiased;">
+<body style="margin:0;padding:0;background:#F3F4F6;font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;-webkit-font-smoothing:antialiased;">
   ${preheader ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">${preheader}&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;</div>` : ""}
-  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#F1F5F9;">
-    <tr><td align="center" style="padding:36px 16px;">
-      <table width="600" cellpadding="0" cellspacing="0" role="presentation" style="max-width:600px;width:100%;background:#FFFFFF;border-radius:18px;border:1px solid #E2E8F0;overflow:hidden;">
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#F3F4F6;">
+    <tr><td align="center" style="padding:24px 16px;">
+      <table width="600" cellpadding="0" cellspacing="0" role="presentation" style="max-width:600px;width:100%;background:#FFFFFF;border-radius:16px;border:1px solid #E5E7EB;overflow:hidden;">
 
         <!-- Brand header -->
         <tr>
-          <td style="padding:22px 28px;border-bottom:1px solid #EEF2F7;background:linear-gradient(180deg,#FFFFFF 0%,#FBFCFE 100%);">
+          <td style="padding:20px 24px;border-bottom:1px solid #E5E7EB;">
             <table cellpadding="0" cellspacing="0" role="presentation" width="100%">
               <tr>
                 <td valign="middle" style="padding-right:12px;">
-                  <img src="${BRAND_LOGO_URL}" alt="TechPivo Market" width="46" height="46" style="display:block;width:46px;height:46px;border-radius:12px;" />
+                  <img src="${logoUrl}" alt="TechPivo Market" width="40" height="40" style="display:block;width:40px;height:40px;border-radius:10px;" />
                 </td>
                 <td valign="middle">
-                  <h1 style="margin:0;font-size:20px;font-weight:800;letter-spacing:-0.4px;color:#0A1628;">TechPivo Market</h1>
-                  <p style="margin:2px 0 0;font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#94A3B8;">Tech, decoded. Fast.</p>
+                  <h1 style="margin:0;font-size:18px;font-weight:700;letter-spacing:-0.4px;color:#111827;">TechPivo Market</h1>
+                  <p style="margin:1px 0 0;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#6B7280;">Tech, decoded.</p>
                 </td>
                 <td align="right" valign="middle">
-                  <a href="${SITE}/marketplace" style="font-size:12px;font-weight:700;color:#FF6B00;text-decoration:none;white-space:nowrap;">Shop &rarr;</a>
+                  <a href="${SITE}/marketplace" style="font-size:12px;font-weight:700;color:#F59E0B;text-decoration:none;white-space:nowrap;">Shop &rarr;</a>
                 </td>
               </tr>
             </table>

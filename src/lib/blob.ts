@@ -31,12 +31,17 @@ export async function blobUpload({
   body: Buffer
   contentType: string
 }): Promise<string> {
-  const { url } = await put(key, body, {
-    access: "public",
-    contentType,
-    cacheControlMaxAge: 3600,
-    addRandomSuffix: false,
-  })
+  const { url } = await Promise.race([
+    put(key, body, {
+      access: "public",
+      contentType,
+      cacheControlMaxAge: 3600,
+      addRandomSuffix: false,
+    }),
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error("Vercel Blob upload timed out")), 25000),
+    ),
+  ])
   return url
 }
 

@@ -123,7 +123,7 @@ export function MarketplaceMobileSettingsTab(): JSX.Element | null {
     try {
       const fd = new FormData()
       fd.append("file", file)
-      const res = await fetch("/api/upload", { method: "POST", body: fd })
+      const res = await fetch("/api/upload", { method: "POST", body: fd, signal: AbortSignal.timeout(30000) })
       const data = await res.json().catch(() => null)
       if (!res.ok) throw new Error(data?.error || "Upload failed")
       const url = String(data?.url || data?.path || "")

@@ -8,7 +8,7 @@
 // and a small product-UPSELL block ("You may also like") pulled from the
 // admin-curated recommendations / live promo catalogue.
 
-import { sendBrandedEmail } from "@/lib/email"
+import { sendBrandedEmail, MARKET_LOGO_URL } from "@/lib/email"
 import { createClient } from "@/lib/supabase/admin"
 import { sanitizeStore, MARKET_STORE_DEFAULTS } from "@/lib/marketplace-store"
 import { escapeHtml } from "@/lib/markdown"
@@ -287,6 +287,7 @@ export async function notifyOrderPlaced(order: NotifyOrder): Promise<void> {
       extraHtml: upsellHtml,
       cta: { label: "View your order", url: trackUrl },
       footerNote: "Questions? Reply to this email and our team will help.",
+      logoUrl: MARKET_LOGO_URL,
       eventType: "order_placed",
       vars: orderVars(order, {
         title: "We received your order!",
@@ -324,6 +325,7 @@ export async function notifyPaymentFailed(order: NotifyOrder, reason?: string): 
       bodyHtml: content,
       cta: { label: "Complete your payment", url: retryUrl },
       footerNote: "If you keep having trouble, reply to this email and we'll help.",
+      logoUrl: MARKET_LOGO_URL,
       eventType: "payment_failed",
       vars: orderVars(order, {
         title: "Payment not completed",
@@ -371,6 +373,7 @@ export async function notifyMarketplacePaid(order: NotifyOrder): Promise<void> {
         extraHtml: upsellHtml,
         cta: { label: "Track your order", url: trackUrl },
         footerNote: "Questions? Reply to this email and our team will help.",
+        logoUrl: MARKET_LOGO_URL,
         eventType: "payment_successful",
         vars: orderVars(order, {
           title: "Payment received — thank you!",
@@ -406,6 +409,7 @@ export async function notifyMarketplacePaid(order: NotifyOrder): Promise<void> {
         bodyHtml: content,
         cta: { label: "Open orders", url: `${SITE}/admin/marketplace` },
         footerNote: "TechPivo Market order notification.",
+        logoUrl: MARKET_LOGO_URL,
         eventType: "seller_order_notification",
         vars: orderVars(order, {
           title: "New paid order",
@@ -606,6 +610,7 @@ export async function notifyOrderStatus(input: {
       },
       cta: { label: meta.ctaLabel, url: trackUrl },
       footerNote: "TechPivo Market order update.",
+      logoUrl: MARKET_LOGO_URL,
     })
   } catch {
     // never break the status sync
@@ -659,6 +664,7 @@ export async function notifyAbandonedCart(input: {
       extraHtml: upsellHtml,
       cta: { label: "Return to your cart", url: cartUrl },
       footerNote: "We only send these reminders occasionally. Your cart is saved for you.",
+      logoUrl: MARKET_LOGO_URL,
       eventType: "abandoned_cart",
       vars: {
         name: input.name || "",

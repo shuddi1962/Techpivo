@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/admin"
+import { MARKET_LOGO_URL } from "@/lib/email"
 
 /**
  * Built-in marketplace email templates (Admin > Marketplace > Email).
@@ -11,7 +12,7 @@ import { createClient } from "@/lib/supabase/admin"
  */
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://techpivo.com"
-const LOGO_URL = `${SITE}/icon.png`
+const LOGO_URL = MARKET_LOGO_URL
 
 export interface BuiltinEmailEvent {
   eventType: string

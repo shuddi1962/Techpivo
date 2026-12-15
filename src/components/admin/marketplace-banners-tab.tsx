@@ -108,11 +108,17 @@ function imageSizeOf(file: File): Promise<{ w: number; h: number } | null> {
     try {
       const url = URL.createObjectURL(file)
       const img = new Image()
+      const timer = setTimeout(() => {
+        resolve(null)
+        URL.revokeObjectURL(url)
+      }, 8000)
       img.onload = () => {
+        clearTimeout(timer)
         resolve({ w: img.naturalWidth, h: img.naturalHeight })
         URL.revokeObjectURL(url)
       }
       img.onerror = () => {
+        clearTimeout(timer)
         resolve(null)
         URL.revokeObjectURL(url)
       }
@@ -130,20 +136,30 @@ async function reencodeImage(file: File, quality: number): Promise<File | null> 
   try {
     const type = file.type === "image/webp" ? "image/webp" : "image/jpeg"
     const url = URL.createObjectURL(file)
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const el = new Image()
-      el.onload = () => resolve(el)
-      el.onerror = () => reject(new Error("decode failed"))
-      el.src = url
-    })
+    const img = await Promise.race([
+      new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image()
+        el.onload = () => resolve(el)
+        el.onerror = () => reject(new Error("decode failed"))
+        el.src = url
+      }),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("image decode timed out")), 8000),
+      ),
+    ])
+    URL.revokeObjectURL(url)
     const canvas = document.createElement("canvas")
     canvas.width = img.naturalWidth
     canvas.height = img.naturalHeight
     const ctx = canvas.getContext("2d")
-    URL.revokeObjectURL(url)
     if (!ctx) return null
     ctx.drawImage(img, 0, 0)
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality))
+    const blob = await Promise.race([
+      new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality)),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("canvas encode timed out")), 15000),
+      ),
+    ])
     if (!blob) return null
     const ext = type === "image/webp" ? "webp" : "jpg"
     return new File([blob], file.name.replace(/\.[^.]+$/, `.${ext}`), { type })
@@ -377,12 +393,11 @@ function SlideExtras({
   const extraFileRef = useRef<HTMLInputElement>(null)
   const [extraBusy, setExtraBusy] = useState(false)
   const uploadExtra = async (file: File) => {
-    if (slides.length >= 50) return
     setExtraBusy(true)
     try {
       const fd = new FormData()
       fd.append("file", file)
-      const res = await fetch("/api/upload", { method: "POST", body: fd })
+      const res = await fetch("/api/upload", { method: "POST", body: fd, signal: AbortSignal.timeout(30000) })
       const data = await res.json().catch(() => null)
       const url = String(data?.url || data?.path || "")
       if (res.ok && url) onChange([...slides, { image: url, link: "" }])
@@ -474,7 +489,7 @@ function SlideExtras({
           type="button"
           onClick={() => {
             const url = extraUrl.trim()
-            if (!url || slides.length >= 50) return
+            if (!url) return
             onChange([...slides, { image: url, link: "" }])
             setExtraUrl("")
           }}
@@ -1309,7 +1324,7 @@ export function MarketplaceBannersTab() {
   const extrasOf = (key: SliderSlotKey): BannerSlide[] =>
     Array.isArray(banners[key]) ? (banners[key] as BannerSlide[]) : []
   const setExtras = (key: SliderSlotKey, list: BannerSlide[]) =>
-    setBanners((b) => ({ ...b, [key]: list.slice(0, 10) }))
+    setBanners((b) => ({ ...b, [key]: list }))
   const setSlotSlider = (key: SliderSlotKey, patch: Partial<SlotSlider>) =>
     setBanners((b) => ({
       ...b,
@@ -1406,7 +1421,7 @@ export function MarketplaceBannersTab() {
     try {
       const fd = new FormData()
       fd.append("file", file)
-      const res = await fetch("/api/upload", { method: "POST", body: fd })
+      const res = await fetch("/api/upload", { method: "POST", body: fd, signal: AbortSignal.timeout(30000) })
       const data = await res.json().catch(() => null)
       if (!res.ok) throw new Error(data?.error || "Upload failed")
       const url = String(data?.url || data?.path || "")
@@ -1421,7 +1436,7 @@ export function MarketplaceBannersTab() {
         const [, key] = uploadTarget.split(":") as [string, SliderSlotKey]
         setBanners((b) => {
           const cur = Array.isArray(b[key]) ? [...(b[key] as BannerSlide[])] : []
-          if (cur.length < 50) cur.push({ image: url, link: "" })
+          cur.push({ image: url, link: "" })
           return { ...b, [key]: cur }
         })
       } else if (uploadTarget.startsWith("mobile-banner:")) {

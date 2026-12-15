@@ -83,13 +83,23 @@ export async function POST(req: NextRequest) {
       publicUrl = await blobUpload({ key: fileName, body: buffer, contentType: mime })
     } catch (blobErr) {
       console.warn("Vercel Blob upload unavailable, falling back to Supabase storage:", blobErr)
-      const { error, data } = await supabase.storage.from("media").upload(fileName, buffer, {
-        contentType: mime,
-        cacheControl: "3600",
-        upsert: false,
-      })
+      const { error, data } = await Promise.race([
+        supabase.storage.from("media").upload(fileName, buffer, {
+          contentType: mime,
+          cacheControl: "3600",
+          upsert: false,
+        }),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("Storage upload timed out")), 25000),
+        ),
+      ])
       if (error) throw error
-      const { data: pub } = supabase.storage.from("media").getPublicUrl(fileName)
+      const { data: pub } = await Promise.race([
+        supabase.storage.from("media").getPublicUrl(fileName),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("Storage URL timed out")), 10000),
+        ),
+      ])
       publicUrl = pub?.publicUrl
       if (!publicUrl) throw new Error("Supabase storage returned no public URL")
     }
