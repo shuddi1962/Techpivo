@@ -7,6 +7,8 @@ import { marketImage } from "@/lib/marketplace-images"
 import { priceOf, discountOf, type StoreProduct } from "@/lib/marketplace-catalog"
 import { brandsInCatalog, detectBrand } from "@/lib/marketplace-brands"
 import { MarketPrice } from "./market-price"
+import { useMarketCurrency, useFxRate } from "@/lib/marketplace-pricing"
+import { FX_CURRENCY_SYMBOL } from "@/lib/fx-shared"
 import { useMarketplaceTree } from "@/components/marketplace/market-category-store"
 import type { MarketDepartment } from "@/lib/marketplace-categories"
 
@@ -58,11 +60,11 @@ export const COLOR_OPTIONS: Array<{ name: string; hex: string; keys: string[] }>
 export const SIZE_OPTIONS = ["XS", "S", "M", "L", "XL", "XXL"]
 export const FEATURE_OPTIONS = ["Wireless", "Bluetooth", "Waterproof", "Rechargeable", "LED", "Smart", "Solar", "USB"]
 
-const PRICE_PRESETS: Array<{ label: string; min: string; max: string }> = [
-  { label: "Under $10", min: "", max: "10" },
-  { label: "$10 – $50", min: "10", max: "50" },
-  { label: "$50 – $100", min: "50", max: "100" },
-  { label: "Over $100", min: "100", max: "" },
+const PRICE_PRESETS: Array<{ key: string; min: number; max: number }> = [
+  { key: "u10", min: 0, max: 10 },
+  { key: "10-50", min: 10, max: 50 },
+  { key: "50-100", min: 50, max: 100 },
+  { key: "o100", min: 100, max: 0 },
 ]
 
 const num = (v: string) => {
@@ -78,9 +80,12 @@ function wordHit(hay: string, word: string): boolean {
   return new RegExp(`(^|[^a-z0-9])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z0-9]|$)`, "i").test(hay)
 }
 
-export function applyFilters(products: StoreProduct[], f: FilterValue): StoreProduct[] {
-  const lo = f.minPrice ? num(f.minPrice) : NaN
-  const hi = f.maxPrice ? num(f.maxPrice) : NaN
+export function applyFilters(products: StoreProduct[], f: FilterValue, fxRate = 1): StoreProduct[] {
+  // minPrice/maxPrice are typed in the shopper's DISPLAY currency - convert
+  // back to USD (the catalogue's base) before comparing.
+  const rate = fxRate > 0 ? fxRate : 1
+  const lo = f.minPrice ? num(f.minPrice) / rate : NaN
+  const hi = f.maxPrice ? num(f.maxPrice) / rate : NaN
   const q = f.q.trim().toLowerCase()
   return products.filter((p) => {
     const price = priceOf(p)
@@ -102,7 +107,7 @@ export function applyFilters(products: StoreProduct[], f: FilterValue): StorePro
       if (!f.features.some((feat) => hay.includes(feat.toLowerCase()))) return false
     }
     if (f.brands.length > 0) {
-      const b = detectBrand(p.product_name, p.product_description)
+      const b = detectBrand(p.product_name, p.product_description, p.program_key)
       if (!b || !f.brands.includes(b.name)) return false
     }
     if (f.inStock && !(p.stock == null || Number(p.stock) > 0)) return false
@@ -155,6 +160,23 @@ export function FilterSidebar({
   products?: StoreProduct[]
 }) {
   const set = (patch: Partial<FilterValue>) => onChange({ ...value, ...patch })
+  // Price filtering runs in the shopper's display currency (converted back
+  // to USD inside applyFilters).
+  const cur = useMarketCurrency()
+  const fxRate = useFxRate(cur) || 1
+  const sym = FX_CURRENCY_SYMBOL[cur] || "$"
+  const fmt = (usd: number) => Math.round(usd * fxRate).toLocaleString()
+  const presets = PRICE_PRESETS.map((r) => ({
+    key: r.key,
+    min: r.min > 0 ? String(Math.round(r.min * fxRate)) : "",
+    max: r.max > 0 ? String(Math.round(r.max * fxRate)) : "",
+    label:
+      r.max === 0
+        ? `Over ${sym}${fmt(r.min)}`
+        : r.min === 0
+          ? `Under ${sym}${fmt(r.max)}`
+          : `${sym}${fmt(r.min)} – ${sym}${fmt(r.max)}`,
+  }))
   const toggleList = (key: "colors" | "sizes" | "features" | "brands", item: string) =>
     set({ [key]: value[key].includes(item) ? value[key].filter((x) => x !== item) : [...value[key], item] } as Partial<FilterValue>)
   const active = countActiveFilters(value)
@@ -256,29 +278,29 @@ export function FilterSidebar({
           </div>
         </Section>
 
-        <Section title="Price (USD)">
+        <Section title={`Price (${sym})`}>
           <div className="flex gap-2">
             <input
               value={value.minPrice}
               onChange={(e) => set({ minPrice: e.target.value.replace(/[^0-9.]/g, "") })}
               inputMode="decimal"
-              placeholder="Min"
-              aria-label="Minimum price in USD"
+              placeholder={`Min (${sym})`}
+              aria-label={`Minimum price in ${cur}`}
               className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm focus:border-[#F59E0B] focus:outline-none"
             />
             <input
               value={value.maxPrice}
               onChange={(e) => set({ maxPrice: e.target.value.replace(/[^0-9.]/g, "") })}
               inputMode="decimal"
-              placeholder="Max"
-              aria-label="Maximum price in USD"
+              placeholder={`Max (${sym})`}
+              aria-label={`Maximum price in ${cur}`}
               className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm focus:border-[#F59E0B] focus:outline-none"
             />
           </div>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            {PRICE_PRESETS.map((r) => (
+            {presets.map((r) => (
               <button
-                key={r.label}
+                key={r.key}
                 type="button"
                 onClick={() => set(presetActive(r.min, r.max) ? { minPrice: "", maxPrice: "" } : { minPrice: r.min, maxPrice: r.max })}
                 className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${presetActive(r.min, r.max) ? "border-[#DC2626] bg-[#FEF2F2] text-[#DC2626]" : "border-[#E2E8F0] text-slate-600 hover:border-[#F59E0B]"}`}

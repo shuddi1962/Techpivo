@@ -6,7 +6,7 @@ import { showSaleBadge } from "@/lib/marketplace-merch"
 import { ProductListing } from "@/components/marketplace/product-listing"
 import { StorePageShell, CollectionHero } from "@/components/marketplace/store-shell"
 
-export const revalidate = 300
+export const revalidate = 1800
 
 export const metadata: Metadata = {
   title: "Deals of the Day — TechPivo Market",

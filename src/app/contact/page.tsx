@@ -8,60 +8,58 @@ export const metadata: Metadata = {
   description: getSitePage("contact")!.metaDescription,
 };
 
+const CHANNELS = [
+  {
+    title: "General & support",
+    desc: "Product questions, account help, order issues and everything in between.",
+    email: "hello@techpivo.com",
+    note: "Replies within 24 hours on business days",
+  },
+  {
+    title: "Marketplace orders",
+    desc: "Order status, delivery updates, refunds and order disputes.",
+    email: "support@techpivo.com",
+    note: "Include your order reference for the fastest answer",
+  },
+  {
+    title: "Press & partnerships",
+    desc: "Media enquiries, collaborations, advertising and sponsorships.",
+    email: "hello@techpivo.com",
+    note: "We read every message — a human always replies",
+  },
+];
+
 export default function ContactPage() {
   return (
     <PageShell slug="contact">
       <ContactForm />
-      <div className="max-w-4xl mx-auto px-4 py-8">
-        <h2 className="text-2xl font-bold mb-6">Our Location</h2>
-        <div className="border rounded-xl p-6 bg-card">
-          <div className="mb-4">
-            <h3 className="text-lg font-semibold mb-2">Techpivo Headquarters</h3>
-            <p className="text-sm text-muted-foreground mb-4">
-              Building the future of technology publishing, one article at a time.
-              Our team is distributed globally but we work together to bring you the
-              best tech content.
-            </p>
-            <div className="space-y-2 text-sm">
-              <p><strong>Address:</strong> Remote-First Team</p>
-              <p><strong>Email:</strong> <a href="mailto:hello@techpivo.com" className="text-accent hover:underline">hello@techpivo.com</a></p>
-              <p><strong>Support:</strong> <a href="mailto:support@techpivo.com" className="text-accent hover:underline">support@techpivo.com</a></p>
-            </div>
-          </div>
-
-          <div className="mt-6">
-            <h4 className="text-base font-semibold mb-3">Get Directions</h4>
-            <p className="text-sm text-muted-foreground mb-4">
-              For in-person meetings or media inquiries, please contact us in advance
-              to schedule a visit or virtual meeting.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-3">
+      <div className="max-w-4xl mx-auto px-4 py-10">
+        <h2 className="text-2xl font-bold mb-2">Other ways to reach us</h2>
+        <p className="text-sm text-muted-foreground mb-6">
+          Techpivo is a remote-first team — email is the fastest way to get a real person.
+        </p>
+        <div className="grid gap-4 sm:grid-cols-3">
+          {CHANNELS.map((c) => (
+            <div key={c.title} className="rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-sm">
+              <h3 className="text-base font-semibold text-[#0F172A]">{c.title}</h3>
+              <p className="mt-1.5 text-sm text-slate-500 leading-relaxed">{c.desc}</p>
               <a
-                href="https://www.google.com/maps/search/?api=1&query=Tecpivo+Headquarters"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn-secondary px-4 py-2 rounded-lg text-sm flex-1 text-center"
+                href={`mailto:${c.email}`}
+                className="mt-3 inline-block text-sm font-bold text-[#FF6B00] hover:underline"
               >
-                📍 View on Google Maps
+                {c.email}
               </a>
-              <a
-                href="https://www.google.com/maps/dir/?api=1&destination=Tecpivo+Headquarters"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn-primary px-4 py-2 rounded-lg text-sm flex-1 text-center"
-              >
-                🚗 Get Directions
-              </a>
+              <p className="mt-2 text-xs text-slate-400">{c.note}</p>
             </div>
-          </div>
-
-          <div className="mt-6 p-4 bg-muted/50 rounded-lg">
-            <p className="text-xs text-muted-foreground">
-              <strong>Note:</strong> Techpivo operates as a remote-first company.
-              For the best response, please use our contact form above or email us
-              directly. We typically respond within 24 hours during business days.
-            </p>
-          </div>
+          ))}
+        </div>
+        <div className="mt-8 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-5">
+          <p className="text-sm text-slate-600">
+            <strong className="text-[#0F172A]">Response times:</strong> every message sent through
+            the form above gets an instant confirmation, and our team replies within 24 hours on
+            business days. Order disputes are prioritised — include your order reference and we
+            will get on it the same working day.
+          </p>
         </div>
       </div>
     </PageShell>

@@ -377,7 +377,7 @@ function SlideExtras({
   const extraFileRef = useRef<HTMLInputElement>(null)
   const [extraBusy, setExtraBusy] = useState(false)
   const uploadExtra = async (file: File) => {
-    if (slides.length >= 10) return
+    if (slides.length >= 50) return
     setExtraBusy(true)
     try {
       const fd = new FormData()
@@ -474,7 +474,7 @@ function SlideExtras({
           type="button"
           onClick={() => {
             const url = extraUrl.trim()
-            if (!url || slides.length >= 10) return
+            if (!url || slides.length >= 50) return
             onChange([...slides, { image: url, link: "" }])
             setExtraUrl("")
           }}
@@ -1421,7 +1421,7 @@ export function MarketplaceBannersTab() {
         const [, key] = uploadTarget.split(":") as [string, SliderSlotKey]
         setBanners((b) => {
           const cur = Array.isArray(b[key]) ? [...(b[key] as BannerSlide[])] : []
-          if (cur.length < 10) cur.push({ image: url, link: "" })
+          if (cur.length < 50) cur.push({ image: url, link: "" })
           return { ...b, [key]: cur }
         })
       } else if (uploadTarget.startsWith("mobile-banner:")) {

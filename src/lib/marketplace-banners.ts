@@ -660,7 +660,7 @@ export const BANNER_SLOTS = [
     slider: true,
     label: "Homepage hero (main left banner)",
     dims: "1600 × 640 px (2.5:1 wide — min 1200 × 480)",
-    hint: "Fills the full left 2/3 banner edge to edge (desktop ~935 × 400, object-cover: crops sides on odd ratios, never leaves gaps). Upload more below to slide. Clear it to bring the default hero back.",
+    hint: "Fills the full left 2/3 banner edge to edge — the box adopts each banner's own proportions, so the artwork shows exactly as designed (no cropping, no white space). Upload as many as you like below to slide. Clear it to bring the default hero back.",
   },
   {
     id: "promo_image",
@@ -803,7 +803,7 @@ function slideArr(v: unknown): BannerSlide[] {
   const out: BannerSlide[] = []
   const seen = new Set<string>()
   for (const x of v) {
-    if (out.length >= 10) break
+    if (out.length >= 50) break
     if (typeof x === "string") {
       const t = x.trim()
       if (t && !seen.has(t)) {
@@ -1083,7 +1083,7 @@ export function slidesOfObjects(
   }
   if (Array.isArray(multi)) {
     for (const x of multi) {
-      if (out.length >= 11) break
+      if (out.length >= 51) break
       if (typeof x === "string") {
         const t = x.trim()
         if (t && !seen.has(t)) {

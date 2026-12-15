@@ -84,6 +84,14 @@ export function MobileHeroCarousel({
   // Aspect ratio from upload config (default 2.4:1 = 1080 x 450).
   const aspectRatio = Math.max(0.5, Number(settings?.upload?.aspectRatio ?? 2.4))
 
+  const [dims, setDims] = useState<Record<string, number>>({})
+  const note = useCallback((id: string, e: React.SyntheticEvent<HTMLImageElement>) => {
+    const el = e.currentTarget
+    if (el.naturalWidth > 0 && el.naturalHeight > 0) {
+      const r = el.naturalWidth / el.naturalHeight
+      setDims((d) => (d[id] ? d : { ...d, [id]: r }))
+    }
+  }, [])
   const [index, setIndex] = useState(0)
   const [dragDx, setDragDx] = useState(0)
   const [dragging, setDragging] = useState(false)
@@ -234,7 +242,7 @@ export function MobileHeroCarousel({
       <div
         ref={viewportRef}
         className="relative w-full overflow-hidden rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] select-none"
-        style={{ aspectRatio: String(aspectRatio), touchAction: "pan-y" }}
+        style={{ aspectRatio: String(dims[slides[index]?.id] ?? aspectRatio), touchAction: "pan-y" }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
@@ -267,7 +275,7 @@ export function MobileHeroCarousel({
                         loading={i === 0 ? "eager" : "lazy"}
                         decoding="async"
                         draggable={false}
-                        className="w-full h-full object-contain"
+                        onLoad={(e) => note(s.id, e)} className="w-full h-full object-contain"
                       />
                       <span className="absolute inset-0 bg-black/10" />
                     </div>
@@ -280,7 +288,7 @@ export function MobileHeroCarousel({
                       loading={i === 0 ? "eager" : "lazy"}
                       decoding="async"
                       draggable={false}
-                      className="w-full h-full object-contain"
+                      onLoad={(e) => note(s.id, e)} className="w-full h-full object-contain"
                     />
                     <span className="absolute inset-0 bg-black/5" />
                   </div>
@@ -320,7 +328,7 @@ export function MobileHeroCarousel({
                           loading={i === 0 ? "eager" : "lazy"}
                           decoding="async"
                           draggable={false}
-                          className="w-full h-full object-contain"
+                          onLoad={(e) => note(s.id, e)} className="w-full h-full object-contain"
                         />
                         <span className="absolute inset-0 bg-black/10" />
                       </div>
@@ -333,7 +341,7 @@ export function MobileHeroCarousel({
                         loading={i === 0 ? "eager" : "lazy"}
                         decoding="async"
                         draggable={false}
-                        className="w-full h-full object-contain"
+                        onLoad={(e) => note(s.id, e)} className="w-full h-full object-contain"
                       />
                       <span className="absolute inset-0 bg-black/5" />
                     </div>

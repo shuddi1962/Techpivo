@@ -10,6 +10,7 @@ import { ProductCard } from "./product-card"
 import { EMPTY_FILTERS, FilterSidebar, applyFilters, countActiveFilters, type FilterValue } from "./filter-sidebar"
 import { MarketMerchProvider, type MarketMerchState } from "./market-flags"
 import { useBodyScrollLock } from "@/lib/use-body-scroll-lock"
+import { useMarketCurrency, useFxRate } from "@/lib/marketplace-pricing"
 
 type Sort = "popular" | "newest" | "price-asc" | "price-desc" | "discount" | "rating"
 
@@ -62,8 +63,11 @@ function ListingBody({ products, defaultSort, emptyHint }: { products: StoreProd
   useBodyScrollLock(drawer)
   const [wishlist, setWishlist] = useState<Record<string, boolean>>(() => readWish())
   const [justAdded, setJustAdded] = useState<Record<string, boolean>>({})
+  // The price filter works in the shopper's display currency.
+  const cur = useMarketCurrency()
+  const fxRate = useFxRate(cur) || 1
 
-  const filtered = useMemo(() => applyFilters(products, filters), [products, filters])
+  const filtered = useMemo(() => applyFilters(products, filters, fxRate), [products, filters, fxRate])
 
   const shown = useMemo(() => {
     const list = [...filtered]

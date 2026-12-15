@@ -9,7 +9,7 @@ import { marketImage } from "@/lib/marketplace-images"
 import { ProductListing } from "@/components/marketplace/product-listing"
 import { StorePageShell } from "@/components/marketplace/store-shell"
 
-export const revalidate = 300
+export const revalidate = 1800
 
 // The store mirrors CJ's own three-level tree: department -> subcategory ->
 // leaf. Every level has its own page. This catch-all route handles nested

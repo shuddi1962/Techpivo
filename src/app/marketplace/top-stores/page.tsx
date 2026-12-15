@@ -8,7 +8,7 @@ import { marketImage } from "@/lib/marketplace-images"
 import { StorePageShell, CollectionHero } from "@/components/marketplace/store-shell"
 import { createPublicClient } from "@/lib/supabase/server"
 
-export const revalidate = 300
+export const revalidate = 1800
 
 export const metadata: Metadata = {
   title: "Top Stores — TechPivo Market",

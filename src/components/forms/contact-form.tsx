@@ -5,7 +5,7 @@ import { contactFormSchema, getFieldErrors, type ContactFormData } from "@/lib/v
 import { sanitize, sanitizeEmail } from "@/lib/sanitize";
 
 export default function ContactForm() {
-  const [formData, setFormData] = useState({ name: "", email: "", subject: "", message: "" });
+  const [formData, setFormData] = useState({ name: "", email: "", subject: "", message: "", topic: "general" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
@@ -45,6 +45,7 @@ export default function ContactForm() {
       email: sanitizeEmail(result.data.email),
       subject: sanitize(result.data.subject || ""),
       message: sanitize(result.data.message),
+      topic: formData.topic,
     };
 
     try {
@@ -73,7 +74,7 @@ export default function ContactForm() {
         <div className="max-w-2xl mx-auto text-center py-8">
           <div className="text-4xl mb-4">✅</div>
           <p className="text-lg font-medium">Message sent successfully!</p>
-          <p className="text-sm text-muted-foreground mt-1">We will get back to you as soon as possible.</p>
+          <p className="text-sm text-muted-foreground mt-1">You&apos;ll get an instant confirmation email — our team replies within 24 hours on business days.</p>
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="max-w-2xl mx-auto space-y-4">
@@ -88,6 +89,21 @@ export default function ContactForm() {
               <input type="email" name="email" value={formData.email} onChange={handleChange} className={`w-full bg-background border rounded-lg px-4 py-2.5 text-sm focus:border-accent focus:ring-1 focus:ring-accent outline-none ${errors.email ? 'border-red-500' : ''}`} placeholder="you@example.com" />
               {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email}</p>}
             </div>
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1">Topic</label>
+            <select
+              name="topic"
+              value={formData.topic}
+              onChange={(e) => setFormData((prev) => ({ ...prev, topic: e.target.value }))}
+              className="w-full bg-background border rounded-lg px-4 py-2.5 text-sm focus:border-accent focus:ring-1 focus:ring-accent outline-none"
+            >
+              <option value="general">General question</option>
+              <option value="order">Order help</option>
+              <option value="support">Technical support</option>
+              <option value="dispute">Order dispute / complaint</option>
+              <option value="partnership">Partnership / press</option>
+            </select>
           </div>
           <div>
             <label className="block text-sm font-medium mb-1">Subject</label>

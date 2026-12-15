@@ -237,8 +237,9 @@ export function MarketplaceEmailTab() {
     "order_shipped", "tracking_available", "in_transit", "out_for_delivery",
     "delivered", "delivery_exception", "order_cancelled", "refund_initiated",
     "refund_completed", "abandoned_cart", "back_in_stock", "seller_order_notification",
-    "welcome", "email_verification", "password_reset", "promotional",
-  ]
+  "welcome", "email_verification", "password_reset", "promotional",
+  "support_request", "dispute_opened", "support_reply",
+]
 
   return (
     <div>

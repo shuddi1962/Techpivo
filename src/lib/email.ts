@@ -19,6 +19,7 @@ const SENDERS = {
   accounts: "TechPivo Accounts <accounts@newsletter.techpivo.com>",
   deals: "TechPivo Deals <deals@newsletter.techpivo.com>",
   market: "TechPivo Market <market@newsletter.techpivo.com>",
+  support: "TechPivo Support <support@newsletter.techpivo.com>",
 } as const
 
 const EVENT_SENDER: Record<string, keyof typeof SENDERS> = {
@@ -42,6 +43,9 @@ const EVENT_SENDER: Record<string, keyof typeof SENDERS> = {
   promotional: "deals",
   abandoned_cart: "deals",
   back_in_stock: "deals",
+  support_request: "support",
+  dispute_opened: "support",
+  support_reply: "support",
 }
 
 /** The verified "from" identity for an event (orders@ / tracking@ / ...). */

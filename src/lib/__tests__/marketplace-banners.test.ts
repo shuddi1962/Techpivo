@@ -178,13 +178,13 @@ describe("parseBanners slider settings", () => {
     expect(linkOf(b, "gone")).toBe("")
   })
 
-  it("rejects unknown transitions and caps slide counts", () => {
+  it("rejects unknown transitions and caps slide counts at 50", () => {
     const b = parseBanners({
       slider_transition: "shatter-glass-9000",
-      promo_slides: Array.from({ length: 15 }, (_, i) => `s${i}`),
+      promo_slides: Array.from({ length: 60 }, (_, i) => `s${i}`),
     })
     expect(b.slider_transition).toBe("fade")
-    expect(b.promo_slides).toHaveLength(10)
+    expect(b.promo_slides).toHaveLength(50)
   })
 
   it("parses per-department sidebar banners and prunes their orphan links", () => {

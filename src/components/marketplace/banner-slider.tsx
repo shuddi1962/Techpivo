@@ -53,10 +53,29 @@ export function BannerSlider({
   fill = "fill",
   objectFit = "cover",
   className = "",
-}: BannerSliderProps) {
+  onImageAspect,
+}: BannerSliderProps & { onImageAspect?: (ratio: number) => void }) {
   // Static literals so Tailwind's JIT generates both utilities (a dynamic
   // `object-${objectFit}` string is never seen by the scanner).
   const objCls = objectFit === "contain" ? "object-contain" : "object-cover"
+  // Natural dims of every slide (width/height), reported upward so the
+  // container can adopt the ACTIVE banner's own proportions - the artwork
+  // then fills the box exactly (no cropping, no white space).
+  const dimsRef = useRef<Map<number, number>>(new Map())
+  const countRef = useRef(0)
+  const shownRef = useRef(0)
+  const reportDims = useCallback(
+    (i: number, e: React.SyntheticEvent<HTMLImageElement>) => {
+      const el = e.currentTarget
+      if (el.naturalWidth > 0 && el.naturalHeight > 0) {
+        dimsRef.current.set(i, el.naturalWidth / el.naturalHeight)
+        if (onImageAspect && i === (countRef.current > 1 ? shownRef.current : 0)) {
+          onImageAspect(el.naturalWidth / el.naturalHeight)
+        }
+      }
+    },
+    [onImageAspect]
+  )
   // Normalise once: every slide is { image, link } from here on.
   const norm = useMemo<BannerSlide[]>(
     () =>
@@ -71,6 +90,7 @@ export function BannerSlider({
   )
   const images = useMemo(() => norm.map((s) => s.image), [norm])
   const count = norm.length
+  countRef.current = count
   const dur = clampDur(durationMs)
   const [reduced, setReduced] = useState(false)
   useEffect(() => {
@@ -87,6 +107,15 @@ export function BannerSlider({
 
   const [idx, setIdx] = useState(0)
   const [shown, setShown] = useState(0)
+  shownRef.current = shown
+  // Slide change with already-cached dims: re-report the active ratio so the
+  // container resizes to the incoming banner even though onLoad won't re-fire.
+  useEffect(() => {
+    if (!onImageAspect) return
+    const r = dimsRef.current.get(shown)
+    if (r) onImageAspect(r)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown])
   const [exiting, setExiting] = useState<number | null>(null)
   const [fx, setFx] = useState<{ out: string; target: number; kind: BannerTransition } | null>(null)
   const [paused, setPaused] = useState(false)
@@ -264,6 +293,7 @@ export function BannerSlider({
         loading="eager"
         decoding="async"
         draggable={false}
+        onLoad={(e) => reportDims(0, e)}
         className={
           fill === "fill"
             ? `absolute inset-0 block h-full w-full ${objCls} ${className}`
@@ -326,6 +356,7 @@ export function BannerSlider({
             loading={i <= 1 ? "eager" : "lazy"}
             decoding="async"
             draggable={false}
+            onLoad={(e) => reportDims(i, e)}
             style={stackStyle(i)}
             className={`absolute inset-0 block h-full w-full ${objCls} ${
               eff === "kenburns" && i === shown ? "bp-kenburns" : ""

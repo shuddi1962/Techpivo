@@ -47,11 +47,15 @@ function BrandTile({ b, live }: { b: BrandDef; live: boolean }) {
 export function BrandRail({
   products,
 }: {
-  products: Array<{ product_name: string; product_description?: string | null }>
+  products: Array<{ product_name: string; product_description?: string | null; program_key?: string | null }>
 }) {
   const found = brandsInCatalog(products)
   const liveSet = new Set(found.map((s) => s.def.name))
-  const pinned = CURATED_BRAND_NAMES.map((n) => brandDefByName(n)).filter((d): d is BrandDef => !!d)
+  // "The brands we have": pinned tiles show only when the live catalogue
+  // actually carries the brand - every tile is a real, stocked brand.
+  const pinned = CURATED_BRAND_NAMES.filter((n) => liveSet.has(n))
+    .map((n) => brandDefByName(n))
+    .filter((d): d is BrandDef => !!d)
   const extras = found.map((s) => s.def).filter((d) => !CURATED_BRAND_NAMES.includes(d.name))
   const tiles = [...pinned, ...extras]
   if (tiles.length === 0) return null

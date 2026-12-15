@@ -23,6 +23,7 @@ import { cleanProductTitle, shortProductDescription } from "@/lib/marketplace-co
 import { readCompare, toggleCompareStored } from "@/lib/marketplace-compare"
 import { MarketplaceFooter } from "./marketplace-header"
 import { BannerSlider } from "./banner-slider"
+import { FitBanner } from "./fit-banner"
 import { WelcomePopupCard } from "./welcome-popup"
 import { ShopCollections, type CollectionItem } from "./shop-collections"
 import { SeasonalSalesSection } from "./seasonal-sales-section"
@@ -1175,22 +1176,19 @@ export function MarketplaceHome() {
 
         {/* Desktop hero — unchanged layout, hidden on phones */}
         <section className="w-full mb-0 sm:mb-4 hidden md:block !mt-0">
-        <div className="grid w-full grid-cols-1 lg:grid-cols-3 gap-3 lg:gap-4 items-stretch">
+        <div className="grid w-full grid-cols-1 lg:grid-cols-3 gap-3 lg:gap-4 items-start">
         {!loaded || !bannersReady ? (
-          <div className="lg:col-span-2 overflow-hidden rounded-lg bg-white shadow-sm aspect-[5/2] lg:aspect-auto lg:h-[380px] xl:h-[440px] animate-pulse" aria-hidden>
+          <div className="lg:col-span-2 overflow-hidden rounded-lg bg-white shadow-sm aspect-[5/2] animate-pulse" aria-hidden>
             <div className="h-full w-full bg-slate-100" />
           </div>
         ) : heroSlides.length > 0 ? (
-          <div className="lg:col-span-2 overflow-hidden rounded-lg bg-white shadow-sm aspect-[5/2] lg:aspect-auto lg:h-[380px] xl:h-[440px]">
-            <div className="relative block h-full w-full">
-              <BannerSlider
-                slides={heroSlides}
-                alt="TechPivo Market — shop the collection"
-                {...heroProps}
-                objectFit="contain"
-              />
-            </div>
-          </div>
+          <FitBanner
+            className="lg:col-span-2 shadow-sm"
+            fallbackRatio={2.5}
+            slides={heroSlides}
+            alt="TechPivo Market — shop the collection"
+            {...heroProps}
+          />
         ) : (
           <div className="lg:col-span-2 rounded-lg relative overflow-hidden text-white min-h-[280px] lg:min-h-0 lg:h-[380px] xl:h-[440px] flex items-center" style={{ background: MARKETPLACE_BRAND.navy }}>
             <div className="absolute -right-16 -top-16 w-72 h-72 rounded-full bg-[#F59E0B]/10 blur-3xl pointer-events-none" />
@@ -1214,14 +1212,14 @@ export function MarketplaceHome() {
           </div>
         )}
 
-          {/* hero side promos — desktop only, stacked full-height on right */}
-          <div className="grid grid-cols-2 gap-3 lg:flex lg:flex-col lg:gap-4 lg:h-[380px] xl:h-[440px]">
+          {/* hero side promos — desktop only, stacked on right */}
+          <div className="grid grid-cols-2 gap-3 lg:flex lg:flex-col lg:gap-4">
             {!bannersReady ? (
               <>
-                <div className="aspect-[23/10] lg:aspect-auto lg:flex-1 overflow-hidden rounded-lg bg-white shadow-sm animate-pulse" aria-hidden>
+                <div className="aspect-[23/10] overflow-hidden rounded-lg bg-white shadow-sm animate-pulse" aria-hidden>
                   <div className="h-full w-full bg-slate-100" />
                 </div>
-                <div className="aspect-[23/10] lg:aspect-auto lg:flex-1 overflow-hidden rounded-lg bg-white shadow-sm animate-pulse" aria-hidden>
+                <div className="aspect-[23/10] overflow-hidden rounded-lg bg-white shadow-sm animate-pulse" aria-hidden>
                   <div className="h-full w-full bg-slate-100" />
                 </div>
               </>
@@ -1231,11 +1229,11 @@ export function MarketplaceHome() {
                   href="/marketplace/deals"
                   linked={dealsSlides.some((s) => !!s.link)}
                   label="Mega Deal — up to 50% off"
-                  className={`relative overflow-hidden rounded-lg text-white shadow-sm transition-shadow hover:shadow-md aspect-[23/10] lg:aspect-auto lg:flex-1 lg:min-h-0 ${dealsSlides.length > 0 ? "block bg-[#F1F5F9]" : "p-4 flex items-center gap-3"}`}
+                  className={`relative overflow-hidden rounded-lg text-white shadow-sm transition-shadow hover:shadow-md ${dealsSlides.length > 0 ? "block" : "aspect-[23/10] p-4 flex items-center gap-3"}`}
                   style={dealsSlides.length > 0 ? undefined : { background: "linear-gradient(150deg, #DC2626 0%, #991B1B 100%)" }}
                 >
                   {dealsSlides.length > 0 ? (
-                    <BannerSlider slides={dealsSlides} alt="Mega Deal — up to 50% off" objectFit="contain" {...dealsProps} />
+                    <FitBanner fallbackRatio={2.3} slides={dealsSlides} alt="Mega Deal — up to 50% off" {...dealsProps} />
                   ) : (
                     <>
                       <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/20">
@@ -1253,11 +1251,11 @@ export function MarketplaceHome() {
                   href="/marketplace/new-arrivals"
                   linked={newSlides.some((s) => !!s.link)}
                   label="New Season Tech Drop"
-                  className={`relative overflow-hidden rounded-lg text-white shadow-sm transition-shadow hover:shadow-md aspect-[23/10] lg:aspect-auto lg:flex-1 lg:min-h-0 ${newSlides.length > 0 ? "block bg-[#F1F5F9]" : "p-4 flex items-center gap-3"}`}
+                  className={`relative overflow-hidden rounded-lg text-white shadow-sm transition-shadow hover:shadow-md ${newSlides.length > 0 ? "block" : "aspect-[23/10] p-4 flex items-center gap-3"}`}
                   style={newSlides.length > 0 ? undefined : { background: "linear-gradient(150deg, #F59E0B 0%, #F97316 100%)" }}
                 >
                   {newSlides.length > 0 ? (
-                    <BannerSlider slides={newSlides} alt="New Season Tech Drop" objectFit="contain" {...newProps} />
+                    <FitBanner fallbackRatio={2.3} slides={newSlides} alt="New Season Tech Drop" {...newProps} />
                   ) : (
                     <>
                       <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-black/20">
@@ -1586,9 +1584,7 @@ export function MarketplaceHome() {
     <div className="h-full w-full bg-slate-100" />
   </section>
 ) : strip1Slides.length > 0 ? (
-  <section aria-label="Featured promotion" className="relative aspect-[16/3] overflow-hidden rounded-2xl shadow-sm bg-[#F1F5F9]">
-    <BannerSlider slides={strip1Slides} alt="Featured promotion" objectFit="contain" {...strip1Props} />
-  </section>
+  <FitBanner aria-label="Featured promotion" className="rounded-2xl shadow-sm" fallbackRatio={16 / 3} slides={strip1Slides} alt="Featured promotion" {...strip1Props} />
 ) : (
   <section className="relative overflow-hidden rounded-2xl shadow-sm" style={{ background: "linear-gradient(100deg, #0F172A 0%, #1E3A8A 100%)" }}>
     <div className="flex h-[92px] sm:h-[120px] items-center gap-3 px-4 sm:gap-4 sm:px-6">
@@ -1638,9 +1634,7 @@ export function MarketplaceHome() {
     <div className="h-full w-full bg-slate-100" />
   </section>
 ) : strip2Slides.length > 0 ? (
-  <section aria-label="Special offer" className="relative aspect-[16/3] overflow-hidden rounded-2xl shadow-sm bg-[#F1F5F9]">
-    <BannerSlider slides={strip2Slides} alt="Special offer" objectFit="contain" {...strip2Props} />
-      </section>
+  <FitBanner aria-label="Special offer" className="rounded-2xl shadow-sm" fallbackRatio={16 / 3} slides={strip2Slides} alt="Special offer" {...strip2Props} />
 ) : (
   <section className="relative overflow-hidden rounded-2xl shadow-sm" style={{ background: "linear-gradient(100deg, #F59E0B 0%, #EA580C 60%, #DC2626 100%)" }}>
     <div className="flex h-[92px] sm:h-[120px] items-center gap-3 px-4 sm:gap-4 sm:px-6">
@@ -1724,11 +1718,7 @@ export function MarketplaceHome() {
         </section>
         ) : banners.promo_enabled !== false && (
         promoStripSlides.length > 0 ? (
-        <section className="relative aspect-[8/3] overflow-hidden rounded-2xl shadow-sm bg-[#F1F5F9]">
-          <div className="relative block h-full w-full">
-            <BannerSlider slides={promoStripSlides} alt="TechPivo Home Essentials promo" objectFit="contain" {...promoStripProps} />
-          </div>
-        </section>
+        <FitBanner className="rounded-2xl shadow-sm" fallbackRatio={8 / 3} slides={promoStripSlides} alt="TechPivo Home Essentials promo" {...promoStripProps} />
         ) : (
         <section
           className="rounded-2xl overflow-hidden p-6 md:p-8 text-[#0F172A] relative"

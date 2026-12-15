@@ -184,6 +184,30 @@ export const BUILTIN_EMAIL_EVENTS: BuiltinEmailEvent[] = [
     ctaLabel: "Shop the deals",
     blocks: { upsell: true },
   },
+  {
+    eventType: "support_request",
+    label: "Support Request",
+    subject: "Support request from {{name}} — TechPivo Market",
+    badge: "Support",
+    ctaLabel: "Reply to the customer",
+    blocks: {},
+  },
+  {
+    eventType: "dispute_opened",
+    label: "Dispute Opened",
+    subject: "Dispute opened{{reference}} — TechPivo Market",
+    badge: "Dispute",
+    ctaLabel: "Open orders",
+    blocks: { items: true },
+  },
+  {
+    eventType: "support_reply",
+    label: "Support Reply",
+    subject: "We received your message — TechPivo Market",
+    badge: "Support",
+    ctaLabel: "Visit the Help Center",
+    blocks: {},
+  },
 ]
 
 /** Full HTML document with {{vars}} placeholders for one event. */
