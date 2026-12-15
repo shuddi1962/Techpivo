@@ -392,8 +392,10 @@ function SlideExtras({
   const [extraUrl, setExtraUrl] = useState("")
   const extraFileRef = useRef<HTMLInputElement>(null)
   const [extraBusy, setExtraBusy] = useState(false)
+  const [uploadError, setUploadError] = useState("")
   const uploadExtra = async (file: File) => {
     setExtraBusy(true)
+    setUploadError("")
     try {
       const fd = new FormData()
       fd.append("file", file)
@@ -401,8 +403,9 @@ function SlideExtras({
       const data = await res.json().catch(() => null)
       const url = String(data?.url || data?.path || "")
       if (res.ok && url) onChange([...slides, { image: url, link: "" }])
+      else setUploadError(data?.error || "Upload failed")
     } catch {
-      // keep the form as-is
+      setUploadError("Upload timed out or failed — try again")
     } finally {
       setExtraBusy(false)
     }
@@ -497,6 +500,9 @@ function SlideExtras({
         >
           <Plus className="h-3.5 w-3.5" /> Add
         </button>
+        {uploadError && (
+          <p className="text-[11px] text-red-500 mt-1">{uploadError}</p>
+        )}
       </div>
     </div>
   )

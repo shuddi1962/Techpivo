@@ -45,7 +45,12 @@ export async function POST(req: NextRequest) {
   }
 
   const session = await createSessionClient()
-  const { data: { user } } = await session.auth.getUser()
+  const { data: { user } } = await Promise.race([
+    session.auth.getUser(),
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error("Auth session timed out")), 10000),
+    ),
+  ])
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
